@@ -1,8 +1,11 @@
 {
 	"name": "islands-of-nonsense",
-	"version": "0.1.302",
+	"version": "0.1.303",
 	"private": true,
 	"type": "module",
+	"engines": {
+		"node": ">=24"
+	},
 	"imports": {
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
