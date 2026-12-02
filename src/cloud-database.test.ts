@@ -35,7 +35,7 @@ describe('Cloud Database & Firebase Architecture Gate', () => {
 
 	it('wires Java emulator runtime + rules gate in deploy.yml and scheduled room sweep workflow', () => {
 		const deployYml = readUtf8('.github/workflows/deploy.yml');
-		expect(deployYml).toContain('actions/setup-java@v4');
+		expect(deployYml).toContain('actions/setup-java@v5');
 		expect(deployYml).toContain('npm run check:rules');
 
 		const sweepPath = resolve(ROOT, '.github/workflows/sweep-rooms.yml');

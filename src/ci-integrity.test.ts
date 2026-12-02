@@ -88,10 +88,20 @@ describe('CI & Testing Integrity Invariants (CI-CD-AND-TOOLS-v10)', () => {
 	});
 
 	it('GitHub Actions workflows використовують верифіковані версії дій', () => {
+		const verified = new Set([
+			'actions/checkout@v7',
+			'actions/setup-node@v7',
+			'actions/setup-java@v5',
+			'actions/upload-artifact@v7',
+			'actions/upload-pages-artifact@v5',
+			'actions/deploy-pages@v5',
+			'actions/github-script@v8'
+		]);
 		for (const wf of workflows) {
 			const content = fs.readFileSync(path.join(wfDir, wf), 'utf-8');
-			// Заборона вигаданих мажорів
-			expect(content).not.toMatch(/actions\/(?:checkout|setup-node|upload-artifact)@v7/);
+			for (const [, action] of content.matchAll(/uses:\s*([^\s]+)/g)) {
+				expect(verified.has(action), `${wf}: неперевірена дія ${action}`).toBe(true);
+			}
 		}
 	});
 });
