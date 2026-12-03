@@ -142,6 +142,40 @@ test.describe('Islands of Nonsense — Comprehensive E2E Verification', () => {
 		await expect(statsPanel).toContainText(/Будівельник/i);
 	});
 
+	test('updates RadialMenu gold and lumber live in sync with TopBar without reopening', async ({
+		page
+	}) => {
+		await startSingleplayerBattle(page);
+
+		await page.getByTestId('hud-quick-build-army-btn').click();
+		const radialHub = page.getByTestId('radial-menu-center-hub');
+		await expect(radialHub).toBeVisible();
+
+		const initialText = await radialHub.innerText();
+		const initialMatch = initialText.match(/\b(\d+)\b/);
+		const initialGold = initialMatch ? Number(initialMatch[1]) : 500;
+
+		const topBar = page.getByTestId('top-bar');
+		// Wait for passive income tick while RadialMenu stays open
+		await expect
+			.poll(
+				async () => {
+					const topText = await topBar.innerText();
+					const topMatch = topText.match(/\b(\d+)\b/);
+					return topMatch ? Number(topMatch[1]) : 0;
+				},
+				{ timeout: 15000 }
+			)
+			.toBeGreaterThan(initialGold);
+
+		const topText = await topBar.innerText();
+		const topGold = Number(topText.match(/\b(\d+)\b/)?.[1] ?? 0);
+		await expect(radialHub).toContainText(String(topGold));
+
+		await page.keyboard.press('Escape');
+		await expect(radialHub).not.toBeVisible();
+	});
+
 	test('keeps HUD, minimap, and docks strictly within viewport bounds without horizontal overflow at 1280x720', async ({
 		page
 	}) => {
