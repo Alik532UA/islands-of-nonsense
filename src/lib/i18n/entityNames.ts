@@ -3,6 +3,7 @@ import type { Locale } from './index';
 const RACE_NAMES_EN: Record<string, string> = {
 	Нежить: 'Undead',
 	Орки: 'Orcs',
+	Орда: 'Horde',
 	Демони: 'Demons',
 	Техніки: 'Mechs',
 	Північ: 'North',
