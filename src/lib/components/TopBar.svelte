@@ -31,6 +31,7 @@
 	} = $props();
 
 	let isBotVsBot = $derived.by(() => {
+		void uiTick;
 		if (isOnline) return false;
 		if (sim.config.botVsBot) return true;
 		if (sim.allPlayers?.length) {
@@ -56,8 +57,8 @@
 	let eastHp = $derived(
 		uiTick >= 0 ? Math.max(0, Math.ceil(eastCastle.hp)) : Math.round(eastCastle.maxHp)
 	);
-	let westMaxHp = $derived(Math.round(westCastle.maxHp));
-	let eastMaxHp = $derived(Math.round(eastCastle.maxHp));
+	let westMaxHp = $derived(uiTick >= 0 ? Math.round(westCastle.maxHp) : 0);
+	let eastMaxHp = $derived(uiTick >= 0 ? Math.round(eastCastle.maxHp) : 0);
 
 	let westHpPct = $derived(
 		Math.max(0, Math.min(100, Math.round((westHp / (westMaxHp || 1)) * 100)))

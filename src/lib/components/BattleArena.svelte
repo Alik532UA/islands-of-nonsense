@@ -3009,6 +3009,7 @@
 		isOpen={isRadialOpen}
 		category={radialCategory}
 		{sim}
+		{uiTick}
 		localTeam={controlledPlayer.team}
 		activePlayer={controlledPlayer}
 		armyBuildings={getBaseBuildingsForRace(controlledPlayer.race).filter((b) => !b.specialType)}

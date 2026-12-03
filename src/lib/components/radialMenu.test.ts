@@ -90,4 +90,15 @@ describe('RadialMenu & UnitSilhouette Visual Architecture', () => {
 		expect(radialMenuSrc).toContain('data-testid="radial-hover-details"');
 		expect(radialMenuSrc).not.toContain('rounded-lg');
 	});
+
+	it('tracks uiTick reactively for live gold, lumber, and item affordability updates', () => {
+		const battleArenaSrc = readFileSync(
+			path.resolve('src/lib/components/BattleArena.svelte'),
+			'utf8'
+		);
+		expect(radialMenuSrc).toContain('uiTick = 0');
+		expect(radialMenuSrc).toMatch(/let gold = \$derived\([\s\S]*uiTick/);
+		expect(radialMenuSrc).toMatch(/let lumber = \$derived\([\s\S]*uiTick/);
+		expect(battleArenaSrc).toMatch(/<RadialMenu[\s\S]*\{uiTick\}/);
+	});
 });

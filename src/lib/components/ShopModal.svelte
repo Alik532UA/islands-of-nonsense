@@ -53,11 +53,12 @@
 	const shopLumberCost = shopDef?.lumber_cost ?? 50;
 	let canAffordBuildShop = $derived(playerGold >= shopGoldCost && playerLumber >= shopLumberCost);
 
-	let visibleItems = $derived(
-		CASTLE_ITEMS_LIST.filter(
+	let visibleItems = $derived.by(() => {
+		void uiTick;
+		return CASTLE_ITEMS_LIST.filter(
 			(it) => (it.id !== 'I00B' && it.id !== 'I00N') || sim.gameModeConfig?.nuclearWarheads
-		)
-	);
+		);
+	});
 
 	const ITEM_THEMES: Record<string, { icon: UiIconName; badgeClass: string }> = {
 		I00E: { icon: 'scroll', badgeClass: 'bg-purple-500/15 border-purple-500/40 text-purple-300' },

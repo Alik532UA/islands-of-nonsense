@@ -28,6 +28,7 @@
 		isOpen = false,
 		category = 'army',
 		sim,
+		uiTick = 0,
 		localTeam = 'west',
 		activePlayer = null,
 		armyBuildings = [],
@@ -42,6 +43,7 @@
 		isOpen: boolean;
 		category: RadialCategory;
 		sim: Simulation;
+		uiTick?: number;
 		localTeam?: 'west' | 'east';
 		activePlayer?: PlayerState | null;
 		armyBuildings?: BuildingDefinition[];
@@ -54,20 +56,26 @@
 		onClose: () => void;
 	} = $props();
 
+	// Explicitly depend on uiTick so Svelte 5 re-reads mutable properties from the Simulation class instance
 	let player = $derived(
-		activePlayer ?? (localTeam === 'east' ? sim.players.east : sim.players.west)
+		uiTick >= 0
+			? (activePlayer ?? (localTeam === 'east' ? sim.players.east : sim.players.west))
+			: (activePlayer ?? (localTeam === 'east' ? sim.players.east : sim.players.west))
 	);
-	let activeTeam = $derived(player.team);
-	let gold = $derived(player.gold);
-	let lumber = $derived(player.lumber ?? 0);
-	let playerAccentHex = $derived(player.color?.hex ?? '#f59e0b');
+	let activeTeam = $derived(uiTick >= 0 ? player.team : player.team);
+	let gold = $derived(uiTick >= 0 ? player.gold : 0);
+	let lumber = $derived(uiTick >= 0 ? (player.lumber ?? 0) : 0);
+	let playerRace = $derived(uiTick >= 0 ? player.race : player.race);
+	let playerAccentHex = $derived(uiTick >= 0 ? (player.color?.hex ?? '#f59e0b') : '#f59e0b');
 
 	const routeBattleCommand = getContext<BattleCommandRouter | undefined>(BATTLE_COMMAND_ROUTER_KEY);
 
-	let rescueCd = $derived(sim.getRescueStrikeCooldown(activeTeam, player));
-	let raceAbility = $derived(getRaceAbility(player.race));
-	let raceSkillCd = $derived(sim.raceSkillCooldown[activeTeam] ?? 0);
-	let raceSkillUnlockLeft = $derived(Math.max(0, 300 - Math.floor(sim.gameTime)));
+	let rescueCd = $derived(uiTick >= 0 ? sim.getRescueStrikeCooldown(activeTeam, player) : 0);
+	let raceAbility = $derived(getRaceAbility(playerRace));
+	let raceSkillCd = $derived(uiTick >= 0 ? (sim.raceSkillCooldown[activeTeam] ?? 0) : 0);
+	let raceSkillUnlockLeft = $derived(
+		uiTick >= 0 ? Math.max(0, 300 - Math.floor(sim.gameTime)) : 300
+	);
 	let raceSkillStatusText = $derived(
 		raceSkillUnlockLeft > 0
 			? t('arena.raceSkillUnlockIn', { sec: raceSkillUnlockLeft })
@@ -94,129 +102,133 @@
 		onClose();
 	}
 
-	let abilities = $derived<RadialAbilityItem[]>([
-		{
-			id: 'rescue_strike',
-			name: t('arena.rescueBtn'),
-			costText: rescueCd > 0 ? t('arena.rescueUsed') : '950 AoE',
-			description: t('arena.rescueTip'),
-			hotkey: '1',
-			icon: 'rescue',
-			enabled: sim.canUseRescueStrike(activeTeam, player),
-			action: () => {
-				if (!sim.canUseRescueStrike(activeTeam, player)) {
-					sound.playErrorResource();
-					return;
+	let abilities = $derived.by<RadialAbilityItem[]>(() => {
+		void uiTick;
+		return [
+			{
+				id: 'rescue_strike',
+				name: t('arena.rescueBtn'),
+				costText: rescueCd > 0 ? t('arena.rescueUsed') : '950 AoE',
+				description: t('arena.rescueTip'),
+				hotkey: '1',
+				icon: 'rescue',
+				enabled: sim.canUseRescueStrike(activeTeam, player),
+				action: () => {
+					if (!sim.canUseRescueStrike(activeTeam, player)) {
+						sound.playErrorResource();
+						return;
+					}
+					if (onStartRescueTargeting) {
+						onStartRescueTargeting();
+						onClose();
+						return;
+					}
+					execBattleAbility(
+						sim.canUseRescueStrike(activeTeam, player),
+						'RESCUE_STRIKE',
+						{ team: activeTeam, playerSlot: player.slot },
+						() => sim.triggerRescueStrike(activeTeam, player),
+						() => sound.playRescueStrike()
+					);
 				}
-				if (onStartRescueTargeting) {
-					onStartRescueTargeting();
+			},
+			{
+				id: 'repair_castle',
+				name: t('inspect.repairBtn'),
+				costText: settings.locale === 'en' ? 'Free' : 'Безкоштовно',
+				description: t('inspect.repairTitle'),
+				hotkey: '2',
+				icon: 'repair',
+				enabled: sim.castles[activeTeam].hp < sim.castles[activeTeam].maxHp,
+				action: () => {
+					const targetId = `castle_${activeTeam}`;
+					execBattleAbility(
+						sim.castles[activeTeam].hp < sim.castles[activeTeam].maxHp,
+						'REPAIR',
+						{ team: activeTeam, playerSlot: player.slot, targetId },
+						() => sim.repairBuilding(activeTeam, targetId, player),
+						() => sound.playRepair()
+					);
+				}
+			},
+			{
+				id: 'repair_bridge',
+				name: t('inspect.bridgeBtn'),
+				costText: settings.locale === 'en' ? '50 Lumber' : '50 деревини',
+				description: t('inspect.bridgeTooltip'),
+				hotkey: '3',
+				icon: 'bridge',
+				enabled: Boolean(sim.brokenBridge) && lumber >= 50,
+				action: () =>
+					execBattleAbility(
+						Boolean(sim.brokenBridge) && lumber >= 50,
+						'BRIDGE_REPAIR',
+						{ team: activeTeam, playerSlot: player.slot },
+						() => sim.orderBridgeRepair(activeTeam, player),
+						() => sound.playBuild()
+					)
+			},
+			{
+				id: 'open_shop',
+				name: t('shop.title'),
+				costText: settings.locale === 'en' ? 'Items' : 'Артефакти',
+				description: t('arena.shopTipDesc'),
+				hotkey: '4',
+				icon: 'shop',
+				enabled: true,
+				action: () => {
+					onOpenShop?.();
 					onClose();
-					return;
 				}
-				execBattleAbility(
-					sim.canUseRescueStrike(activeTeam, player),
-					'RESCUE_STRIKE',
-					{ team: activeTeam, playerSlot: player.slot },
-					() => sim.triggerRescueStrike(activeTeam, player),
-					() => sound.playRescueStrike()
-				);
+			},
+			{
+				id: 'open_forge',
+				name: t('forge.title'),
+				costText: settings.locale === 'en' ? 'Upgrades' : 'Апгрейди',
+				description: t('arena.forgeTipDesc', {
+					lvl: player.forge.attack + player.forge.armor + player.forge.econ
+				}),
+				hotkey: '5',
+				icon: 'forge',
+				enabled: true,
+				action: () => {
+					onOpenForge?.();
+					onClose();
+				}
+			},
+			{
+				id: 'open_commander',
+				name: t('cmd.commanderHallTitle'),
+				costText: settings.locale === 'en' ? 'Commander' : 'Командир',
+				description: t('arena.commanderDescPick'),
+				hotkey: '6',
+				icon: 'commander',
+				enabled: true,
+				action: () => {
+					onOpenCommander?.();
+					onClose();
+				}
+			},
+			{
+				id: 'race_skill',
+				name: settings.locale === 'en' ? raceAbility.nameEn : raceAbility.nameUk,
+				costText: raceSkillStatusText,
+				description:
+					settings.locale === 'en' ? raceAbility.descriptionEn : raceAbility.descriptionUk,
+				hotkey: '7',
+				icon: 'skill',
+				enabled: sim.canUseRaceSkill(activeTeam),
+				action: () =>
+					execBattleAbility(
+						sim.canUseRaceSkill(activeTeam),
+						'USE_ABILITY',
+						{ team: activeTeam, playerSlot: player.slot },
+						() => sim.useRaceSkill(activeTeam, player),
+						() => sound.playUpgrade()
+					)
 			}
-		},
-		{
-			id: 'repair_castle',
-			name: t('inspect.repairBtn'),
-			costText: settings.locale === 'en' ? 'Free' : 'Безкоштовно',
-			description: t('inspect.repairTitle'),
-			hotkey: '2',
-			icon: 'repair',
-			enabled: sim.castles[activeTeam].hp < sim.castles[activeTeam].maxHp,
-			action: () => {
-				const targetId = `castle_${activeTeam}`;
-				execBattleAbility(
-					sim.castles[activeTeam].hp < sim.castles[activeTeam].maxHp,
-					'REPAIR',
-					{ team: activeTeam, playerSlot: player.slot, targetId },
-					() => sim.repairBuilding(activeTeam, targetId, player),
-					() => sound.playRepair()
-				);
-			}
-		},
-		{
-			id: 'repair_bridge',
-			name: t('inspect.bridgeBtn'),
-			costText: settings.locale === 'en' ? '50 Lumber' : '50 деревини',
-			description: t('inspect.bridgeTooltip'),
-			hotkey: '3',
-			icon: 'bridge',
-			enabled: Boolean(sim.brokenBridge) && lumber >= 50,
-			action: () =>
-				execBattleAbility(
-					Boolean(sim.brokenBridge) && lumber >= 50,
-					'BRIDGE_REPAIR',
-					{ team: activeTeam, playerSlot: player.slot },
-					() => sim.orderBridgeRepair(activeTeam, player),
-					() => sound.playBuild()
-				)
-		},
-		{
-			id: 'open_shop',
-			name: t('shop.title'),
-			costText: settings.locale === 'en' ? 'Items' : 'Артефакти',
-			description: t('arena.shopTipDesc'),
-			hotkey: '4',
-			icon: 'shop',
-			enabled: true,
-			action: () => {
-				onOpenShop?.();
-				onClose();
-			}
-		},
-		{
-			id: 'open_forge',
-			name: t('forge.title'),
-			costText: settings.locale === 'en' ? 'Upgrades' : 'Апгрейди',
-			description: t('arena.forgeTipDesc', {
-				lvl: player.forge.attack + player.forge.armor + player.forge.econ
-			}),
-			hotkey: '5',
-			icon: 'forge',
-			enabled: true,
-			action: () => {
-				onOpenForge?.();
-				onClose();
-			}
-		},
-		{
-			id: 'open_commander',
-			name: t('cmd.commanderHallTitle'),
-			costText: settings.locale === 'en' ? 'Commander' : 'Командир',
-			description: t('arena.commanderDescPick'),
-			hotkey: '6',
-			icon: 'commander',
-			enabled: true,
-			action: () => {
-				onOpenCommander?.();
-				onClose();
-			}
-		},
-		{
-			id: 'race_skill',
-			name: settings.locale === 'en' ? raceAbility.nameEn : raceAbility.nameUk,
-			costText: raceSkillStatusText,
-			description: settings.locale === 'en' ? raceAbility.descriptionEn : raceAbility.descriptionUk,
-			hotkey: '7',
-			icon: 'skill',
-			enabled: sim.canUseRaceSkill(activeTeam),
-			action: () =>
-				execBattleAbility(
-					sim.canUseRaceSkill(activeTeam),
-					'USE_ABILITY',
-					{ team: activeTeam, playerSlot: player.slot },
-					() => sim.useRaceSkill(activeTeam, player),
-					() => sound.playUpgrade()
-				)
-		}
-	]);
+		];
+	});
 
 	interface DisplayItem {
 		id: string;
@@ -268,8 +280,9 @@
 		};
 	}
 
-	let items = $derived<DisplayItem[]>(
-		category === 'army'
+	let items = $derived.by<DisplayItem[]>(() => {
+		void uiTick;
+		return category === 'army'
 			? armyBuildings.slice(0, 8).map(mapBuildingToItem)
 			: category === 'special'
 				? specialBuildings.slice(0, 8).map(mapBuildingToItem)
@@ -287,14 +300,17 @@
 						action: a.action,
 						type: 'ability',
 						iconType: a.icon
-					}))
-	);
+					}));
+	});
 
-	let hoveredItem = $state<DisplayItem | null>(null);
+	let hoveredItemId = $state<string | null>(null);
+	let hoveredItem = $derived(
+		hoveredItemId ? (items.find((entry) => entry.id === hoveredItemId) ?? null) : null
+	);
 
 	$effect(() => {
 		if (!isOpen) {
-			hoveredItem = null;
+			hoveredItemId = null;
 		}
 	});
 
@@ -580,7 +596,7 @@
 						{/if}
 					</span>
 					<span class="text-[10.5px] font-semibold text-slate-300 truncate max-w-[126px]">
-						{formatRaceName(player.race)}
+						{formatRaceName(playerRace)}
 					</span>
 					<div
 						class="flex items-center gap-2.5 px-2.5 py-1 rounded-[6px] bg-[#080b12]/80 border border-[#544738]/70 text-[10.5px] font-mono font-bold mt-1"
@@ -616,11 +632,11 @@
 							sound.playErrorResource();
 						}
 					}}
-					onmouseenter={() => (hoveredItem = item)}
+					onmouseenter={() => (hoveredItemId = item.id)}
 					onmouseleave={() => {
-						if (hoveredItem?.id === item.id) hoveredItem = null;
+						if (hoveredItemId === item.id) hoveredItemId = null;
 					}}
-					onfocus={() => (hoveredItem = item)}
+					onfocus={() => (hoveredItemId = item.id)}
 					style="left: {leftPct.toFixed(3)}%; top: {topPct.toFixed(3)}%;"
 					class="absolute -translate-x-1/2 -translate-y-1/2 w-[168px] min-h-[78px] rounded-[8px] border px-2.5 py-2 flex items-center gap-2.5 transition-all duration-150 {item.enabled
 						? isHovered

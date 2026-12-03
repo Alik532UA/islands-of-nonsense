@@ -829,7 +829,7 @@
 - **Коли (When)**: Наводить курсор на кнопки з тултіпами/випадаючим списком швидкості або користується швидким фокусом `Space`/`Enter`.
 - **Тоді (Then)**: Тултіпи й меню не обрізаються, мають safe-зону наведення, усі іконки рендеряться через SVG без емодзі, а `Space`/`Enter` або кліки по іконках фокусують робітника/замок.
 - **Реалізація**: `src/lib/components/TopBar.svelte`, `src/lib/components/BattleArena.svelte`, `src/lib/components/ui/UiIcon.svelte`
-- **Верифікація**: `src/lib/components/topBarLayout.test.ts`, `src/lib/ui/hoverMenu.test.ts`, `src/lib/components/radialMenu.test.ts`, `tests/game.spec.ts`
+- **Верифікація**: `src/lib/components/topBarLayout.test.ts`, `src/lib/ui/hoverMenu.test.ts`, `src/lib/components/radialMenu.test.ts`, `src/sim-ui-reactivity.test.ts`, `tests/game.spec.ts`
 
 ### [AC-UI-4] Повна двомовна локалізація (`uk`/`en`) з live-перемиканням у бою
 
