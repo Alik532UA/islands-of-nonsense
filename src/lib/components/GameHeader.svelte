@@ -12,7 +12,9 @@
 			page.url.pathname.endsWith('/islands-of-nonsense/') ||
 			page.url.pathname.endsWith('/islands-of-nonsense')
 	);
-	let isBattle = $derived(page.url.pathname.includes('/play/battle'));
+	let isHiddenRoute = $derived(
+		page.url.pathname.includes('/play/battle') || page.url.pathname.includes('/assets-showcase')
+	);
 
 	function handleBack(e: MouseEvent) {
 		if (settings.headerBack) {
@@ -22,7 +24,7 @@
 	}
 </script>
 
-{#if !isBattle}
+{#if !isHiddenRoute}
 	<header class="game-header relative" data-testid="game-header">
 		<div class="flex items-center gap-2">
 			{#if !isHome}
