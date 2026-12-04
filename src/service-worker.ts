@@ -7,8 +7,10 @@ declare const self: ServiceWorkerGlobalScope;
 
 import { assets, immutable, prerendered } from '$app/manifest';
 import { version } from '$app/env';
+import { STORAGE_PREFIX } from './lib/services/storagePrefix';
+import { cacheName, staleOwnCaches } from './lib/services/cacheNames';
 
-const CACHE = `islandsofnonsense-cache-${version}`;
+const CACHE = cacheName(STORAGE_PREFIX, version);
 const ASSETS = [...assets, ...immutable, ...prerendered]
 	.map((item) => (typeof item === 'string' ? item : item?.path))
 	.filter((path): path is string => typeof path === 'string' && path.length > 0);
@@ -29,11 +31,8 @@ self.addEventListener('install', (event: ExtendableEvent) => {
 
 self.addEventListener('activate', (event: ExtendableEvent) => {
 	async function activateAndClean() {
-		for (const key of await caches.keys()) {
-			if (key !== CACHE) {
-				await caches.delete(key);
-			}
-		}
+		const staleCaches = staleOwnCaches(await caches.keys(), STORAGE_PREFIX, CACHE);
+		await Promise.all(staleCaches.map((key) => caches.delete(key)));
 		await self.clients.claim();
 	}
 	event.waitUntil(activateAndClean());

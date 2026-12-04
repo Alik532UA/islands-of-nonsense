@@ -63,9 +63,60 @@ export default defineConfig(
 		}
 	},
 	{
-		files: ['src/lib/services/logService.svelte.ts', 'src/**/*.{test,spec}.ts'],
+		files: [
+			'src/lib/services/logService.svelte.ts',
+			'src/lib/services/storage.ts',
+			'src/**/*.{test,spec}.ts'
+		],
 		rules: {
 			'no-console': 'off'
+		}
+	},
+	{
+		files: ['src/**/*.{ts,js,svelte}'],
+		ignores: ['src/**/*.{test,spec}.ts'],
+		rules: {
+			'no-restricted-globals': [
+				'error',
+				{ name: 'localStorage', message: 'Use the namespaced facade from $lib/services/storage.' },
+				{ name: 'sessionStorage', message: 'Use the namespaced facade from $lib/services/storage.' }
+			],
+			'no-restricted-properties': [
+				'error',
+				{
+					object: 'window',
+					property: 'localStorage',
+					message: 'Use the namespaced storage facade.'
+				},
+				{
+					object: 'window',
+					property: 'sessionStorage',
+					message: 'Use the namespaced storage facade.'
+				},
+				{
+					object: 'globalThis',
+					property: 'localStorage',
+					message: 'Use the namespaced storage facade.'
+				},
+				{
+					object: 'globalThis',
+					property: 'sessionStorage',
+					message: 'Use the namespaced storage facade.'
+				},
+				{ object: 'self', property: 'localStorage', message: 'Use the namespaced storage facade.' },
+				{
+					object: 'self',
+					property: 'sessionStorage',
+					message: 'Use the namespaced storage facade.'
+				}
+			]
+		}
+	},
+	{
+		files: ['src/lib/services/storage.ts'],
+		rules: {
+			'no-restricted-globals': 'off',
+			'no-restricted-properties': 'off'
 		}
 	}
 );

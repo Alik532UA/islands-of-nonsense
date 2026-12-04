@@ -1,5 +1,7 @@
-import { describe, it, expect, beforeEach } from 'vitest';
-import { safeStorage, STORAGE_PREFIX } from './storage';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { migrateLegacyKeys, safeStorage, STORAGE_PREFIX } from './storage';
+
+vi.mock('$app/env', () => ({ browser: true }));
 
 describe('Storage Facade (STORAGE-NAMESPACE-v10)', () => {
 	const mockStore: Record<string, string> = {};
@@ -33,7 +35,9 @@ describe('Storage Facade (STORAGE-NAMESPACE-v10)', () => {
 	});
 
 	it('забезпечує наявність обовʼязкового префікса проєкту', () => {
-		expect(STORAGE_PREFIX).toBe('islandsofnonsense_');
+		expect(STORAGE_PREFIX).toBe(
+			import.meta.env.DEV ? 'islandsofnonsense-dev_' : 'islandsofnonsense_'
+		);
 	});
 
 	it('зберігає та отримує строкові значення через префікс', () => {
@@ -54,6 +58,11 @@ describe('Storage Facade (STORAGE-NAMESPACE-v10)', () => {
 		const updated: UserSettings = { volume: 0.8, sound: false };
 		safeStorage.setJSON('settings', updated);
 		expect(safeStorage.getJSON('settings', fallback)).toEqual(updated);
+		safeStorage.set('invalid_settings', '{"volume":"loud","sound":true}');
+		expect(safeStorage.getJSON('invalid_settings', fallback)).toEqual({
+			volume: 'loud',
+			sound: true
+		});
 	});
 
 	it('видаляє ключ за вимогою', () => {
@@ -69,5 +78,41 @@ describe('Storage Facade (STORAGE-NAMESPACE-v10)', () => {
 		safeStorage.clear();
 		expect(mockStore['foreign_key']).toBe('preserve_me');
 		expect(mockStore[STORAGE_PREFIX + 'my_key']).toBeUndefined();
+	});
+
+	it('copies legacy castlefight keys without deleting or overwriting data', () => {
+		mockStore['castlefight_settings_lang'] = 'uk';
+		mockStore[`${STORAGE_PREFIX}settings_lang`] = 'en';
+		mockStore['neighbor_settings_lang'] = 'de';
+
+		migrateLegacyKeys();
+
+		expect(mockStore[`${STORAGE_PREFIX}settings_lang`]).toBe('en');
+		expect(mockStore['castlefight_settings_lang']).toBe('uk');
+		expect(mockStore['neighbor_settings_lang']).toBe('de');
+
+		mockStore['castlefight_settings_lang'] = 'fr';
+		migrateLegacyKeys();
+		expect(mockStore[`${STORAGE_PREFIX}settings_lang`]).toBe('en');
+		expect(mockStore['castlefight_settings_lang']).toBe('fr');
+	});
+
+	it('does not access browser storage during SSR', () => {
+		(globalThis as unknown as { window: undefined }).window = undefined;
+
+		expect(safeStorage.get('key')).toBeNull();
+		expect(safeStorage.set('key', 'value')).toBe(false);
+	});
+
+	it('returns false when the browser blocks storage access', () => {
+		Object.defineProperty(window, 'localStorage', {
+			configurable: true,
+			get() {
+				throw new DOMException('denied', 'SecurityError');
+			}
+		});
+
+		expect(safeStorage.get('key')).toBeNull();
+		expect(safeStorage.set('key', 'value')).toBe(false);
 	});
 });

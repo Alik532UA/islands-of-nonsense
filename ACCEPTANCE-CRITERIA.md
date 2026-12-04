@@ -903,7 +903,7 @@
 - **Коли (When)**: Викликаються методи фасаду `storage` (`getJSON`, `setJSON`, `clear`) або мігруються старі `castlefight_*` ключі.
 - **Тоді (Then)**: Дані ізольовані у просторі імен `islandsofnonsense_`, чужі ключі на домені не зачіпаються, а legacy-налаштування мігрують без втрат.
 - **Реалізація**: `src/lib/services/storage.ts`, `src/lib/services/storagePrefix.ts`
-- **Верифікація**: `src/lib/services/storage.test.ts`, `src/security.test.ts`, `src/own-scope-boundary.test.ts`, `src/lib/debug/ownScope.test.ts`
+- **Верифікація**: `src/lib/services/storage.test.ts`, `src/lib/services/cacheNames.test.ts`, `src/security.test.ts`, `src/own-scope-boundary.test.ts`, `src/lib/debug/ownScope.test.ts`
 
 ### [AC-SEC-3] Автентифікація акаунта, захищене поле пароля та локальне скидання (`hardReset`)
 
