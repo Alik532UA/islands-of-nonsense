@@ -316,7 +316,9 @@
 									</button>
 								</div>
 							</div>
-							<div class="grid grid-cols-4 gap-1 max-h-[105px] overflow-y-auto pr-0.5 pt-0.5">
+							<div
+								class="grid grid-cols-4 gap-1 max-h-[105px] overflow-y-auto overflow-x-hidden pr-0.5 pt-0.5"
+							>
 								{#each shopItems as item}
 									{@const cd = uiTick >= 0 ? sim.getItemCooldown(player.team, item.id) : 0}
 									{@const canAfford = playerGold >= item.cost}
@@ -620,7 +622,7 @@
 			{:else}
 				<!-- Regular Placed Building: Compact vertical stack (saves width & prevents truncation) -->
 				<div
-					class="flex flex-col justify-center gap-1.5 min-w-[180px] w-full max-w-[240px] max-h-[128px] overflow-y-auto px-1 py-0.5"
+					class="flex flex-col justify-center gap-1.5 min-w-[180px] w-full max-w-[240px] max-h-[128px] overflow-y-auto overflow-x-hidden px-1 py-0.5"
 				>
 					{#each availableUpgrades as up, uIdx}
 						{@const upCost = up.upgrade_from

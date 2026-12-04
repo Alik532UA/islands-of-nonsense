@@ -250,7 +250,7 @@
 		</div>
 	{:else if activeEntityType === 'group'}
 		<!-- Group composition chips -->
-		<div class="flex flex-wrap gap-1.5 py-1 text-xs max-h-[75px] overflow-y-auto">
+		<div class="flex flex-wrap gap-1.5 py-1 text-xs max-h-[75px] overflow-y-auto overflow-x-hidden">
 			{#each groupBreakdown as item}
 				<div
 					class="flex items-center gap-1 bg-[#0c1017] border border-[#544738] px-2 py-0.5 rounded text-[10px]"

@@ -809,7 +809,7 @@
 - **Коли (When)**: Вибрано робітника, будівлю, замок, юніта чи нічого не вибрано.
 - **Тоді (Then)**: Усі активні панелі вміщуються у в'юпорт без горизонтального переповнення, портрети заповнюють контейнер, а при знятті виділення панелі об'єкта ховаються.
 - **Реалізація**: `src/lib/components/BottomBar.svelte`, `src/lib/components/CommandCard.svelte`, `src/lib/components/EntityInspectDetails.svelte`
-- **Верифікація**: `src/lib/components/bottomBarLayout.test.ts`, `tests/game.spec.ts`
+- **Верифікація**: `src/lib/components/bottomBarLayout.test.ts`, `src/overflow-scrollbar.test.ts`, `tests/game.spec.ts`
 
 ### [AC-UI-2] Миттєве live-оновлення панелей без перезаходу в будівлю
 
@@ -819,7 +819,7 @@
 - **Коли (When)**: Змінюється HP замку (відкривається ремонт), купується апгрейд, предмет чи командир.
 - **Тоді (Then)**: Нові рівні, ціни, кругові індикатори кулдауну та кнопки оновлюються онлайн без повторного кліку.
 - **Реалізація**: `src/lib/components/BottomBar.svelte`, `src/lib/components/CommandCard.svelte`, `src/lib/components/BattleArena.svelte`
-- **Верифікація**: `src/lib/components/bottomBarLayout.test.ts`, `tests/game.spec.ts`
+- **Верифікація**: `src/lib/components/bottomBarLayout.test.ts`, `src/overflow-scrollbar.test.ts`, `tests/game.spec.ts`
 
 ### [AC-UI-3] Модульний `TopBar`, бокові доки, тултіпи без обрізання та SVG-іконки
 
@@ -879,7 +879,7 @@
 - **Коли (When)**: Перетягує мінімапу за ручку, згортає/розгортає її або перемикає кольори союзників і детальність рельєфу.
 - **Тоді (Then)**: Мінімапа переміщується/ховається без темних смужок і зазорів, а стан рельєфу та кольорів оновлюється миттєво.
 - **Реалізація**: `src/lib/components/Minimap.svelte`
-- **Верифікація**: `src/lib/components/bottomBarLayout.test.ts`, `tests/game.spec.ts`
+- **Верифікація**: `src/lib/components/bottomBarLayout.test.ts`, `src/overflow-scrollbar.test.ts`, `tests/game.spec.ts`
 
 ---
 
