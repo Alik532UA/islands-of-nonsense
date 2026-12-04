@@ -22,7 +22,12 @@
 	import { WORKER_BLINK_COOLDOWN } from '../engine/constants';
 	import { t } from '$lib/i18n';
 	import { localizeEntityName, localizeShortBuildingName } from '$lib/i18n/entityNames';
-	import { getArmorTypeLabel, getAttackTypeLabel } from './CombatMatrixTooltip.svelte';
+	import {
+		getArmorTypeLabel,
+		getAttackTypeLabel,
+		getCombatMatchupSummary,
+		normalizeAttackKey
+	} from './CombatMatrixTooltip.svelte';
 
 	const routeBattleCommand = getContext<BattleCommandRouter | undefined>(BATTLE_COMMAND_ROUTER_KEY);
 
@@ -1131,6 +1136,10 @@
 					{t('cmd.chestWarn')}
 				</p>
 			{:else if hoveredUnit}
+				{@const atkKey = hoveredUnit.attack_type || 'normal'}
+				{@const armKey = hoveredUnit.armor_type || 'medium'}
+				{@const atkSummary = getCombatMatchupSummary('attack', atkKey, settings.locale)}
+				{@const armSummary = getCombatMatchupSummary('armor', armKey, settings.locale)}
 				<div class="space-y-1 text-[11px] text-slate-300">
 					<div class="flex justify-between">
 						<span class="text-slate-400">{t('cmd.trains')}</span>
@@ -1159,6 +1168,49 @@
 					<div class="flex justify-between">
 						<span class="text-slate-400">{t('cmd.healthLabel')}</span>
 						<span class="text-green-400 font-mono font-bold">{Math.round(hoveredUnit.hp)} HP</span>
+					</div>
+					<div class="border-t border-[#4d3d29] pt-1.5 mt-1.5 space-y-1 text-[10px]">
+						{#if atkSummary.good.length > 0}
+							<div class="text-emerald-300 leading-snug">
+								<span class="font-bold">
+									{settings.locale === 'en' ? 'Strong vs:' : 'Сильний проти:'}
+								</span>
+								{atkSummary.good.map((e) => `${e.label} (${e.pct}%)`).join(', ')}
+							</div>
+						{:else if normalizeAttackKey(atkKey) === 'chaos'}
+							<div class="text-amber-300 leading-snug">
+								<span class="font-bold">
+									{settings.locale === 'en' ? 'Chaos Attack:' : 'Атака Хаос:'}
+								</span>
+								{settings.locale === 'en'
+									? '100% damage vs all armor types'
+									: '100% шкоди по будь-якій броні'}
+							</div>
+						{/if}
+						{#if atkSummary.bad.length > 0}
+							<div class="text-rose-300 leading-snug">
+								<span class="font-bold">
+									{settings.locale === 'en' ? 'Weak attack vs:' : 'Слабка атака проти:'}
+								</span>
+								{atkSummary.bad.map((e) => `${e.label} (${e.pct}%)`).join(', ')}
+							</div>
+						{/if}
+						{#if armSummary.good.length > 0}
+							<div class="text-cyan-300 leading-snug">
+								<span class="font-bold">
+									{settings.locale === 'en' ? 'Resistant to:' : 'Стійкий захист проти:'}
+								</span>
+								{armSummary.good.map((e) => `${e.label} (${e.pct}%)`).join(', ')}
+							</div>
+						{/if}
+						{#if armSummary.bad.length > 0}
+							<div class="text-amber-300/90 leading-snug">
+								<span class="font-bold">
+									{settings.locale === 'en' ? 'Vulnerable to:' : 'Вразливий до:'}
+								</span>
+								{armSummary.bad.map((e) => `${e.label} (${e.pct}%)`).join(', ')}
+							</div>
+						{/if}
 					</div>
 				</div>
 			{:else if hoveredBuilding.specialType === 'tower'}

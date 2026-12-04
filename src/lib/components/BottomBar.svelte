@@ -121,7 +121,9 @@
 					const found = sim.units.find(
 						(u) => u.instanceId === selectedUnitId && u.state !== 'DEAD'
 					);
-					return found ? { ...found } : null;
+					return found
+						? { ...found, buffs: found.buffs ? found.buffs.map((b) => ({ ...b })) : [] }
+						: null;
 				})()
 			: null
 	);
@@ -445,7 +447,7 @@
 		data-testid="hud-stats-panel"
 		class="lg-hud-panel relative {activeEntityType === 'worker'
 			? 'w-40 shrink-0'
-			: 'w-fit shrink-0 max-w-[420px]'} flex flex-col justify-between px-4 py-2 rounded-t-xl rounded-b-none border-t-2 border-x-2 border-b-0 {entityTeam ===
+			: 'w-fit shrink-0 max-w-[500px]'} flex flex-col justify-between px-3 py-1.5 rounded-t-xl rounded-b-none border-t-2 border-x-2 border-b-0 {entityTeam ===
 		'neutral'
 			? 'border-purple-500/80 shadow-[0_0_12px_rgba(168,85,247,0.4)]'
 			: isOpponent

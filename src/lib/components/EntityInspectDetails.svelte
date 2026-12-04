@@ -3,6 +3,7 @@
 	import type { Simulation } from '../engine/simulation';
 	import { BATTLE_COMMAND_ROUTER_KEY, type BattleCommandRouter } from '$lib/net/onlineMatchSetup';
 	import type {
+		ActiveBuff,
 		Building,
 		Unit,
 		Castle,
@@ -21,7 +22,7 @@
 		getCommanderNickname
 	} from '../engine/commanders';
 	import { WORKER_MOVE_SPEED } from '../engine/constants';
-	import UiIcon from '$lib/components/ui/UiIcon.svelte';
+	import UiIcon, { type UiIconName } from '$lib/components/ui/UiIcon.svelte';
 	import CombatMatrixTooltip, {
 		getArmorTypeLabel,
 		getAttackTypeLabel,
@@ -72,6 +73,279 @@
 	let viewerTeam = $derived(player.team);
 	const routeBattleCommand = getContext<BattleCommandRouter | undefined>(BATTLE_COMMAND_ROUTER_KEY);
 	const isBridgeBroken = $derived(uiTick >= 0 ? Boolean(_sim.brokenBridge) : false);
+
+	interface BuffDisplayMeta {
+		icon: UiIconName;
+		isBuff: boolean;
+		nameUk: string;
+		nameEn: string;
+		descUk: string;
+		descEn: string;
+	}
+
+	const BUFF_META: Record<ActiveBuff['type'], BuffDisplayMeta> = {
+		dmg: {
+			icon: 'swords',
+			isBuff: true,
+			nameUk: 'Підсилення атаки',
+			nameEn: 'Damage Boost',
+			descUk: 'Збільшує завдавану шкоду',
+			descEn: 'Increases attack damage'
+		},
+		as: {
+			icon: 'zap',
+			isBuff: true,
+			nameUk: 'Прискорення атаки',
+			nameEn: 'Attack Haste',
+			descUk: 'Пришвидшує перезарядку атаки (+25%)',
+			descEn: 'Increases attack speed (+25%)'
+		},
+		ms: {
+			icon: 'footprints',
+			isBuff: true,
+			nameUk: 'Прискорення руху',
+			nameEn: 'Speed Boost',
+			descUk: 'Збільшує швидкість пересування',
+			descEn: 'Increases movement speed'
+		},
+		shield: {
+			icon: 'shield',
+			isBuff: true,
+			nameUk: 'Магічний щит',
+			nameEn: 'Magic Shield',
+			descUk: 'Додає +5 до броні',
+			descEn: 'Grants +5 bonus armor'
+		},
+		evade: {
+			icon: 'sparkles',
+			isBuff: true,
+			nameUk: 'Ухилення',
+			nameEn: 'Evasion',
+			descUk: 'Шанс ухилитися від ворожої атаки',
+			descEn: 'Chance to evade incoming attacks'
+		},
+		bloodlust: {
+			icon: 'flame',
+			isBuff: true,
+			nameUk: 'Жага крові',
+			nameEn: 'Bloodlust',
+			descUk: '+30% швидкість атаки та +25% швидкість руху',
+			descEn: '+30% attack speed and +25% movement speed'
+		},
+		inner_fire: {
+			icon: 'flame',
+			isBuff: true,
+			nameUk: 'Внутрішній вогонь',
+			nameEn: 'Inner Fire',
+			descUk: '+25% до шкоди та +5 до броні',
+			descEn: '+25% attack damage and +5 armor'
+		},
+		armor_buff: {
+			icon: 'shield',
+			isBuff: true,
+			nameUk: 'Благословення броні',
+			nameEn: 'Armor Aura',
+			descUk: 'Додає +3 до броні',
+			descEn: 'Grants +3 bonus armor'
+		},
+		mana_shield: {
+			icon: 'shield',
+			isBuff: true,
+			nameUk: 'Щит мани',
+			nameEn: 'Mana Shield',
+			descUk: 'Поглинає частину вхідної шкоди',
+			descEn: 'Absorbs a portion of incoming damage'
+		},
+		slow: {
+			icon: 'footprints',
+			isBuff: false,
+			nameUk: 'Уповільнення',
+			nameEn: 'Slow',
+			descUk: '-40% швидкість руху, -23% швидкість атаки',
+			descEn: '-40% move speed, -23% attack speed'
+		},
+		frost: {
+			icon: 'sparkles',
+			isBuff: false,
+			nameUk: 'Обмороження',
+			nameEn: 'Frost',
+			descUk: '-35% швидкість руху та сповільнена атака',
+			descEn: '-35% move speed and slower attacks'
+		},
+		weakness: {
+			icon: 'alertTriangle',
+			isBuff: false,
+			nameUk: 'Слабкість',
+			nameEn: 'Weakness',
+			descUk: '-25% швидкість руху та -29% швидкість атаки',
+			descEn: '-25% move speed and -29% attack speed'
+		},
+		poison: {
+			icon: 'skull',
+			isBuff: false,
+			nameUk: 'Отрута',
+			nameEn: 'Poison',
+			descUk: 'Завдає періодичної шкоди від отрути',
+			descEn: 'Deals periodic poison damage over time'
+		},
+		infect: {
+			icon: 'skull',
+			isBuff: false,
+			nameUk: 'Зараження',
+			nameEn: 'Infected',
+			descUk: 'Періодична шкода та ризик поширення',
+			descEn: 'Deals periodic damage over time'
+		},
+		curse: {
+			icon: 'skull',
+			isBuff: false,
+			nameUk: 'Прокляття',
+			nameEn: 'Curse',
+			descUk: 'Зменшує ефективність бою',
+			descEn: 'Reduces combat effectiveness'
+		},
+		ensnare: {
+			icon: 'ban',
+			isBuff: false,
+			nameUk: 'Сітка',
+			nameEn: 'Ensnare',
+			descUk: 'Знерухомлює ціль на місці',
+			descEn: 'Immobilizes the target in place'
+		},
+		stun: {
+			icon: 'zap',
+			isBuff: false,
+			nameUk: 'Оглушення',
+			nameEn: 'Stunned',
+			descUk: 'Не може рухатися та атакувати',
+			descEn: 'Cannot move or attack'
+		},
+		polymorph: {
+			icon: 'sparkles',
+			isBuff: false,
+			nameUk: 'Поліморф',
+			nameEn: 'Polymorph',
+			descUk: 'Перетворено на вівцю (-45% швидкості, без атаки)',
+			descEn: 'Transformed into a critter (-45% speed, disarmed)'
+		},
+		cyclone: {
+			icon: 'sparkles',
+			isBuff: false,
+			nameUk: 'Циклон',
+			nameEn: 'Cyclone',
+			descUk: 'Піднято у повітря, не може діяти',
+			descEn: 'Lifted into the air, unable to act'
+		},
+		banish: {
+			icon: 'sparkles',
+			isBuff: false,
+			nameUk: 'Вигнання',
+			nameEn: 'Banish',
+			descUk: '-30% швидкості руху, вразливість до магії',
+			descEn: '-30% move speed, vulnerable to magic'
+		},
+		heal_block: {
+			icon: 'heart',
+			isBuff: false,
+			nameUk: 'Анти-лікування',
+			nameEn: 'Heal Block',
+			descUk: 'Блокує відновлення здоров’я',
+			descEn: 'Prevents health regeneration and healing'
+		}
+	};
+
+	const unitEffects = $derived.by(() => {
+		void uiTick;
+		if (!selectedUnit) return [];
+		const list: { key: string; meta: BuffDisplayMeta; timer: number }[] = [];
+		const seen = new Set<string>();
+		for (const b of selectedUnit.buffs ?? []) {
+			if (b.timer <= 0 && b.type !== 'mana_shield') continue;
+			const meta = BUFF_META[b.type];
+			if (!meta) continue;
+			const existing = list.find((item) => item.key === b.type);
+			if (existing) {
+				existing.timer = Math.max(existing.timer, b.timer);
+			} else {
+				seen.add(b.type);
+				list.push({ key: b.type, meta, timer: b.timer });
+			}
+		}
+		if (selectedUnit.isStunned && !seen.has('stun')) {
+			list.push({ key: 'stun', meta: BUFF_META.stun, timer: 0 });
+		}
+		if (selectedUnit.isEnsnared && !seen.has('ensnare')) {
+			list.push({ key: 'ensnare', meta: BUFF_META.ensnare, timer: 0 });
+		}
+		if (selectedUnit.isPolymorphed && !seen.has('polymorph')) {
+			list.push({ key: 'polymorph', meta: BUFF_META.polymorph, timer: 0 });
+		}
+		if (selectedUnit.isCycloned && !seen.has('cyclone')) {
+			list.push({ key: 'cyclone', meta: BUFF_META.cyclone, timer: 0 });
+		}
+		if (selectedUnit.isBanished && !seen.has('banish')) {
+			list.push({ key: 'banish', meta: BUFF_META.banish, timer: 0 });
+		}
+		if (selectedUnit.hasManaShield && !seen.has('mana_shield')) {
+			list.push({ key: 'mana_shield', meta: BUFF_META.mana_shield, timer: 0 });
+		}
+		return list;
+	});
+
+	const unitModifiers = $derived.by(() => {
+		void uiTick;
+		if (!selectedUnit) {
+			return { armorDelta: 0, dmgDelta: 0, cdDelta: 0, speedDelta: 0 };
+		}
+		const buffs = selectedUnit.buffs ?? [];
+		const has = (type: ActiveBuff['type']) => buffs.some((b) => b.type === type && b.timer > 0);
+
+		const armorDelta =
+			(has('shield') ? 5 : 0) + (has('inner_fire') ? 5 : 0) + (has('armor_buff') ? 3 : 0);
+
+		const dmgBuff = buffs.find((b) => b.type === 'dmg' && b.timer > 0);
+		let dmgMult = 1;
+		if (dmgBuff) {
+			dmgMult *=
+				dmgBuff.value !== undefined && dmgBuff.value !== 0
+					? Math.max(0.1, 1 + dmgBuff.value)
+					: 1.25;
+		}
+		if (has('inner_fire')) dmgMult *= 1.25;
+		const avgBaseDmg = (selectedUnit.damageMin + selectedUnit.damageMax) / 2;
+		const dmgDelta = Math.round(avgBaseDmg * (dmgMult - 1));
+
+		let cdMult = 1;
+		if (has('as')) cdMult *= 0.75;
+		if (has('bloodlust')) cdMult *= 0.7;
+		if (has('frost')) cdMult *= 1.35;
+		if (has('slow')) cdMult *= 1.3;
+		if (has('weakness')) cdMult *= 1.4;
+		const cdDelta = Number((selectedUnit.attackCooldown * (cdMult - 1)).toFixed(1));
+
+		let speedMult = 1;
+		if (has('slow')) speedMult *= 0.6;
+		if (has('frost')) speedMult *= 0.65;
+		if (has('bloodlust')) speedMult *= 1.25;
+		const msBuff = buffs.find((b) => b.type === 'ms' && b.timer > 0);
+		if (msBuff) speedMult *= Math.max(0.2, 1 + (msBuff.value || 0.15));
+		if (has('weakness')) speedMult *= 0.75;
+		if (selectedUnit.isPolymorphed || has('polymorph')) speedMult *= 0.55;
+		if (selectedUnit.isBanished || has('banish')) speedMult *= 0.7;
+		if (
+			selectedUnit.isStunned ||
+			selectedUnit.isEnsnared ||
+			selectedUnit.isCycloned ||
+			has('stun') ||
+			has('ensnare') ||
+			has('cyclone')
+		) {
+			speedMult = 0;
+		}
+		const speedDelta = Math.round(selectedUnit.speed * (speedMult - 1));
+
+		return { armorDelta, dmgDelta, cdDelta, speedDelta };
+	});
 
 	function dispatchWorkerBridgeRepair() {
 		if (!routeBattleCommand?.('BRIDGE_REPAIR', { team: player.team, playerSlot: player.slot })) {
@@ -261,13 +535,13 @@
 			{/each}
 		</div>
 	{:else if activeEntityType === 'unit' && selectedUnit}
-		<!-- Unified 6-Attribute Grid for Autonomous Combat Unit (Zero duplication) -->
-		<div class="grid grid-cols-2 gap-x-4 gap-y-1 text-xs py-1">
+		<!-- Unified 6-Attribute Grid for Autonomous Combat Unit (Single-line rows + active modifiers) -->
+		<div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] py-0.5">
 			<!-- 1. Defense Row (Захист) with Damage Matrix Hover -->
 			<div
 				role="button"
 				tabindex="0"
-				class="flex items-center gap-1.5 text-slate-300 cursor-default whitespace-nowrap"
+				class="flex items-center gap-1 text-slate-300 cursor-default whitespace-nowrap"
 				onmouseenter={() => {
 					const norm = normalizeArmorKey(selectedUnit.armorType || 'none');
 					hoveredMatrix = {
@@ -283,13 +557,25 @@
 				<span class="font-bold text-emerald-300">
 					{getArmorTypeLabel(selectedUnit.armorType || 'none', settings.locale)} ({selectedUnit.armor})
 				</span>
+				{#if unitModifiers.armorDelta !== 0}
+					<span
+						data-testid="hud-stat-mod-armor"
+						class="font-mono font-bold {unitModifiers.armorDelta > 0
+							? 'text-emerald-400'
+							: 'text-rose-400'}"
+					>
+						{unitModifiers.armorDelta > 0
+							? `+${unitModifiers.armorDelta}`
+							: unitModifiers.armorDelta}
+					</span>
+				{/if}
 			</div>
 
 			<!-- 2. Attack Row (Атака) with Damage Matrix Hover -->
 			<div
 				role="button"
 				tabindex="0"
-				class="flex items-center gap-1.5 text-slate-300 cursor-default whitespace-nowrap"
+				class="flex items-center gap-1 text-slate-300 cursor-default whitespace-nowrap"
 				onmouseenter={() => {
 					if (selectedUnit.attackType) {
 						const norm = normalizeAttackKey(selectedUnit.attackType);
@@ -310,10 +596,20 @@
 						settings.locale
 					)})
 				</span>
+				{#if unitModifiers.dmgDelta !== 0}
+					<span
+						data-testid="hud-stat-mod-attack"
+						class="font-mono font-bold {unitModifiers.dmgDelta > 0
+							? 'text-emerald-400'
+							: 'text-rose-400'}"
+					>
+						{unitModifiers.dmgDelta > 0 ? `+${unitModifiers.dmgDelta}` : unitModifiers.dmgDelta}
+					</span>
+				{/if}
 			</div>
 
 			<!-- 3. Attack Range Row (Дистанція атаки) -->
-			<div class="flex items-center gap-1.5 text-slate-300">
+			<div class="flex items-center gap-1 text-slate-300 whitespace-nowrap">
 				<UiIcon name="crosshair" class="w-3.5 h-3.5 text-cyan-400 shrink-0" />
 				<span class="text-[#9ca3af]">{t('inspect.range')}</span>
 				<span class="font-mono text-amber-300 font-bold">
@@ -322,26 +618,49 @@
 			</div>
 
 			<!-- 4. Attack Speed / Cooldown Row (Швидкість атаки) -->
-			<div class="flex items-center gap-1.5 text-slate-300">
+			<div class="flex items-center gap-1 text-slate-300 whitespace-nowrap">
 				<UiIcon name="zap" class="w-3.5 h-3.5 text-amber-400 shrink-0" />
 				<span class="text-[#9ca3af]">{t('inspect.attackSpeed')}</span>
 				<span class="font-mono text-slate-200">
-					{selectedUnit.attackCooldown.toFixed(1)}
-					{t('inspect.secSuffix')}
+					{selectedUnit.attackCooldown.toFixed(1)}{t('inspect.secSuffix')}
 				</span>
+				{#if unitModifiers.cdDelta !== 0}
+					<span
+						data-testid="hud-stat-mod-cd"
+						class="font-mono font-bold {unitModifiers.cdDelta < 0
+							? 'text-emerald-400'
+							: 'text-rose-400'}"
+					>
+						{unitModifiers.cdDelta > 0
+							? `+${unitModifiers.cdDelta.toFixed(1)}`
+							: unitModifiers.cdDelta.toFixed(1)}{t('inspect.secSuffix')}
+					</span>
+				{/if}
 			</div>
 
 			<!-- 5. Movement Speed Row (Швидкість пересування) -->
-			<div class="flex items-center gap-1.5 text-slate-300">
+			<div class="flex items-center gap-1 text-slate-300 whitespace-nowrap">
 				<UiIcon name="footprints" class="w-3.5 h-3.5 text-amber-400 shrink-0" />
 				<span class="text-[#9ca3af]">{t('inspect.speed')}</span>
 				<span class="font-mono text-slate-200">
 					{selectedUnit.speed}
 				</span>
+				{#if unitModifiers.speedDelta !== 0}
+					<span
+						data-testid="hud-stat-mod-speed"
+						class="font-mono font-bold {unitModifiers.speedDelta > 0
+							? 'text-emerald-400'
+							: 'text-rose-400'}"
+					>
+						{unitModifiers.speedDelta > 0
+							? `+${unitModifiers.speedDelta}`
+							: unitModifiers.speedDelta}
+					</span>
+				{/if}
 			</div>
 
 			<!-- 6. Movement Type Row (Тип пересування) -->
-			<div class="flex items-center gap-1.5 text-slate-300">
+			<div class="flex items-center gap-1 text-slate-300 whitespace-nowrap">
 				<UiIcon name="feather" class="w-3.5 h-3.5 text-purple-400 shrink-0" />
 				<span class="text-[#9ca3af]">{t('inspect.moveType')}</span>
 				<span class="font-bold {selectedUnit.flying ? 'text-cyan-300' : 'text-emerald-300'}">
@@ -349,6 +668,46 @@
 				</span>
 			</div>
 		</div>
+
+		{#if unitEffects.length > 0}
+			<div
+				data-testid="hud-unit-effects"
+				class="flex items-center gap-1 pt-0.5 border-t border-[#544738]/40"
+			>
+				{#each unitEffects as eff (eff.key)}
+					<div class="relative group/eff">
+						<div
+							data-testid="hud-unit-effect-{eff.key}"
+							class="w-5 h-5 rounded border flex items-center justify-center cursor-help {eff.meta
+								.isBuff
+								? 'bg-emerald-950/80 border-emerald-500/70 text-emerald-300'
+								: 'bg-rose-950/80 border-rose-500/70 text-rose-300'}"
+						>
+							<UiIcon name={eff.meta.icon} class="w-3 h-3" />
+						</div>
+						<div
+							class="lg-hud-tooltip pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 z-50 whitespace-nowrap rounded-md border border-[#544738]/90 px-2.5 py-1.5 text-[10.5px] opacity-0 group-hover/eff:opacity-100 transition-opacity duration-150 shadow-xl"
+						>
+							<div
+								class="flex items-center justify-between gap-2 font-bold {eff.meta.isBuff
+									? 'text-emerald-300'
+									: 'text-rose-300'}"
+							>
+								<span>{settings.locale === 'en' ? eff.meta.nameEn : eff.meta.nameUk}</span>
+								{#if eff.timer > 0}
+									<span class="font-mono text-amber-300">
+										{eff.timer.toFixed(1)}{t('inspect.secSuffix')}
+									</span>
+								{/if}
+							</div>
+							<div class="text-slate-300 text-[10px] mt-0.5">
+								{settings.locale === 'en' ? eff.meta.descEn : eff.meta.descUk}
+							</div>
+						</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
 	{:else if activeEntityType === 'castle' && selectedCastle}
 		<!-- Castle Defense Row (Cannon stats & controls live in the Cannon CommandCard) -->
 		<div class="flex items-center justify-between gap-3 py-1 text-xs">
