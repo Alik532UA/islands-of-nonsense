@@ -198,4 +198,38 @@ describe('Point 7: Authentic Spell & Projectile VFX', () => {
 		expect(victim.state).toBe('DEAD');
 		expect(sim.combatVfx.some((v) => v.kind === 'death_burst')).toBe(true);
 	});
+
+	it('черга combat VFX обмежена і не перевищує захищений ліміт 220', () => {
+		for (let i = 0; i < 225; i++) {
+			sim.addCombatVfx({
+				kind: 'spell_cast',
+				x: i,
+				y: i,
+				radius: 10,
+				color: 0xffffff,
+				timer: 1,
+				maxTimer: 1
+			});
+		}
+
+		expect(sim.combatVfx).toHaveLength(220);
+		expect(sim.combatVfx[0].id).toBe('cvfx_6');
+		expect(new Set(sim.combatVfx.map((vfx) => vfx.id)).size).toBe(220);
+	});
+
+	it('завершені combat VFX видаляються після таймера без витоку памʼяті', () => {
+		sim.addCombatVfx({
+			kind: 'projectile_hit',
+			x: 100,
+			y: 100,
+			radius: 12,
+			color: 0xf59e0b,
+			timer: 0.05,
+			maxTimer: 0.05
+		});
+
+		sim.step(0.1);
+
+		expect(sim.combatVfx).toHaveLength(0);
+	});
 });
