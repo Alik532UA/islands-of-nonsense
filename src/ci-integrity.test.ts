@@ -104,4 +104,26 @@ describe('CI & Testing Integrity Invariants (CI-CD-AND-TOOLS-v10)', () => {
 			}
 		}
 	});
+
+	it('Node.js baseline and dependency lock stay aligned across package metadata and CI', () => {
+		const packageJson = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf-8')) as {
+			engines?: { node?: string };
+		};
+		const nvmrc = fs.readFileSync(path.resolve('.nvmrc'), 'utf-8').trim();
+		expect(packageJson.engines?.node).toBe('>=24');
+		expect(nvmrc).toBe('24');
+
+		const lock = JSON.parse(fs.readFileSync(path.resolve('package-lock.json'), 'utf-8')) as {
+			packages?: Record<string, { engines?: { node?: string } }>;
+		};
+		expect(lock.packages?.['']?.engines?.node).toBe('>=24');
+	});
+
+	it('dependency auditing remains automated for push, pull request and schedule', () => {
+		const auditWorkflow = fs.readFileSync(path.join(wfDir, 'deps-audit.yml'), 'utf-8');
+		expect(auditWorkflow).toContain('schedule:');
+		expect(auditWorkflow).toContain('pull_request:');
+		expect(auditWorkflow).toContain('npm ci --ignore-scripts');
+		expect(auditWorkflow).toContain('npm run audit:ci');
+	});
 });
