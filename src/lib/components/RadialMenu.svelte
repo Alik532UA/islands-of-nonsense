@@ -56,26 +56,46 @@
 		onClose: () => void;
 	} = $props();
 
-	// Explicitly depend on uiTick so Svelte 5 re-reads mutable properties from the Simulation class instance
-	let player = $derived(
-		uiTick >= 0
-			? (activePlayer ?? (localTeam === 'east' ? sim.players.east : sim.players.west))
-			: (activePlayer ?? (localTeam === 'east' ? sim.players.east : sim.players.west))
-	);
-	let activeTeam = $derived(uiTick >= 0 ? player.team : player.team);
-	let gold = $derived(uiTick >= 0 ? player.gold : 0);
-	let lumber = $derived(uiTick >= 0 ? (player.lumber ?? 0) : 0);
-	let playerRace = $derived(uiTick >= 0 ? player.race : player.race);
-	let playerAccentHex = $derived(uiTick >= 0 ? (player.color?.hex ?? '#f59e0b') : '#f59e0b');
+	let player = $derived.by(() => {
+		void uiTick;
+		return activePlayer ?? (localTeam === 'east' ? sim.players.east : sim.players.west);
+	});
+	let activeTeam = $derived.by(() => {
+		void uiTick;
+		return player.team;
+	});
+	let gold = $derived.by(() => {
+		void uiTick;
+		return player.gold;
+	});
+	let lumber = $derived.by(() => {
+		void uiTick;
+		return player.lumber ?? 0;
+	});
+	let playerRace = $derived.by(() => {
+		void uiTick;
+		return player.race;
+	});
+	let playerAccentHex = $derived.by(() => {
+		void uiTick;
+		return player.color?.hex ?? '#f59e0b';
+	});
 
 	const routeBattleCommand = getContext<BattleCommandRouter | undefined>(BATTLE_COMMAND_ROUTER_KEY);
 
-	let rescueCd = $derived(uiTick >= 0 ? sim.getRescueStrikeCooldown(activeTeam, player) : 0);
+	let rescueCd = $derived.by(() => {
+		void uiTick;
+		return sim.getRescueStrikeCooldown(activeTeam, player);
+	});
 	let raceAbility = $derived(getRaceAbility(playerRace));
-	let raceSkillCd = $derived(uiTick >= 0 ? (sim.raceSkillCooldown[activeTeam] ?? 0) : 0);
-	let raceSkillUnlockLeft = $derived(
-		uiTick >= 0 ? Math.max(0, 300 - Math.floor(sim.gameTime)) : 300
-	);
+	let raceSkillCd = $derived.by(() => {
+		void uiTick;
+		return sim.raceSkillCooldown[activeTeam] ?? 0;
+	});
+	let raceSkillUnlockLeft = $derived.by(() => {
+		void uiTick;
+		return Math.max(0, 300 - Math.floor(sim.gameTime));
+	});
 	let raceSkillStatusText = $derived(
 		raceSkillUnlockLeft > 0
 			? t('arena.raceSkillUnlockIn', { sec: raceSkillUnlockLeft })

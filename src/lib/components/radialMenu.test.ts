@@ -97,8 +97,13 @@ describe('RadialMenu & UnitSilhouette Visual Architecture', () => {
 			'utf8'
 		);
 		expect(radialMenuSrc).toContain('uiTick = 0');
-		expect(radialMenuSrc).toMatch(/let gold = \$derived\([\s\S]*uiTick/);
-		expect(radialMenuSrc).toMatch(/let lumber = \$derived\([\s\S]*uiTick/);
+		expect(radialMenuSrc).toMatch(
+			/let gold = \$derived\.by[\s\S]*void uiTick[\s\S]*return player\.gold/
+		);
+		expect(radialMenuSrc).toMatch(
+			/let lumber = \$derived\.by[\s\S]*void uiTick[\s\S]*return player\.lumber/
+		);
+		expect(radialMenuSrc).not.toContain('uiTick >= 0');
 		expect(battleArenaSrc).toMatch(/<RadialMenu[\s\S]*\{uiTick\}/);
 	});
 });
