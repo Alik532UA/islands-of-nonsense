@@ -40,6 +40,28 @@ export class UnitSpellSystem {
 		private applyDamage: DamageApplicator
 	) {}
 
+	private emitSpellVfx(
+		caster: Unit,
+		x: number,
+		y: number,
+		color: number,
+		kind: 'spell_cast' | 'spell_aoe' = 'spell_cast',
+		radius = 28
+	): void {
+		caster.spellAnimTimer = 0.35;
+		this.sim.addCombatVfx({
+			kind,
+			x,
+			y,
+			targetX: x,
+			targetY: y,
+			radius,
+			color,
+			timer: kind === 'spell_aoe' ? 0.45 : 0.38,
+			maxTimer: kind === 'spell_aoe' ? 0.45 : 0.38
+		});
+	}
+
 	public updateUnitSpells(u: Unit, dt: number): void {
 		const isPolymorphed = Boolean(u.isPolymorphed || u.buffs?.some((b) => b.type === 'polymorph'));
 
@@ -79,6 +101,7 @@ export class UnitSpellSystem {
 				enemyFlying.flying = false;
 				enemyFlying.isEnsnared = true;
 				u.abilityCooldownTimer = 12.0;
+				this.emitSpellVfx(u, enemyFlying.x, enemyFlying.y, 0xa3e635);
 				this.sim.addFloatingText('Сітка!', enemyFlying.x, enemyFlying.y - 20, '#a3e635');
 			}
 		}
@@ -108,6 +131,7 @@ export class UnitSpellSystem {
 				}
 				injuredAlly.hp = Math.min(injuredAlly.maxHp, injuredAlly.hp + 65);
 				u.abilityCooldownTimer = 3.5;
+				this.emitSpellVfx(u, injuredAlly.x, injuredAlly.y, 0x10b981);
 				this.sim.addFloatingText('+65 HP', injuredAlly.x, injuredAlly.y - 20, '#10b981');
 			}
 		}
@@ -161,6 +185,7 @@ export class UnitSpellSystem {
 				unbuffedAlly.buffs = unbuffedAlly.buffs || [];
 				unbuffedAlly.buffs.push({ type: 'bloodlust', timer: 10.0, value: 0.4 });
 				u.abilityCooldownTimer = 10.0;
+				this.emitSpellVfx(u, unbuffedAlly.x, unbuffedAlly.y, 0xef4444);
 				this.sim.addFloatingText(
 					'Лють! (+40% шв.)',
 					unbuffedAlly.x,
@@ -197,6 +222,7 @@ export class UnitSpellSystem {
 				enemyTarget.buffs = enemyTarget.buffs || [];
 				enemyTarget.buffs.push({ type: 'slow', timer: 6.0, value: 0.35 });
 				u.abilityCooldownTimer = 8.0;
+				this.emitSpellVfx(u, enemyTarget.x, enemyTarget.y, 0x93c5fd);
 				this.sim.addFloatingText('Уповільнення!', enemyTarget.x, enemyTarget.y - 20, '#93c5fd');
 			}
 		}
@@ -228,6 +254,7 @@ export class UnitSpellSystem {
 				enemyTarget.buffs = enemyTarget.buffs || [];
 				enemyTarget.buffs.push({ type: 'curse', timer: 8.0, value: 0.33 });
 				u.abilityCooldownTimer = 9.0;
+				this.emitSpellVfx(u, enemyTarget.x, enemyTarget.y, 0xc084fc);
 				this.sim.addFloatingText('Прокляття!', enemyTarget.x, enemyTarget.y - 20, '#c084fc');
 			}
 		}
@@ -259,6 +286,7 @@ export class UnitSpellSystem {
 				unbuffedAlly.buffs = unbuffedAlly.buffs || [];
 				unbuffedAlly.buffs.push({ type: 'inner_fire', timer: 12.0, value: 0.25 });
 				u.abilityCooldownTimer = 12.0;
+				this.emitSpellVfx(u, unbuffedAlly.x, unbuffedAlly.y, 0xfbbf24);
 				this.sim.addFloatingText('Вогонь віри!', unbuffedAlly.x, unbuffedAlly.y - 20, '#fbbf24');
 			}
 		}
@@ -297,6 +325,7 @@ export class UnitSpellSystem {
 				});
 				this.applyDamage(enemyTarget, 100, 'magic', u.team, true, u);
 				u.abilityCooldownTimer = 12.0;
+				this.emitSpellVfx(u, enemyTarget.x, enemyTarget.y, 0x38bdf8);
 				this.sim.addFloatingText('*Громовий удар!*', enemyTarget.x, enemyTarget.y - 25, '#38bdf8');
 			}
 		}
@@ -341,6 +370,7 @@ export class UnitSpellSystem {
 					this.applyDamage(target, damages[idx] || 40, 'magic', u.team, false, u);
 				});
 				u.abilityCooldownTimer = 12.0;
+				this.emitSpellVfx(u, u.x, u.y, 0x67e8f9);
 				this.sim.addFloatingText('Блискавка!', u.x, u.y - 25, '#67e8f9');
 			}
 		}
@@ -372,6 +402,7 @@ export class UnitSpellSystem {
 					this.applyDamage(enemy, 75, 'normal', u.team, false, u);
 				}
 				u.abilityCooldownTimer = 10.0;
+				this.emitSpellVfx(u, u.x, u.y, 0xd97706, 'spell_aoe', 180);
 				this.sim.addFloatingText('Громовий тупіт!', u.x, u.y - 25, '#d97706');
 			}
 		}
@@ -403,6 +434,7 @@ export class UnitSpellSystem {
 					u.mana = Math.max(0, u.mana - mbCost);
 				}
 				u.abilityCooldownTimer = 10.0;
+				this.emitSpellVfx(u, u.x, u.y, 0x60a5fa);
 				this.sim.addFloatingText(
 					`Спалення мани (-${burned})`,
 					enemyWithMana.x,
@@ -500,6 +532,7 @@ export class UnitSpellSystem {
 					timedLife: 25.0,
 					isSummoned: true
 				});
+				this.emitSpellVfx(u, corpse.x, corpse.y, 0xa855f7);
 				this.sim.addFloatingText('Підняття мерця!', corpse.x, corpse.y - 20, '#a855f7');
 			}
 		}
@@ -540,6 +573,7 @@ export class UnitSpellSystem {
 						this.applyDamage(enemy, 100, 'magic', u.team, false, u);
 					}
 				}
+				this.emitSpellVfx(u, corpse.x, corpse.y, 0xef4444, 'spell_aoe', 180);
 				this.sim.addFloatingText('Вибух трупа!', corpse.x, corpse.y - 20, '#ef4444');
 			}
 		}
@@ -561,6 +595,7 @@ export class UnitSpellSystem {
 				const healAmount = Math.round(u.maxHp * 0.35);
 				u.hp = Math.min(u.maxHp, u.hp + healAmount);
 				u.abilityCooldownTimer = 8.0;
+				this.emitSpellVfx(u, u.x, u.y, 0x22c55e);
 				this.sim.addFloatingText(`+${healAmount} HP Пожирання`, u.x, u.y - 20, '#22c55e');
 			}
 		}
@@ -598,6 +633,7 @@ export class UnitSpellSystem {
 				enemy.buffs = enemy.buffs || [];
 				enemy.buffs.push({ type: 'polymorph', timer: 5.5, value: 0 });
 				enemy.currentTargetId = null;
+				this.emitSpellVfx(u, enemy.x, enemy.y, 0xe879f9);
 				this.sim.addFloatingText('Перетворення!', enemy.x, enemy.y - 25, '#e879f9');
 			}
 		}
@@ -635,6 +671,7 @@ export class UnitSpellSystem {
 				enemy.buffs = enemy.buffs || [];
 				enemy.buffs.push({ type: 'cyclone', timer: 4.5, value: 0 });
 				enemy.currentTargetId = null;
+				this.emitSpellVfx(u, enemy.x, enemy.y, 0x94a3b8);
 				this.sim.addFloatingText('Смерч!', enemy.x, enemy.y - 25, '#94a3b8');
 			}
 		}
@@ -671,6 +708,7 @@ export class UnitSpellSystem {
 				u.abilityCooldownTimer = 11.0;
 				enemy.buffs = enemy.buffs || [];
 				enemy.buffs.push({ type: 'banish', timer: 6.0, value: 0 });
+				this.emitSpellVfx(u, enemy.x, enemy.y, 0x2dd4bf);
 				this.sim.addFloatingText('Астрал!', enemy.x, enemy.y - 25, '#2dd4bf');
 			}
 		}
@@ -710,6 +748,7 @@ export class UnitSpellSystem {
 							!['slow', 'curse', 'poison', 'infect', 'weakness', 'frost', 'banish'].includes(b.type)
 					);
 				}
+				this.emitSpellVfx(u, debuffedAlly.x, debuffedAlly.y, 0x22d3ee);
 				this.sim.addFloatingText('Розвіювання!', debuffedAlly.x, debuffedAlly.y - 25, '#22d3ee');
 			} else {
 				// 2. Search for buffed enemy or summoned unit in range 450
@@ -739,6 +778,7 @@ export class UnitSpellSystem {
 					if (buffedEnemy.isSummoned) {
 						this.applyDamage(buffedEnemy, 150, 'magic', u.team, false, u);
 					}
+					this.emitSpellVfx(u, buffedEnemy.x, buffedEnemy.y, 0x38bdf8);
 					this.sim.addFloatingText('Очищення!', buffedEnemy.x, buffedEnemy.y - 25, '#38bdf8');
 				}
 			}

@@ -164,16 +164,34 @@ export class UnitRenderer {
 
 			if (u.state === 'DEAD') {
 				if (u.deathTimer !== undefined && u.deathTimer > 0) {
+					const ratio = Math.max(0, Math.min(1, u.deathTimer / 0.7));
+					const progress = 1 - ratio;
+					const teamCol = u.team === 'west' ? westCol : u.team === 'east' ? eastCol : 0x7e22ce;
+					// Collapsing body shadow & silhouette flattening to the ground
 					el(
 						g,
 						u.x,
-						u.y,
-						radius * 0.9,
-						radius * 0.45,
-						0x334155,
+						u.y + 3 + progress * 3,
+						radius * (0.95 + progress * 0.35),
+						radius * Math.max(0.18, 0.55 * ratio),
+						0x1e293b,
 						undefined,
-						Math.max(0, u.deathTimer / 0.7) * 0.65
+						ratio * 0.55
 					);
+					el(
+						g,
+						u.x,
+						u.y + progress * 4,
+						radius * (0.75 + progress * 0.2),
+						radius * Math.max(0.15, 0.45 * ratio),
+						teamCol,
+						undefined,
+						ratio * 0.65
+					);
+					// Rising spirit wisp
+					g.beginPath();
+					g.circle(u.x, u.y - 6 - progress * 22, Math.max(1.5, 4.5 * ratio));
+					g.fill({ color: 0xe2e8f0, alpha: ratio * 0.75 });
 				}
 				continue;
 			}

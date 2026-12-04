@@ -376,7 +376,9 @@ export interface Unit {
 	targetBuildingId?: string | null;
 	avoidanceBias?: 1 | -1;
 	deathTimer?: number;
+	deathVfxSpawned?: boolean;
 	attackAnimTimer?: number;
+	spellAnimTimer?: number;
 	mana?: number;
 	maxMana?: number;
 	manaRegen?: number;
@@ -485,6 +487,22 @@ export interface LightningEffect {
 	timer: number;
 	maxTimer: number;
 	color?: number;
+}
+
+export type CombatVfxKind =
+	'melee_slash' | 'ranged_release' | 'projectile_hit' | 'spell_cast' | 'spell_aoe' | 'death_burst';
+
+export interface CombatVfxEvent {
+	id: string;
+	kind: CombatVfxKind;
+	x: number;
+	y: number;
+	targetX?: number;
+	targetY?: number;
+	radius?: number;
+	color: number;
+	timer: number;
+	maxTimer: number;
 }
 
 export interface Castle {

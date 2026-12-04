@@ -309,4 +309,110 @@ export class VfxRenderer {
 			}
 		}
 	}
+
+	public drawCombatVfxLayer(
+		g: Graphics,
+		enableFog = false,
+		bounds?: { minX: number; minY: number; maxX: number; maxY: number },
+		viewerTeam: MatchTeam = 'west'
+	): void {
+		for (const vfx of this.sim.combatVfx) {
+			if (
+				bounds &&
+				(vfx.x + 60 < bounds.minX ||
+					vfx.x - 60 > bounds.maxX ||
+					vfx.y + 60 < bounds.minY ||
+					vfx.y - 60 > bounds.maxY)
+			) {
+				continue;
+			}
+			if (enableFog && !this.sim.isPointRevealed(viewerTeam, vfx.x, vfx.y)) continue;
+
+			const progress = Math.max(0, Math.min(1, 1 - vfx.timer / vfx.maxTimer));
+			const alpha = Math.max(0, 1 - progress);
+			const baseR = vfx.radius ?? 18;
+
+			if (vfx.kind === 'melee_slash') {
+				const tx = vfx.targetX ?? vfx.x;
+				const ty = vfx.targetY ?? vfx.y;
+				const angle = Math.atan2(ty - vfx.y, tx - vfx.x);
+				const sweepStart = angle - 0.9 + progress * 0.4;
+				const sweepEnd = angle + 0.9 + progress * 0.4;
+				g.beginPath();
+				g.arc(tx, ty, baseR * (0.7 + progress * 0.45), sweepStart, sweepEnd, false);
+				g.stroke({ color: vfx.color, width: 3.5 * alpha + 1, alpha });
+				g.beginPath();
+				g.arc(tx, ty, baseR * (0.55 + progress * 0.35), sweepStart + 0.15, sweepEnd - 0.15, false);
+				g.stroke({ color: 0xffffff, width: 1.5, alpha: alpha * 0.9 });
+				// Impact sparks
+				for (let i = -1; i <= 1; i++) {
+					const sa = angle + i * 0.45;
+					const sd = baseR * (0.4 + progress * 0.9);
+					g.beginPath();
+					g.circle(tx + Math.cos(sa) * sd, ty + Math.sin(sa) * sd, 2 * alpha + 0.5);
+					g.fill({ color: 0xfef08a, alpha });
+				}
+			} else if (vfx.kind === 'ranged_release') {
+				const tx = vfx.targetX ?? vfx.x + 20;
+				const ty = vfx.targetY ?? vfx.y;
+				const angle = Math.atan2(ty - vfx.y, tx - vfx.x);
+				const mx = vfx.x + Math.cos(angle) * 12;
+				const my = vfx.y + Math.sin(angle) * 12;
+				g.beginPath();
+				g.circle(mx, my, baseR * (0.35 + progress * 0.7));
+				g.stroke({ color: vfx.color, width: 2, alpha });
+				g.beginPath();
+				g.circle(mx, my, 4 * alpha + 1);
+				g.fill({ color: 0xffffff, alpha: alpha * 0.85 });
+			} else if (vfx.kind === 'projectile_hit') {
+				const ringR = baseR * (0.3 + progress * 0.9);
+				g.beginPath();
+				g.circle(vfx.x, vfx.y, ringR);
+				g.fill({ color: vfx.color, alpha: alpha * 0.25 });
+				g.stroke({ color: vfx.color, width: 2, alpha });
+				for (let i = 0; i < 4; i++) {
+					const a = (i * Math.PI) / 2 + progress * 1.2;
+					g.beginPath();
+					g.moveTo(vfx.x + Math.cos(a) * (ringR * 0.4), vfx.y + Math.sin(a) * (ringR * 0.4));
+					g.lineTo(vfx.x + Math.cos(a) * (ringR * 1.15), vfx.y + Math.sin(a) * (ringR * 1.15));
+					g.stroke({ color: 0xffffff, width: 1.5, alpha: alpha * 0.85 });
+				}
+			} else if (vfx.kind === 'spell_cast') {
+				const ringR = baseR * (0.6 + progress * 0.8);
+				g.beginPath();
+				g.ellipse(vfx.x, vfx.y + 4, ringR, ringR * 0.45);
+				g.stroke({ color: vfx.color, width: 2.5, alpha });
+				for (let i = 0; i < 4; i++) {
+					const a = (i * Math.PI) / 2 + this.sim.gameTime * 4;
+					const px = vfx.x + Math.cos(a) * (ringR * 0.65);
+					const py = vfx.y - progress * 24 + Math.sin(a) * (ringR * 0.25);
+					g.beginPath();
+					g.circle(px, py, 2.5 * alpha + 0.8);
+					g.fill({ color: vfx.color, alpha });
+				}
+			} else if (vfx.kind === 'spell_aoe') {
+				const ringR = baseR * Math.min(1, progress * 1.25);
+				g.beginPath();
+				g.circle(vfx.x, vfx.y, ringR);
+				g.fill({ color: vfx.color, alpha: alpha * 0.2 });
+				g.stroke({ color: vfx.color, width: 3 * alpha + 1, alpha });
+				g.beginPath();
+				g.circle(vfx.x, vfx.y, ringR * 0.55);
+				g.stroke({ color: 0xffffff, width: 1.5, alpha: alpha * 0.7 });
+			} else if (vfx.kind === 'death_burst') {
+				const ringR = baseR * (0.4 + progress * 1.1);
+				g.beginPath();
+				g.ellipse(vfx.x, vfx.y + 3, ringR, ringR * 0.5);
+				g.stroke({ color: vfx.color, width: 2, alpha: alpha * 0.8 });
+				for (let i = 0; i < 5; i++) {
+					const a = (i / 5) * Math.PI * 2 + progress * 1.5;
+					const px = vfx.x + Math.cos(a) * (baseR * 0.45 * progress);
+					const py = vfx.y - progress * 26 + Math.sin(a) * 5;
+					g.beginPath();
+					g.circle(px, py, 2.5 * alpha + 0.5);
+					g.fill({ color: i % 2 === 0 ? vfx.color : 0xe2e8f0, alpha: alpha * 0.9 });
+				}
+			}
+		}
+	}
 }

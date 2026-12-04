@@ -536,6 +536,22 @@ export class DefenseSystem {
 
 			const step = p.speed * dt;
 			if (dist <= step) {
+				const hitColor = p.hasFrost
+					? 0x38bdf8
+					: p.attackType === 'magic'
+						? 0xc084fc
+						: p.attackType === 'siege'
+							? 0xf97316
+							: 0xfef08a;
+				this.sim.addCombatVfx({
+					kind: 'projectile_hit',
+					x: p.targetX,
+					y: p.targetY,
+					radius: p.isArtillery ? 28 : 14,
+					color: hitColor,
+					timer: 0.25,
+					maxTimer: 0.25
+				});
 				const attackerUnit = this.sim.units.find((u) => u.instanceId === p.sourceUnitId);
 				const sourceTower = p.sourceUnitId.startsWith('bld_')
 					? this.sim.buildings.find((b) => b.instanceId === p.sourceUnitId)

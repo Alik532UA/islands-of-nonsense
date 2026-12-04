@@ -237,8 +237,27 @@ export class CombatSystem {
 
 		for (const u of this.sim.units) {
 			if (u.state === 'DEAD') {
+				if (!u.deathVfxSpawned) {
+					u.deathVfxSpawned = true;
+					this.sim.addCombatVfx({
+						kind: 'death_burst',
+						x: u.x,
+						y: u.y,
+						radius: Math.max(14, u.size || 16),
+						color: u.team === 'west' ? 0x60a5fa : u.team === 'east' ? 0xf87171 : 0xc084fc,
+						timer: 0.55,
+						maxTimer: 0.55
+					});
+				}
 				u.deathTimer = (u.deathTimer ?? 0.7) - dt;
 				continue;
+			}
+
+			if (u.attackAnimTimer && u.attackAnimTimer > 0) {
+				u.attackAnimTimer = Math.max(0, u.attackAnimTimer - dt);
+			}
+			if (u.spellAnimTimer && u.spellAnimTimer > 0) {
+				u.spellAnimTimer = Math.max(0, u.spellAnimTimer - dt);
 			}
 
 			// Process active buffs
@@ -741,12 +760,33 @@ export class CombatSystem {
 			this.sim.addFloatingText('*Розтрощення!*', target.x, target.y - 25, '#f59e0b');
 		}
 
+		attacker.attackAnimTimer = 0.28;
+
 		if (attacker.range > 150) {
 			const isArtillery = !!(
 				attacker.isArtillery ||
 				attacker.attackType === 'siege' ||
 				['cg1a', 'hmtm', 'e002', 'cg18', 'n01E', 'n01F'].includes(attacker.defId)
 			);
+			const releaseColor =
+				attacker.frostOnHit || attacker.abilities?.some((a) => a.type === 'frost')
+					? 0x38bdf8
+					: attacker.attackType === 'magic'
+						? 0xc084fc
+						: isArtillery
+							? 0xf97316
+							: 0xfef08a;
+			this.sim.addCombatVfx({
+				kind: 'ranged_release',
+				x: attacker.x,
+				y: attacker.y,
+				targetX: target.x,
+				targetY: target.y,
+				radius: 14,
+				color: releaseColor,
+				timer: 0.22,
+				maxTimer: 0.22
+			});
 			const dist = Math.hypot(target.x - attacker.x, target.y - attacker.y);
 			this.sim.projectiles.push({
 				id: `proj_${this.sim.nextProjectileId++}`,
@@ -770,6 +810,24 @@ export class CombatSystem {
 				isArtillery
 			});
 		} else {
+			const slashColor = isCrit
+				? 0xfbbf24
+				: attacker.attackType === 'chaos'
+					? 0xf43f5e
+					: attacker.attackType === 'magic'
+						? 0xc084fc
+						: 0xe2e8f0;
+			this.sim.addCombatVfx({
+				kind: 'melee_slash',
+				x: attacker.x,
+				y: attacker.y,
+				targetX: target.x,
+				targetY: target.y,
+				radius: Math.max(16, (attacker.size || 14) + 6),
+				color: slashColor,
+				timer: 0.24,
+				maxTimer: 0.24
+			});
 			this.applyUnitDamage(target, rawDmg, attacker.attackType, attacker.team, isCrit, attacker);
 
 			// Melee AoE Splash
@@ -1033,6 +1091,18 @@ export class CombatSystem {
 			}
 
 			target.state = 'DEAD';
+			if (!target.deathVfxSpawned) {
+				target.deathVfxSpawned = true;
+				this.sim.addCombatVfx({
+					kind: 'death_burst',
+					x: target.x,
+					y: target.y,
+					radius: Math.max(14, target.size || 16),
+					color: target.team === 'west' ? 0x60a5fa : target.team === 'east' ? 0xf87171 : 0xc084fc,
+					timer: 0.55,
+					maxTimer: 0.55
+				});
+			}
 
 			// Corpse generation (for non-summoned units)
 			if (!target.isSummoned && (target.team === 'west' || target.team === 'east')) {

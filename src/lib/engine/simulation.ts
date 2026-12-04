@@ -14,6 +14,7 @@ import type {
 	AttackType,
 	ArmorType,
 	BuildingPerformance,
+	CombatVfxEvent,
 	LightningEffect,
 	SoundEffectType,
 	Corpse
@@ -240,6 +241,10 @@ export class Simulation {
 
 	// Procedural Lightning Effects (Chain Lightning, Thunderbolt)
 	public lightningEffects: LightningEffect[] = [];
+
+	// Combat, Magic & Death Visual Effects (Melee slashes, ranged releases, projectile impacts, spell casts, deaths)
+	public combatVfx: CombatVfxEvent[] = [];
+	private nextCombatVfxId = 1;
 
 	// Neutral Central Bosses (Spawn every 180s, alternating lanes)
 	public bossSpawnTimer = 180.0;
@@ -1251,6 +1256,8 @@ export class Simulation {
 		this.rescueStrikeEffects = [];
 		this.splashEffects = [];
 		this.lightningEffects = [];
+		this.combatVfx = [];
+		this.nextCombatVfxId = 1;
 		this.bossSpawnTimer = 180.0;
 		this.bossIndex = 0;
 		this.lastBossLane = 'bottom';
@@ -1424,6 +1431,11 @@ export class Simulation {
 			eff.timer -= dt;
 		}
 		this.lightningEffects = this.lightningEffects.filter((eff) => eff.timer > 0);
+
+		for (const vfx of this.combatVfx) {
+			vfx.timer -= dt;
+		}
+		this.combatVfx = this.combatVfx.filter((vfx) => vfx.timer > 0);
 
 		// 1. Update Workers
 		this.workerSystem.updateWorkers(dt);
@@ -1705,6 +1717,16 @@ export class Simulation {
 		this.onBossSpawn?.(unit);
 		this.notifyStateChanged();
 		return unit;
+	}
+
+	public addCombatVfx(vfx: Omit<CombatVfxEvent, 'id'>): void {
+		if (this.combatVfx.length >= 220) {
+			this.combatVfx.shift();
+		}
+		this.combatVfx.push({
+			id: `cvfx_${this.nextCombatVfxId++}`,
+			...vfx
+		});
 	}
 
 	public addFloatingText(text: string, x: number, y: number, color = '#ffffff'): void {

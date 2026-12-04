@@ -113,4 +113,13 @@ export class EntityRenderer {
 	public drawRescueStrikeEffects(g: Graphics): void {
 		this.vfxRenderer.drawRescueStrikeEffects(g);
 	}
+
+	public drawCombatVfxLayer(
+		g: Graphics,
+		enableFog = false,
+		bounds?: { minX: number; minY: number; maxX: number; maxY: number },
+		viewerTeam: MatchTeam = 'west'
+	): void {
+		this.vfxRenderer.drawCombatVfxLayer(g, enableFog, bounds, viewerTeam);
+	}
 }

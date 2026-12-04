@@ -958,16 +958,42 @@ export function renderUniqueUnitModel(
 		);
 	}
 
-	if (u.attackAnimTimer && u.attackAnimTimer > 0) {
+	if (u.attackAnimTimer && u.attackAnimTimer > 0 && u.range <= 150) {
+		const slashRatio = Math.min(1, u.attackAnimTimer / 0.28);
 		g.beginPath();
 		g.arc(
 			ux + dir * r * 0.55,
 			renderY,
-			r * 0.85,
-			dir > 0 ? -Math.PI / 3 : (2 * Math.PI) / 3,
-			dir > 0 ? Math.PI / 3 : (4 * Math.PI) / 3,
+			r * 0.9,
+			dir > 0 ? -Math.PI / 2.6 : (1.6 * Math.PI) / 2.6,
+			dir > 0 ? Math.PI / 2.6 : (3.6 * Math.PI) / 2.6,
 			false
 		);
-		g.stroke({ color: spec.trimHex, width: 3, alpha: (u.attackAnimTimer / 0.25) * 0.85 });
+		g.stroke({ color: spec.trimHex, width: 3.5, alpha: slashRatio * 0.9 });
+		g.beginPath();
+		g.arc(
+			ux + dir * r * 0.62,
+			renderY,
+			r * 0.72,
+			dir > 0 ? -Math.PI / 3.2 : (2.2 * Math.PI) / 3.2,
+			dir > 0 ? Math.PI / 3.2 : (4.2 * Math.PI) / 3.2,
+			false
+		);
+		g.stroke({ color: 0xffffff, width: 1.5, alpha: slashRatio * 0.85 });
+	}
+
+	if (u.spellAnimTimer && u.spellAnimTimer > 0) {
+		const spellRatio = Math.min(1, u.spellAnimTimer / 0.35);
+		const ringR = r * (1.15 + (1 - spellRatio) * 0.45);
+		g.beginPath();
+		g.ellipse(ux, u.y + 4, ringR, ringR * 0.48);
+		g.stroke({ color: 0x38bdf8, width: 2, alpha: spellRatio * 0.85 });
+
+		g.beginPath();
+		g.circle(ux + dir * r * 0.35, renderY - r * 0.95, 4 + spellRatio * 3);
+		g.fill({ color: 0xc084fc, alpha: spellRatio * 0.7 });
+		g.beginPath();
+		g.circle(ux + dir * r * 0.35, renderY - r * 0.95, 2.5);
+		g.fill({ color: 0xffffff, alpha: spellRatio * 0.9 });
 	}
 }

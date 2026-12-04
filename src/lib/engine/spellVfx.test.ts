@@ -105,4 +105,97 @@ describe('Point 7: Authentic Spell & Projectile VFX', () => {
 		expect(sim.projectiles.length).toBe(1);
 		expect(sim.projectiles[0].hasFrost).toBe(true);
 	});
+
+	it('бліжній бій встановлює attackAnimTimer та створює melee_slash ефект', () => {
+		const melee = sim.spawnUnitDirectly({
+			team: 'west',
+			lane: 'top',
+			x: 1000,
+			y: TOP_LANE_Y,
+			range: 60
+		});
+		const enemy = sim.spawnUnitDirectly({
+			team: 'east',
+			lane: 'top',
+			x: 1040,
+			y: TOP_LANE_Y
+		});
+
+		sim.combatSystem.performAttack(melee, enemy);
+
+		expect(melee.attackAnimTimer).toBeGreaterThan(0);
+		const firstSlash = sim.combatVfx.find((v) => v.kind === 'melee_slash');
+		expect(firstSlash).toBeDefined();
+
+		sim.step(0.4);
+		expect(sim.combatVfx.some((v) => v.id === firstSlash!.id)).toBe(false);
+	});
+
+	it('дальній бій створює ranged_release при пострілі та projectile_hit при влучанні', () => {
+		const archer = sim.spawnUnitDirectly({
+			team: 'west',
+			lane: 'top',
+			x: 1000,
+			y: TOP_LANE_Y,
+			range: 400
+		});
+		const enemy = sim.spawnUnitDirectly({
+			team: 'east',
+			lane: 'top',
+			x: 1120,
+			y: TOP_LANE_Y
+		});
+
+		sim.combatSystem.performAttack(archer, enemy);
+		expect(archer.attackAnimTimer).toBeGreaterThan(0);
+		expect(sim.combatVfx.some((v) => v.kind === 'ranged_release')).toBe(true);
+
+		// Step simulation until projectile reaches target
+		sim.step(0.35);
+		expect(sim.combatVfx.some((v) => v.kind === 'projectile_hit')).toBe(true);
+	});
+
+	it('застосування магії встановлює spellAnimTimer і створює spell_cast / spell_aoe', () => {
+		const priest = sim.spawnUnitDirectly({
+			team: 'west',
+			lane: 'top',
+			x: 1000,
+			y: TOP_LANE_Y,
+			abilityType: 'heal'
+		});
+		const wounded = sim.spawnUnitDirectly({
+			team: 'west',
+			lane: 'top',
+			x: 1050,
+			y: TOP_LANE_Y,
+			hp: 200
+		});
+		wounded.hp = 50;
+
+		sim.combatSystem.updateUnits(0.1);
+		expect(priest.spellAnimTimer).toBeGreaterThan(0);
+		expect(sim.combatVfx.some((v) => v.kind === 'spell_cast')).toBe(true);
+	});
+
+	it('смерть юніта створює death_burst ефект', () => {
+		const attacker = sim.spawnUnitDirectly({
+			team: 'west',
+			lane: 'top',
+			x: 1000,
+			y: TOP_LANE_Y,
+			range: 60,
+			damage: 500
+		});
+		const victim = sim.spawnUnitDirectly({
+			team: 'east',
+			lane: 'top',
+			x: 1030,
+			y: TOP_LANE_Y,
+			hp: 50
+		});
+
+		sim.combatSystem.performAttack(attacker, victim);
+		expect(victim.state).toBe('DEAD');
+		expect(sim.combatVfx.some((v) => v.kind === 'death_burst')).toBe(true);
+	});
 });
