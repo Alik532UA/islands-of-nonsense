@@ -165,11 +165,8 @@ describe('Bot Independence & Courtyard Isolation (2v2 and 3v3)', () => {
 
 		// P2 moves towards coin 1 (near y: 1200)
 		botP2?.makeDecision();
-		const p2TargetY = p2.worker?.targetY;
-
 		// P4 makes decision: should target coin 2 (near y: 700), not coin 1!
 		botP4?.makeDecision();
-		const p4TargetY = p4.worker?.targetY;
 
 		// Workers should not be targeting the same position
 		if (p2.worker && p4.worker) {

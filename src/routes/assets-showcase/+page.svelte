@@ -868,32 +868,6 @@
 		labelsLayer.addChild(t);
 	}
 
-	function addWrappedLabel(
-		text: string,
-		x: number,
-		y: number,
-		color: number,
-		wrapWidth = 152,
-		fontSize = 11.5
-	) {
-		if (!labelsLayer) return;
-		const t = new Text({
-			text,
-			style: {
-				fontSize,
-				fontWeight: '600',
-				fill: color,
-				fontFamily: 'system-ui, -apple-system, Segoe UI, Roboto, sans-serif',
-				wordWrap: true,
-				wordWrapWidth: wrapWidth,
-				lineHeight: Math.round(fontSize * 1.18)
-			}
-		});
-		t.resolution = getTextResolution();
-		t.position.set(x, y);
-		labelsLayer.addChild(t);
-	}
-
 	function addCenteredWrappedLabel(
 		text: string,
 		cx: number,

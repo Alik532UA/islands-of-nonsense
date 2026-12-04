@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { toast, ToastController } from './toast.svelte';
+import { toast } from './toast.svelte';
 
 describe('ToastController (NOTIFICATIONS.md)', () => {
 	beforeEach(() => {

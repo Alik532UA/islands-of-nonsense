@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { LocalRoom } from './localRoom';
-import type { Member, RoomInfo } from './roomTypes';
+import type { Member, RoomInfo, RoomSnapshot } from './roomTypes';
 
 describe('LocalRoom', () => {
 	const defaultInfo: RoomInfo = {
@@ -22,14 +22,14 @@ describe('LocalRoom', () => {
 		const room = new LocalRoom(defaultInfo, defaultMembers);
 		const transport = room.transport();
 
-		let currentSnap: any = null;
+		const holder: { snapshot?: RoomSnapshot } = {};
 		const unwatch = transport.watch((snap) => {
-			currentSnap = snap;
+			holder.snapshot = snap;
 		});
 
-		expect(currentSnap).not.toBeNull();
-		expect(currentSnap.info.status).toBe('lobby');
-		expect(currentSnap.members).toHaveLength(2);
+		expect(holder.snapshot).not.toBeUndefined();
+		expect(holder.snapshot?.info.status).toBe('lobby');
+		expect(holder.snapshot?.members).toHaveLength(2);
 		unwatch();
 	});
 
@@ -42,13 +42,13 @@ describe('LocalRoom', () => {
 			{ uid: 'guest_2', name: 'Bob', team: 'east' }
 		]);
 
-		let playingSnap: any = null;
+		const holder: { snapshot?: RoomSnapshot } = {};
 		hostTransport.watch((snap) => {
-			playingSnap = snap;
+			holder.snapshot = snap;
 		});
 
-		expect(playingSnap.info.status).toBe('playing');
-		expect(playingSnap.info.roster).toHaveLength(2);
+		expect(holder.snapshot?.info.status).toBe('playing');
+		expect(holder.snapshot?.info.roster).toHaveLength(2);
 	});
 
 	it('denies non-host from setting status', async () => {
@@ -63,9 +63,9 @@ describe('LocalRoom', () => {
 		const clientA = room.transport({ as: 'host_1' });
 		const clientB = room.transport({ as: 'guest_2' });
 
-		let snapB: any = null;
+		const holder: { snapshot?: RoomSnapshot } = {};
 		clientB.watch((snap) => {
-			snapB = snap;
+			holder.snapshot = snap;
 		});
 
 		const success = await clientA.append({
@@ -76,9 +76,9 @@ describe('LocalRoom', () => {
 		});
 
 		expect(success).toBe(true);
-		expect(snapB.moves).toHaveLength(1);
-		expect(snapB.moves[0].seq).toBe(1);
-		expect(snapB.moves[0].type).toBe('BUILD');
+		expect(holder.snapshot?.moves).toHaveLength(1);
+		expect(holder.snapshot?.moves[0]?.seq).toBe(1);
+		expect(holder.snapshot?.moves[0]?.type).toBe('BUILD');
 	});
 
 	it('rejects duplicate move sequences', async () => {
@@ -99,8 +99,8 @@ describe('LocalRoom', () => {
 		room.tick(1000);
 		await clientA.touch();
 
-		let snap: any = null;
-		clientA.watch((s) => (snap = s));
-		expect(snap.info.aliveAt).toBe(6000);
+		const holder: { snapshot?: RoomSnapshot } = {};
+		clientA.watch((s) => (holder.snapshot = s));
+		expect(holder.snapshot?.info.aliveAt).toBe(6000);
 	});
 });

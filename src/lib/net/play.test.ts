@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mergePlay, EMPTY_PLAY, type PlayData } from './play';
+import { mergePlay, type PlayData } from './play';
 
 describe('play data', () => {
 	it('merges empty plays deterministically', () => {

@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { Simulation } from './simulation';
-import {
-	generateMatchAnalytics,
-	exportMatchAnalyticsJSON,
-	exportMatchAnalyticsCSV
-} from './matchStats';
+import { generateMatchAnalytics } from './matchStats';
 import { ReplaySerializer, type MatchReplayData } from './replaySerializer';
 
 describe('Point 10: Post-Match Detailed Combat Log & Graph Analytics Export', () => {
@@ -16,7 +12,6 @@ describe('Point 10: Post-Match Detailed Combat Log & Graph Analytics Export', ()
 	});
 
 	it('generates detailed match analytics with damage breakdown by attack and armor type', () => {
-		const westCastle = sim.castles.west;
 		const eastCastle = sim.castles.east;
 
 		// Spawn units with known attack/armor types

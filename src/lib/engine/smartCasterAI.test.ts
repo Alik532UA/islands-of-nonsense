@@ -78,7 +78,7 @@ describe('Point 7: Smart Caster Mana & Target Validation AI', () => {
 	});
 
 	it('Bloodlust AI prioritizes highest DPS fighter over weak support units', () => {
-		const shaman = sim.spawnUnitDirectly({
+		sim.spawnUnitDirectly({
 			team: 'west',
 			lane: 'top',
 			x: 500,
@@ -116,7 +116,7 @@ describe('Point 7: Smart Caster Mana & Target Validation AI', () => {
 	});
 
 	it('Polymorph AI disables the highest damage enemy in range', () => {
-		const sorceress = sim.spawnUnitDirectly({
+		sim.spawnUnitDirectly({
 			team: 'west',
 			lane: 'top',
 			x: 500,

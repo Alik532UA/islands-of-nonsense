@@ -1,6 +1,5 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { Simulation } from './simulation';
-import { getBuilding } from './gameData';
 
 describe('Point 3: Bot Difficulty Gradation (CF_BD: 0, 15, 30, 80)', () => {
 	it('assigns botDifficulty configuration correctly to bot players', () => {

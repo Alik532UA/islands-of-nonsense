@@ -159,59 +159,11 @@ if (deps['@playwright/test']) {
 
 const RUNNER_MODULES = { vitest: 'vitest', '@playwright/test': '@playwright/test' };
 
-const LITERAL = new Set([
-	ts.SyntaxKind.TrueKeyword,
-	ts.SyntaxKind.FalseKeyword,
-	ts.SyntaxKind.NullKeyword,
-	ts.SyntaxKind.NumericLiteral,
-	ts.SyntaxKind.BigIntLiteral,
-	ts.SyntaxKind.StringLiteral,
-	ts.SyntaxKind.NoSubstitutionTemplateLiteral
-]);
-
-const isConstant = (e, consts = new Map(), depth = 0) => {
-	if (!e || depth > 5) return false;
-	const again = (x) => isConstant(x, consts, depth + 1);
-	if (ts.isParenthesizedExpression(e) || ts.isAsExpression(e)) return again(e.expression);
-	if (ts.isPrefixUnaryExpression(e)) return again(e.operand);
-	if (ts.isBinaryExpression(e)) return again(e.left) && again(e.right);
-	if (ts.isArrayLiteralExpression(e)) return e.elements.every(again);
-	if (ts.isObjectLiteralExpression(e))
-		return e.properties.every((p) => ts.isPropertyAssignment(p) && again(p.initializer));
-	if (ts.isIdentifier(e) && consts.has(e.text)) return again(consts.get(e.text));
-	return LITERAL.has(e.kind) || (ts.isIdentifier(e) && e.text === 'undefined');
-};
-
-function primitiveConsts(nodes) {
-	const declared = nodes.filter((n) => ts.isVariableDeclaration(n) && ts.isIdentifier(n.name));
-	const seen = new Map();
-	for (const d of declared) seen.set(d.name.text, (seen.get(d.name.text) ?? 0) + 1);
-	const out = new Map();
-	for (const d of declared) {
-		let init = d.initializer;
-		while (init && (ts.isParenthesizedExpression(init) || ts.isAsExpression(init))) {
-			init = init.expression;
-		}
-		const composite =
-			!init || ts.isArrayLiteralExpression(init) || ts.isObjectLiteralExpression(init);
-		if (
-			!composite &&
-			seen.get(d.name.text) === 1 &&
-			ts.getCombinedNodeFlags(d) & ts.NodeFlags.Const &&
-			isConstant(init)
-		) {
-			out.set(d.name.text, init);
-		}
-	}
-	return out;
-}
-
 const TEST_CALL = /^(?:it|test)(?:\.(?:only|concurrent|serial|fails))?$/;
 
 for (const file of onDisk) {
 	const rel = file.split('\\').join('/');
 	const nodes = nodesOf(parsed(file));
-	const consts = primitiveConsts(nodes);
 
 	for (const n of nodes.filter(ts.isImportDeclaration)) {
 		const spec = n.moduleSpecifier.text;

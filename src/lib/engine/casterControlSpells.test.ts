@@ -109,7 +109,7 @@ describe('Point 3: Caster Control Spells (Polymorph, Cyclone, Banish, Mana Shiel
 	});
 
 	it('Cyclone suspends enemy in the air, making them invulnerable and untargetable', () => {
-		const druid = sim.spawnUnitDirectly({
+		sim.spawnUnitDirectly({
 			team: 'west',
 			lane: 'top',
 			x: 500,
@@ -152,7 +152,7 @@ describe('Point 3: Caster Control Spells (Polymorph, Cyclone, Banish, Mana Shiel
 	});
 
 	it('Banish grants ethereal physical immunity and amplifies magic damage by 66%', () => {
-		const bloodMage = sim.spawnUnitDirectly({
+		sim.spawnUnitDirectly({
 			team: 'west',
 			lane: 'top',
 			x: 500,

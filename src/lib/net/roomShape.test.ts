@@ -1,10 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
 	moveKey,
-	MOVE_SEQ_MAX,
 	rosterToRecord,
 	rosterFromRecord,
-	infoFromDb,
 	membersFromDb,
 	snapshotFromDb
 } from './roomShape';

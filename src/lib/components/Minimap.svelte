@@ -25,7 +25,6 @@
 		EAST_ROAD_MERGE_X
 	} from '../engine/constants';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
-	import { sound } from '../services/audio';
 
 	import type { Snippet } from 'svelte';
 
@@ -224,12 +223,6 @@
 
 	function resetDragPosition() {
 		dragPosition = { x: 0, y: 0 };
-	}
-
-	function triggerPing(x: number, y: number) {
-		lastPing = { x, y, timer: 1.5 };
-		sound.playHit();
-		onMinimapClick?.(x, y);
 	}
 
 	function handlePointer(e: MouseEvent) {

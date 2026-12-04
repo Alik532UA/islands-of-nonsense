@@ -1,7 +1,6 @@
 import { describe, expect, it, beforeEach } from 'vitest';
 import { serverNow, forget } from './firebase';
 import { hasSession, rememberSession, clearSession } from '$lib/services/accountFlag';
-import { storage } from '$lib/services/storage';
 
 describe('Firebase & Account infrastructure', () => {
 	const mockStore: Record<string, string> = {};

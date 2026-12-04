@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { Simulation } from './simulation';
 import { sound, SoundService } from '../services/audio';
 import type { SoundEffectType } from './types';

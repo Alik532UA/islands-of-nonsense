@@ -1,11 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import {
-	fullscreen,
-	canFullscreen,
-	isStandalone,
-	buttonAction,
-	type FullscreenAction
-} from './fullscreen.svelte';
+import { fullscreen, canFullscreen, isStandalone, buttonAction } from './fullscreen.svelte';
 
 describe('fullscreen service', () => {
 	beforeEach(() => {

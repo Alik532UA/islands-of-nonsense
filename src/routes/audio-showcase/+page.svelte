@@ -10,7 +10,6 @@
 	} from '$lib/engine/gameData';
 	import {
 		sound,
-		music,
 		SOUND_PACKS,
 		type SoundPack,
 		getWorkerVoiceSlug,
