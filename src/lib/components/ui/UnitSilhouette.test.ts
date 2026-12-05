@@ -9,6 +9,7 @@ import {
 	resolveUnitSilhouetteKind,
 	type SilhouetteKind
 } from '$lib/engine/unitVisuals';
+import { buildUnitSilhouetteSvg } from './UnitSilhouette.svelte';
 
 const units = unitsJson as UnitDefinition[];
 const byId = (id: string): UnitDefinition => {
@@ -71,5 +72,20 @@ describe('UnitSilhouette visual registry', () => {
 			"import UnitSilhouette from '$lib/components/ui/UnitSilhouette.svelte';"
 		);
 		expect(portrait).toContain('<UnitSilhouette unit={unitDefinition}');
+	});
+
+	it('serializes every registered silhouette for the Pixi battlefield renderer', () => {
+		const serialized = units.map((unit) =>
+			buildUnitSilhouetteSvg(
+				resolveUnitSilhouetteKind(unit),
+				'#2563eb',
+				100,
+				100,
+				1,
+				unit.flying ? -1 : 1
+			)
+		);
+		expect(new Set(serialized).size).toBeGreaterThan(90);
+		expect(serialized.every((svg) => svg.startsWith('<svg') && svg.includes('<path'))).toBe(true);
 	});
 });

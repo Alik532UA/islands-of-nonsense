@@ -2,6 +2,7 @@ import type { Graphics } from 'pixi.js';
 import unitsJson from '../data/units.json';
 import type { Unit } from '../engine/types';
 import { getUnitVisualProfile, type SilhouetteKind } from '../engine/unitVisuals';
+import { buildUnitSilhouetteSvg } from '../components/ui/UnitSilhouette.svelte';
 import { rc, rr, ci, el, pg, ln } from './gfx';
 
 export type UnitArchetype =
@@ -1268,7 +1269,8 @@ export function renderUniqueUnitModel(
 	dir: number,
 	walkPhase: number,
 	time: number,
-	shadeHexColor: (hex: number, factor: number) => number
+	shadeHexColor: (hex: number, factor: number) => number,
+	useIdentitySilhouette = true
 ): void {
 	const spec = getUnitVisualSpec(u);
 	const r = u.size * spec.bodyScale;
@@ -1277,6 +1279,29 @@ export function renderUniqueUnitModel(
 	const atkLunge = u.attackAnimTimer && u.attackAnimTimer > 0 ? dir * (u.attackAnimTimer * 18) : 0;
 	const ux = u.x + atkLunge * 0.45;
 	const isWalking = u.state === 'WALKING';
+	const silhouette = getUnitVisualProfile({
+		id: u.defId,
+		flying: u.flying,
+		attack_type: u.attackType,
+		armor_type: u.armorType,
+		hp: u.maxHp,
+		range: u.range
+	});
+	const silhouetteAccent =
+		silhouette.identityAccent ?? `#${unitColor.toString(16).padStart(6, '0')}`;
+	if (useIdentitySilhouette && typeof document !== 'undefined') {
+		g.svg(
+			buildUnitSilhouetteSvg(
+				silhouette.silhouette,
+				silhouetteAccent,
+				ux,
+				renderY,
+				(r * 2.35) / 40,
+				dir
+			)
+		);
+		return;
+	}
 
 	if (spec.archetype === 'flyer') {
 		const flap = Math.sin(time * 14 + u.x * 0.05) * (r * 0.55);

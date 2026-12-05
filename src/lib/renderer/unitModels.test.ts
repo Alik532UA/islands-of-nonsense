@@ -1,6 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import type { Graphics } from 'pixi.js';
 import unitsJson from '../data/units.json';
-import { UNIT_VISUAL_SPECS, getUnitVisualSpec } from './unitModels';
+import type { Unit } from '../engine/types';
+import { UNIT_VISUAL_SPECS, getUnitVisualSpec, renderUniqueUnitModel } from './unitModels';
 
 describe('UNIT-MODELS-UNIQUENESS: Every unit has a unique 2.5D visual model without repetitions', () => {
 	it('covers 100% of units in units.json', () => {
@@ -48,7 +50,7 @@ describe('UNIT-MODELS-UNIQUENESS: Every unit has a unique 2.5D visual model with
 		expect(sampleA.signature).not.toBe(sampleB.signature);
 	});
 
-	it('uses name-specific silhouettes for the visually ambiguous examples', () => {
+	it('uses stable id profiles for the visually ambiguous examples', () => {
 		const byName = (name: string) => {
 			const definition = unitsJson.find((unit) => unit.name === name);
 			expect(definition).toBeDefined();
@@ -70,5 +72,51 @@ describe('UNIT-MODELS-UNIQUENESS: Every unit has a unique 2.5D visual model with
 		const infernal = byName('Інфернал');
 		expect(infernal?.archetype).toBe('colossus');
 		expect(infernal?.accentHex).toBe(0xef4444);
+	});
+
+	it('renders the identity silhouette in the Pixi battlefield path when DOM is available', () => {
+		const svg = vi.fn();
+		const graphics = { svg } as unknown as Graphics;
+		const unit = {
+			instanceId: 'u-n017',
+			defId: 'n017',
+			name: 'Renamed display label',
+			team: 'west',
+			lane: 'top',
+			x: 100,
+			y: 100,
+			prevX: 100,
+			prevY: 100,
+			hp: 400,
+			maxHp: 400,
+			armor: 2,
+			armorType: 'medium',
+			attackType: 'normal',
+			damageMin: 10,
+			damageMax: 14,
+			damageBonusPct: 0,
+			armorBonus: 0,
+			attackCooldown: 1,
+			cooldownTimer: 0,
+			range: 90,
+			speed: 220,
+			flying: false,
+			currentTargetId: null,
+			targetX: 100,
+			targetY: 100,
+			size: 16,
+			state: 'WALKING',
+			buffs: []
+		} satisfies Unit;
+
+		vi.stubGlobal('document', {});
+		try {
+			renderUniqueUnitModel(graphics, unit, 0x2563eb, false, 100, 1, 0, 1, (hex) => hex);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+
+		expect(svg).toHaveBeenCalledOnce();
+		expect(svg.mock.calls[0][0]).toContain('translate(100 100)');
 	});
 });

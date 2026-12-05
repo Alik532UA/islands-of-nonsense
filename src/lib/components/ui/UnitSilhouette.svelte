@@ -1345,6 +1345,45 @@
 			['c', 20, 18, 2.7, '#38bdf8', '#ffffff', 0.9]
 		]
 	};
+
+	function shapeSvg(shape: ShapeSpec, accentColor: string): string {
+		const color = (value?: string) => (value === '@' ? accentColor : (value ?? 'none'));
+		const opacity = (value?: number) => (value === undefined ? '' : ` fill-opacity="${value}"`);
+
+		if (shape[0] === 'p') {
+			return `<path d="${shape[1]}" fill="${color(shape[2])}"${opacity(shape[5])} stroke="${color(shape[3])}" stroke-width="${shape[4] ?? 0}"/>`;
+		}
+		if (shape[0] === 'c') {
+			return `<circle cx="${shape[1]}" cy="${shape[2]}" r="${shape[3]}" fill="${color(shape[4])}"${opacity(shape[7])} stroke="${color(shape[5])}" stroke-width="${shape[6] ?? 0}"/>`;
+		}
+		if (shape[0] === 'e') {
+			return `<ellipse cx="${shape[1]}" cy="${shape[2]}" rx="${shape[3]}" ry="${shape[4]}" fill="${color(shape[5])}"${opacity(shape[8])} stroke="${color(shape[6])}" stroke-width="${shape[7] ?? 0}"/>`;
+		}
+		return `<rect x="${shape[1]}" y="${shape[2]}" width="${shape[3]}" height="${shape[4]}" rx="${shape[5]}" fill="${color(shape[6])}"${opacity(shape[9])} stroke="${color(shape[7])}" stroke-width="${shape[8] ?? 0}"/>`;
+	}
+
+	const SERIALIZED_SILHOUETTES = new Map<string, string>();
+
+	function serializedSilhouette(kind: SilhouetteKind, accentColor: string): string {
+		const key = `${kind}:${accentColor}`;
+		const cached = SERIALIZED_SILHOUETTES.get(key);
+		if (cached) return cached;
+		const value = SILHOUETTES[kind].map((shape) => shapeSvg(shape, accentColor)).join('');
+		SERIALIZED_SILHOUETTES.set(key, value);
+		return value;
+	}
+
+	export function buildUnitSilhouetteSvg(
+		kind: SilhouetteKind,
+		accentColor: string,
+		x: number,
+		y: number,
+		scale: number,
+		direction: number = 1
+	): string {
+		const shapes = serializedSilhouette(kind, accentColor);
+		return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><g transform="translate(${x} ${y}) scale(${direction * scale} ${scale}) translate(-20 -31)"><ellipse cx="20" cy="34.5" rx="11" ry="2.6" fill="#000000" fill-opacity="0.45"/>${shapes}</g></svg>`;
+	}
 </script>
 
 <script lang="ts">
