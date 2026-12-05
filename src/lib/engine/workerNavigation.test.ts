@@ -50,6 +50,7 @@ describe('Worker Navigation and Building Order (v10 Canon)', () => {
 	describe('Worker Pathfinding and Obstacle Avoidance', () => {
 		it('returns direct destination when straight path is unobstructed', () => {
 			const sim = new Simulation();
+			sim.decorations = [];
 			// Path within upper courtyard on West dry island from (1500, 900) to (1550, 950)
 			const path = sim.findWorkerPath('west', 1500, 900, 1550, 950);
 			expect(path.length).toBe(1);

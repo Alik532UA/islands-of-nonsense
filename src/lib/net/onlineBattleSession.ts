@@ -1,9 +1,14 @@
 import type { Simulation } from '$lib/engine/simulation';
 import { logService } from '$lib/services/logService.svelte';
-import type { MatchSync } from './matchSync';
+import type { DesyncRecoveryStatus, MatchSync } from './matchSync';
 import { uploadDesyncLog } from './desyncLogs';
 import { createOnlineSimulation } from './onlineMatchSetup';
 import type { Member, Move, RoomInfo } from './roomTypes';
+
+export interface OnlineDesyncRecoveryStatus extends DesyncRecoveryStatus {
+	offendingPlayers: { uid: string; name: string; slot: number | null }[];
+	offlinePlayers: { uid: string; name: string; slot: number | null }[];
+}
 
 export interface OnlineBattleSessionCallbacks {
 	sim: Simulation;
@@ -24,6 +29,7 @@ export interface OnlineBattleSessionCallbacks {
 	onPeerPing: (rtt: number) => void;
 	onDesync: (tick: number) => void;
 	onDesyncPauseChange?: (paused: boolean, failed: boolean) => void;
+	onDesyncRecoveryChange?: (status: OnlineDesyncRecoveryStatus) => void;
 	onGone: (reason: string) => void;
 	onCommandApplied: (move: Move) => void;
 	onMatchStarted: (
@@ -160,6 +166,7 @@ export async function startOnlineBattleSession(
 				? roomInfo.startedAt
 				: null;
 		let pausedAtServerMs: number | null = null;
+		let recoveryClockAnchored = false;
 
 		const getTargetTickInternal = (): number | null => {
 			if (!onlineStarted || epochAnchorServerMs === null) return null;
@@ -226,6 +233,7 @@ export async function startOnlineBattleSession(
 			uidToSlot: onlineInit?.uidToSlot,
 			commandLeadTicks: 24,
 			getTargetTick: getTargetTickInternal,
+			getRecoveryCoordinatorUid: () => latestRoomInfo?.hostUid ?? null,
 			createResyncSimulation: () =>
 				latestRoomInfo ? createOnlineSimulation(latestRoomInfo, latestMembers, uid).sim : null,
 			onSimResynced: (nextSim) => {
@@ -296,14 +304,30 @@ export async function startOnlineBattleSession(
 						: 'Розсинхронізація · пауза до повної синхронізації';
 					publishPeerOnline();
 				} else {
-					if (pausedAtServerMs !== null && epochAnchorServerMs !== null) {
-						epochAnchorServerMs += Math.max(0, transport.now() - pausedAtServerMs);
+					if (sync?.isLocalSpectatorRecovery) {
+						pausedAtServerMs = null;
+						recoveryClockAnchored = false;
 					}
-					pausedAtServerMs = null;
 					currentDesyncNotice = null;
 					publishPeerOnline();
 				}
 				callbacks.onDesyncPauseChange?.(paused, failed);
+			},
+			onDesyncRecoveryChange: (status) => {
+				const describePlayer = (playerUid: string) => {
+					const member = latestMembers.find((item) => item.uid === playerUid);
+					const rosterEntry = latestRoomInfo?.roster?.find((item) => item.uid === playerUid);
+					return {
+						uid: playerUid,
+						name: member?.name ?? rosterEntry?.name ?? playerUid.slice(0, 8),
+						slot: member?.slot ?? rosterEntry?.slot ?? null
+					};
+				};
+				callbacks.onDesyncRecoveryChange?.({
+					...status,
+					offendingPlayers: status.offendingUids.map(describePlayer),
+					offlinePlayers: status.offlineUids.map(describePlayer)
+				});
 			},
 			onGone: (reason) => {
 				disposed = true;
@@ -319,11 +343,17 @@ export async function startOnlineBattleSession(
 			},
 			onCommandApplied: (move) => {
 				const moveAt = typeof move.at === 'number' ? move.at : transport.now();
-				if (move.type === 'PAUSE') {
+				if (move.type === 'RESYNC_BEGIN') {
+					if (!recoveryClockAnchored) {
+						pausedAtServerMs = moveAt;
+						recoveryClockAnchored = true;
+					}
+				} else if (move.type === 'PAUSE') {
 					if (pausedAtServerMs === null) {
 						pausedAtServerMs = moveAt;
 					}
-				} else if (move.type === 'RESUME') {
+				} else if (move.type === 'RESUME' || move.type === 'RESYNC_RESUME') {
+					recoveryClockAnchored = false;
 					if (pausedAtServerMs !== null && epochAnchorServerMs !== null) {
 						epochAnchorServerMs += Math.max(0, moveAt - pausedAtServerMs);
 						pausedAtServerMs = null;
@@ -336,6 +366,7 @@ export async function startOnlineBattleSession(
 					epochAnchorServerMs = moveAt;
 					countdownAnchorServerMs = null;
 					pausedAtServerMs = null;
+					recoveryClockAnchored = false;
 				}
 				callbacks.onCommandApplied(move);
 			}
@@ -343,6 +374,7 @@ export async function startOnlineBattleSession(
 
 		stopPresenceTrack = await liveNet.trackPresence(roomCode);
 		stopPresenceWatch = await liveNet.watchPresence(roomCode, (onlineUids) => {
+			sync?.setOnlinePlayers(onlineUids);
 			presencePeerOnline = onlineUids.some((id) => id !== uid);
 			publishPeerOnline();
 

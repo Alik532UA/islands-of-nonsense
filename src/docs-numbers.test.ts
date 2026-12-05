@@ -10,14 +10,14 @@ import { resolve } from 'node:path';
 describe('Docs Numbers & Facts Consistency (AI-AGENT-PITFALLS-v10)', () => {
 	const root = process.cwd();
 
-	it('PROJECT-CONTEXT.md точно відображає кількість перевірок check-rules (41)', () => {
+	it('PROJECT-CONTEXT.md точно відображає кількість перевірок check-rules (48)', () => {
 		const context = readFileSync(resolve(root, 'PROJECT-CONTEXT.md'), 'utf-8');
-		expect(context).toContain('41 інваріантів у гейті `check:rules`');
+		expect(context).toContain('48 інваріантів у гейті `check:rules`');
 	});
 
-	it('PROJECT-CONTEXT.md фіксує 11 вузлів зі строгою схемою $other: false', () => {
+	it('PROJECT-CONTEXT.md фіксує 12 вузлів зі строгою схемою $other: false', () => {
 		const context = readFileSync(resolve(root, 'PROJECT-CONTEXT.md'), 'utf-8');
-		expect(context).toContain('$other: false` на 11 критичних вузлах');
+		expect(context).toContain('$other: false` на 12 критичних вузлах');
 	});
 
 	it('PROJECT-CONTEXT.md описує ліміт бандлу 180 KB entry / 960 KB total gzip, що відповідає scripts/check-bundle.mjs', () => {

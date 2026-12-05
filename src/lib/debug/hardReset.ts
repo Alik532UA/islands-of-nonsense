@@ -1,14 +1,10 @@
 // src/lib/debug/hardReset.ts — лише коли збір логів із пристроїв (DEBUGGING § 3). Аварійне скидання: лише своє, кожен складник окремо, ніколи не кидає
-import * as appPaths from '$app/paths';
+import { resolve } from '$app/paths';
 import { logService } from '$lib/services/logService.svelte';
 import { deleteOwnCaches, deleteOwnDatabases, unregisterOwnServiceWorkers } from './ownScope';
 import { sessionStore, storage, STORAGE_PREFIX } from '$lib/services/storage';
 
-const base: string =
-	(appPaths as { base?: string }).base ??
-	(typeof (appPaths as { resolve?: (p: string) => string }).resolve === 'function'
-		? (appPaths as { resolve: (p: string) => string }).resolve('/').replace(/\/$/, '')
-		: '');
+const base = resolve('/').replace(/\/$/, '');
 
 /** Свої куки — за префіксом імені, видаляються з тим самим `path`, з яким ставилися. */
 function clearOwnCookies(): number {

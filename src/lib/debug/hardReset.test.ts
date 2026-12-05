@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { STORAGE_PREFIX } from '$lib/services/storage';
 
-vi.mock('$app/paths', () => ({ base: '/App' }));
+vi.mock('$app/paths', () => ({ resolve: () => '/App/' }));
 // Фасад сховища працює лише в браузері; у vitest із плагіном SvelteKit `browser` — false (§ 4).
 vi.mock('$app/env', () => ({ browser: true, dev: false }));
 

@@ -22,7 +22,7 @@
 | **Безпека XSS & Storage** | Заборона сирого `{@html}` та неізольованого `localStorage`                   | `src/security.test.ts`                                                                |
 | **Хмарна синхронізація**  | Firebase RTDB (кімнати, лобі, пошук `seek`, присутність, чат) + Auth         | [database.rules.json](database.rules.json), суворий `$other: false`, гейт інваріантів |
 | **Error Boundary**        | `<svelte:boundary>` + `ErrorFallback.svelte`                                 | `src/routes/+layout.svelte`, `src/routes/+error.svelte`                               |
-| **Тестування та гейти**   | 166 Vitest сьютів (936 тестів) + Playwright E2E (13 тестів) + Axe a11y       | `npm test`, `npm run test:e2e`, `check:build`, `audit:ci`                             |
+| **Тестування та гейти**   | Vitest + Playwright E2E/Axe, емулятор RTDB і checksum-бенчмарк               | `npm test`, `npm run test:e2e`, `npm run check:rules`, `check:build`, `audit:ci`      |
 | **CI/CD Автоматизація**   | Deploy + Lighthouse CI + Bundle Budgets                                      | `.github/workflows/deploy.yml`, `lighthouse.yml`, `budgets.yml`                       |
 
 ### Швидкий покажчик ключових рішень:
@@ -32,9 +32,10 @@
 - **Математика WC3**: Повна матриця взаємодії типів атак і броні з WC3 Castle Fight v37 (`damageMatrix.ts`), сплеш-урон артилерії та розрахунок броні за формулою демпфування.
 - **Масштабованість фракцій**: Реєстр розширюваних рас `RaceRegistry` (`src/lib/engine/raceRegistry.ts`) для додавання нових фракцій, командирів та балансних тирів.
 - **Детерміновані реплеї**: Серіалізатор дій матчу `ReplaySerializer` (`src/lib/engine/replaySerializer.ts`) з верифікацією контрольних сум для зберігання та шерінгу боїв.
+- **Контрольні суми онлайн-симуляції**: канонічний streaming hash і бенчмарк на 300/1000 юнітах (`src/lib/net/simulationChecksum.ts`, `src/lib/net/simulationChecksum.bench.ts`).
 - **Headless-турніри та баланс**: Автоматизований рушій `HeadlessBalanceRunner` (`src/lib/engine/balanceRunner.ts`) для симуляції сотень тіків між ботами без DOM за мілісекунди (`npm run test:balance`).
 - **Тактичний бот-супротивник**: Автономний штучний інтелект `BotAI.ts` із динамічними ярусами цін (Tier 0..4), контр-піками типів броні, пріоритетом ППО проти літаючих юнітів та штрафом за дублікати будівель (-60 очок).
-- **Безпека Firebase RTDB**: Повна фіксація схеми через `$other: false` на 11 критичних вузлах, валідація часових вікон серверного часу `now - 60000`, захист чату і присутності, 41 інваріантів у гейті `check:rules` та семантичний штамп `rules:stamp`.
+- **Безпека Firebase RTDB**: Повна фіксація схеми через `$other: false` на 12 критичних вузлах, валідація часових вікон серверного часу `now - 60000`, захист чату і присутності, 48 інваріантів у гейті `check:rules` та семантичний штамп `rules:stamp`.
 - **Контроль розміру бандлу**: Скрипт `scripts/check-bundle.mjs` у воркфлоу `budgets.yml` (ліміт: 180 KB initial entry, 960 KB gzip JS з PixiJS і Firebase та 60 KB CSS).
 
 ---
@@ -174,18 +175,19 @@ $$DR = \frac{0.06 \times Armor}{1 + 0.06 \times |Armor|}$$
 
 ## 8. Політика перевірок та гейтів якості (CODE-QUALITY-v10)
 
-| Команда                | Гейт canon.json    | Опис перевірки                                                                                  |
-| :--------------------- | :----------------- | :---------------------------------------------------------------------------------------------- |
-| `npm run check`        | GATE-SVELTE-CHECK  | Сувора перевірка типізації TypeScript та синтаксису Svelte 5 Runes                              |
-| `npm run lint`         | GATE-ESLINT        | Повний лінтинг ESLint Flat Config та форматування Prettier                                      |
-| `npm run format`       | —                  | Автоматичне форматування кодової бази                                                           |
-| `npm test`             | GATE-TEST-RUNNERS  | Vitest юніт-тести рушія, кузні, командирів, сітки та безпеки (166 сьютів, 936 тестів)           |
-| `npm run test:balance` | GATE-BALANCE-SIM   | Headless прогін бот-турніру симуляції балансу без DOM                                           |
-| `npm run test:e2e`     | GATE-A11Y-AXE      | Playwright E2E автоматизовані браузерні тести та WCAG 2.2 AA аудит                              |
-| `npm run check:build`  | GATE-BUILD-OUTPUT  | Автоматичний гейт зібраного проєкту (`build/index.html`, `build/404.html`)                      |
-| `npm run check:bundle` | GATE-BUNDLE-BUDGET | Контроль ваги бандлу JS (<180 KB entry / <960 KB gzip з PixiJS і Firebase) та CSS (<60 KB gzip) |
-| `npm run audit:ci`     | GATE-AUDIT         | Автоматичний аудит безпеки npm-пакетів                                                          |
-| `lhci autorun`         | GATE-LIGHTHOUSE    | Lighthouse CI аудит швидкодії, доступності (minScore: 0.9), SEO та кращих практик               |
+| Команда                  | Гейт canon.json    | Опис перевірки                                                                                  |
+| :----------------------- | :----------------- | :---------------------------------------------------------------------------------------------- |
+| `npm run check`          | GATE-SVELTE-CHECK  | Сувора перевірка типізації TypeScript та синтаксису Svelte 5 Runes                              |
+| `npm run lint`           | GATE-ESLINT        | Повний лінтинг ESLint Flat Config та форматування Prettier                                      |
+| `npm run format`         | —                  | Автоматичне форматування кодової бази                                                           |
+| `npm test`               | GATE-TEST-RUNNERS  | Vitest юніт-тести рушія, онлайн-синхронізації, Firebase правил та безпеки                       |
+| `npm run test:balance`   | GATE-BALANCE-SIM   | Headless прогін бот-турніру симуляції балансу без DOM                                           |
+| `npm run bench:checksum` | GATE-CHECKSUM-PERF | Вимірювання checksum на 300 та 1000 юнітах                                                      |
+| `npm run test:e2e`       | GATE-A11Y-AXE      | Playwright E2E автоматизовані браузерні тести та WCAG 2.2 AA аудит                              |
+| `npm run check:build`    | GATE-BUILD-OUTPUT  | Автоматичний гейт зібраного проєкту (`build/index.html`, `build/404.html`)                      |
+| `npm run check:bundle`   | GATE-BUNDLE-BUDGET | Контроль ваги бандлу JS (<180 KB entry / <960 KB gzip з PixiJS і Firebase) та CSS (<60 KB gzip) |
+| `npm run audit:ci`       | GATE-AUDIT         | Автоматичний аудит безпеки npm-пакетів                                                          |
+| `lhci autorun`           | GATE-LIGHTHOUSE    | Lighthouse CI аудит швидкодії, доступності (minScore: 0.9), SEO та кращих практик               |
 
 ### CI/CD Пайплайни GitHub Actions:
 

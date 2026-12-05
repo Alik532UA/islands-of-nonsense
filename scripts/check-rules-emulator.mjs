@@ -35,6 +35,31 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'moves-cooldown-too-fast', allow: false },
 	{ id: 'moves-future-clientTime', allow: false },
 	{ id: 'moves-extra-payload-field', allow: false },
+	{ id: 'moves-drop-item-valid', allow: true },
+	{ id: 'moves-pickup-item-valid', allow: true },
+	{ id: 'moves-transfer-item-valid', allow: true },
+	{ id: 'moves-swap-item-valid', allow: true },
+	{ id: 'moves-use-item-valid', allow: true },
+	{ id: 'moves-large-sequence-valid', allow: true },
+	{ id: 'moves-recovery-missing-sequence', allow: false },
+	{ id: 'moves-recovery-fractional-sequence', allow: false },
+	{ id: 'moves-recovery-missing-begin', allow: false },
+	{ id: 'moves-recovery-wrong-tick', allow: false },
+	{ id: 'moves-recovery-wrong-coordinator', allow: false },
+	{ id: 'moves-recovery-begin-nonhost', allow: false },
+	{ id: 'moves-recovery-stale-attempt', allow: false },
+	{ id: 'moves-recovery-checksum', allow: true },
+	{ id: 'moves-recovery-ready', allow: true },
+	{ id: 'moves-recovery-resume', allow: true },
+	{ id: 'moves-recovery-begin-missing-limit', allow: false },
+	{ id: 'moves-recovery-begin-valid', allow: true },
+	{ id: 'moves-recovery-limit-delete', allow: false },
+	{ id: 'moves-recovery-limit-delete-after-cooldown', allow: false },
+	{ id: 'moves-recovery-limit-nonmember', allow: false },
+	{ id: 'moves-recovery-limit-without-move', allow: false },
+	{ id: 'moves-recovery-begin-other-player-too-fast', allow: false },
+	{ id: 'moves-recovery-begin-too-fast', allow: false },
+	{ id: 'moves-recovery-begin-after-cooldown', allow: true },
 	{ id: 'moves-restart-nonhost-wipe', allow: false },
 	{ id: 'moves-restart-host-wipe', allow: true },
 	// presence & chat
@@ -430,6 +455,138 @@ async function runSuite() {
 				[`members/${hostUid}/lastMoveAt`]: { '.sv': 'timestamp' }
 			}
 		})
+	);
+	const recoveryMove = (seq, type, payload, actorUid = peerUid, actor = peer) =>
+		rtdbRequest('PATCH', '/rooms/AB12CD', {
+			auth: actor.idToken,
+			body: {
+				[`moves/${String(seq).padStart(6, '0')}`]: {
+					seq,
+					by: actorUid,
+					type,
+					at: { '.sv': 'timestamp' },
+					payload
+				},
+				[`members/${actorUid}/lastMoveAt`]: { '.sv': 'timestamp' }
+			}
+		});
+	await record('moves-recovery-missing-sequence', false, () =>
+		recoveryMove(2, 'RESYNC_READY', { tick: 10 })
+	);
+	await record('moves-recovery-fractional-sequence', false, () =>
+		recoveryMove(2, 'RESYNC_CHECKSUM', { tick: 10, recoverySeq: 1.5, checksum: 'abcd' })
+	);
+	await record('moves-recovery-missing-begin', false, () =>
+		recoveryMove(2, 'RESYNC_CHECKSUM', { tick: 10, recoverySeq: 1, checksum: 'abcd' })
+	);
+	await record('moves-recovery-begin-missing-limit', false, () =>
+		recoveryMove(5, 'RESYNC_BEGIN', { tick: 10 })
+	);
+	await record('moves-recovery-limit-without-move', false, () =>
+		rtdbRequest('PUT', '/rooms/AB12CD/recoveryLimit', {
+			auth: peer.idToken,
+			body: { at: { '.sv': 'timestamp' }, key: '000006' }
+		})
+	);
+	const recoveryBegin = (seq, actorUid = hostUid, actor = host) =>
+		rtdbRequest('PATCH', '/rooms/AB12CD', {
+			auth: actor.idToken,
+			body: {
+				[`moves/${String(seq).padStart(6, '0')}`]: {
+					seq,
+					by: actorUid,
+					type: 'RESYNC_BEGIN',
+					at: { '.sv': 'timestamp' },
+					payload: { tick: 10 }
+				},
+				[`members/${actorUid}/lastMoveAt`]: { '.sv': 'timestamp' },
+				recoveryLimit: { at: { '.sv': 'timestamp' }, key: String(seq).padStart(6, '0') }
+			}
+		});
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-recovery-begin-nonhost', false, () => recoveryBegin(5, peerUid, peer));
+	await record('moves-recovery-begin-valid', true, () => recoveryBegin(5));
+	await record('moves-recovery-wrong-tick', false, () =>
+		recoveryMove(6, 'RESYNC_CHECKSUM', { tick: 11, recoverySeq: 5, checksum: 'abcd' })
+	);
+	await record('moves-recovery-wrong-coordinator', false, () =>
+		recoveryMove(6, 'RESYNC_RESUME', { tick: 10, recoverySeq: 5 })
+	);
+	await record('moves-recovery-limit-delete', false, () =>
+		rtdbRequest('PUT', '/rooms/AB12CD/recoveryLimit', {
+			auth: peer.idToken,
+			body: null
+		})
+	);
+	await record('moves-recovery-limit-nonmember', false, () =>
+		rtdbRequest('PUT', '/rooms/AB12CD/recoveryLimit', {
+			auth: outsider.idToken,
+			body: { at: { '.sv': 'timestamp' }, key: '000006' }
+		})
+	);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-recovery-begin-too-fast', false, () => recoveryBegin(6));
+	await record('moves-recovery-begin-other-player-too-fast', false, () =>
+		recoveryBegin(6, peerUid, peer)
+	);
+	await new Promise((resolve) => setTimeout(resolve, 5100));
+	await record('moves-recovery-limit-delete-after-cooldown', false, () =>
+		rtdbRequest('PUT', '/rooms/AB12CD/recoveryLimit', {
+			auth: peer.idToken,
+			body: null
+		})
+	);
+	await record('moves-recovery-checksum', true, () =>
+		recoveryMove(6, 'RESYNC_CHECKSUM', { tick: 10, recoverySeq: 5, checksum: 'abcd' })
+	);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-recovery-ready', true, () =>
+		recoveryMove(7, 'RESYNC_READY', { tick: 10, recoverySeq: 5 })
+	);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-recovery-resume', true, () =>
+		recoveryMove(8, 'RESYNC_RESUME', { tick: 10, recoverySeq: 5 }, hostUid, host)
+	);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-recovery-begin-after-cooldown', true, () => recoveryBegin(9));
+	await record('moves-recovery-stale-attempt', false, () =>
+		recoveryMove(10, 'RESYNC_READY', { tick: 10, recoverySeq: 5 })
+	);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	const inventoryMove = (seq, type, payload) =>
+		rtdbRequest('PATCH', '/rooms/AB12CD', {
+			auth: host.idToken,
+			body: {
+				[`moves/${String(seq).padStart(6, '0')}`]: {
+					seq,
+					by: hostUid,
+					type,
+					at: { '.sv': 'timestamp' },
+					payload: { tick: 10, team: 'west', playerSlot: 1, ...payload }
+				},
+				[`members/${hostUid}/lastMoveAt`]: { '.sv': 'timestamp' }
+			}
+		});
+	await record('moves-drop-item-valid', true, () =>
+		inventoryMove(11, 'DROP_ITEM', { slotIdx: 0, worldX: 100, worldY: 100 })
+	);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-pickup-item-valid', true, () =>
+		inventoryMove(12, 'PICKUP_ITEM', { targetId: 'item_1' })
+	);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-transfer-item-valid', true, () =>
+		inventoryMove(13, 'TRANSFER_ITEM', { slotIdx: 0, targetPlayerSlot: 2 })
+	);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-swap-item-valid', true, () =>
+		inventoryMove(14, 'SWAP_ITEM', { slotIdx: 0, toSlotIdx: 1 })
+	);
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-use-item-valid', true, () => inventoryMove(15, 'USE_ITEM', { slotIdx: 0 }));
+	await new Promise((resolve) => setTimeout(resolve, 120));
+	await record('moves-large-sequence-valid', true, () =>
+		inventoryMove(500_000, 'HEARTBEAT', { clientTime: Date.now() })
 	);
 	await record('rooms-info-seed-locked-playing', false, () =>
 		rtdbRequest('PUT', '/rooms/AB12CD/info/seed', { auth: host.idToken, body: 999999 })

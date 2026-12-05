@@ -96,4 +96,4 @@ export function snapshotFromDb(
 
 export const moveKey = (seq: number): string => String(seq).padStart(6, '0');
 
-export const MOVE_SEQ_MAX = 9_999;
+export const MOVE_SEQ_MAX = 999_999;

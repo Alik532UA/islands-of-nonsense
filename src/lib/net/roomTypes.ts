@@ -160,6 +160,7 @@ export interface MovePayload {
 	commanderId?: number | 'random';
 	race?: string;
 	checksum?: string;
+	recoverySeq?: number;
 	clientTime?: number;
 	from?: string;
 	[key: string]: unknown;

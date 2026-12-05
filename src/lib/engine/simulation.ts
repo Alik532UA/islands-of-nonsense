@@ -405,6 +405,16 @@ export class Simulation {
 		return this.rngState >>> 0;
 	}
 
+	public getChecksumState(): {
+		nextGroundItemSeq: number;
+		lastCastleHpSnapshot: Record<MatchTeam, number>;
+	} {
+		return {
+			nextGroundItemSeq: this.nextGroundItemSeq,
+			lastCastleHpSnapshot: this.lastCastleHpSnapshot
+		};
+	}
+
 	constructor(config: SimulationConfig = { botDifficulty: 0, startGold: 500 }) {
 		this.config = config;
 		this.rngState = (config.seed ?? createRandomDecorationSeed()) >>> 0 || 1;

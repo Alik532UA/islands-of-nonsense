@@ -2,21 +2,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$app/env', () => ({ browser: true, dev: false }));
-vi.mock('$app/env', () => ({ browser: true, dev: false }));
 
 const load = async () => (await import('./logService.svelte')).logService;
+
+const makeMemoryStorage = () => ({
+	getItem: () => null,
+	setItem: () => {},
+	removeItem: () => {},
+	key: () => null,
+	length: 0
+});
 
 beforeEach(() => {
 	vi.resetModules();
 	vi.stubGlobal('location', { href: 'https://user.github.io/App/?tab=2' });
 	vi.stubGlobal('window', {
-		sessionStorage: {
-			getItem: () => null,
-			setItem: () => {},
-			removeItem: () => {},
-			key: () => null,
-			length: 0
-		}
+		localStorage: makeMemoryStorage(),
+		sessionStorage: makeMemoryStorage()
 	});
 });
 
@@ -31,6 +33,7 @@ describe('журнал (DEBUGGING § 1)', () => {
 			throw new DOMException('quota', 'QuotaExceededError');
 		});
 		vi.stubGlobal('window', {
+			localStorage: makeMemoryStorage(),
 			sessionStorage: {
 				getItem: () => null,
 				setItem,

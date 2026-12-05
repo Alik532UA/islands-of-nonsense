@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === '41fbefc95c40'"
+				".read": "auth != null && $v === '7cdc2824feee'"
 			}
 		},
 		"rooms": {
@@ -220,24 +220,27 @@
 					".read": "auth != null && root.child('rooms').child($code).child('members').child(auth.uid).exists()",
 					".write": "auth != null && !newData.exists() && root.child('rooms').child($code).child('info/hostUid').val() === auth.uid && (root.child('rooms').child($code).child('info/status').val() !== 'playing' || newData.parent().child('info/seed').val() !== root.child('rooms').child($code).child('info/seed').val())",
 					"$seq": {
-						".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('members').child(auth.uid).child('role').val() === 'player' && newData.child('by').val() === auth.uid && (root.child('rooms').child($code).child('info/status').val() === 'playing' || newData.child('type').val() === 'lead') && (newData.child('type').val() === 'lead' || (newData.parent().parent().child('members').child(auth.uid).child('lastMoveAt').val() === newData.child('at').val() && (!data.parent().parent().child('members').child(auth.uid).child('lastMoveAt').exists() || data.parent().parent().child('members').child(auth.uid).child('lastMoveAt').val() <= now - 80)))",
-						".validate": "newData.hasChildren(['seq', 'by', 'type', 'at']) && $seq.matches(/^[0-9]{6}$/) && $seq < '010000' && (newData.child('type').val() !== 'lead' || (newData.parent().parent().child('info/hostUid').val() === auth.uid && newData.child('payload/from').val() === root.child('rooms').child($code).child('info/hostUid').val()))",
+						".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('members').child(auth.uid).child('role').val() === 'player' && newData.child('by').val() === auth.uid && (root.child('rooms').child($code).child('info/status').val() === 'playing' || newData.child('type').val() === 'lead') && (newData.child('type').val() !== 'RESYNC_BEGIN' || (root.child('rooms').child($code).child('info/hostUid').val() === auth.uid && newData.parent().parent().child('recoveryLimit/at').val() === newData.child('at').val() && newData.parent().parent().child('recoveryLimit/key').val() === $seq && (!data.parent().parent().child('recoveryLimit').exists() || data.parent().parent().child('recoveryLimit/at').val() <= now - 5000))) && (newData.child('type').val() === 'lead' || (newData.parent().parent().child('members').child(auth.uid).child('lastMoveAt').val() === newData.child('at').val() && (!data.parent().parent().child('members').child(auth.uid).child('lastMoveAt').exists() || data.parent().parent().child('members').child(auth.uid).child('lastMoveAt').val() <= now - 80)))",
+						".validate": "newData.hasChildren(['seq', 'by', 'type', 'at']) && $seq.matches(/^[0-9]{6}$/) && $seq !== '000000' && (newData.child('type').val() !== 'lead' || (newData.parent().parent().child('info/hostUid').val() === auth.uid && newData.child('payload/from').val() === root.child('rooms').child($code).child('info/hostUid').val()))",
 						"seq": {
-							".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 9999"
+							".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999999"
 						},
 						"by": {
 							".validate": "newData.val() === auth.uid"
 						},
 						"type": {
-							".validate": "newData.isString() && (newData.val() === 'BUILD' || newData.val() === 'UPGRADE' || newData.val() === 'SELL' || newData.val() === 'REPAIR' || newData.val() === 'CONTINUE_BUILD' || newData.val() === 'MOVE_WORKER' || newData.val() === 'ORDER_WORKER_MOVE' || newData.val() === 'USE_ABILITY' || newData.val() === 'BUY_ITEM' || newData.val() === 'UPGRADE_FORGE' || newData.val() === 'SELECT_COMMANDER' || newData.val() === 'SET_RACE' || newData.val() === 'BRIDGE_REPAIR' || newData.val() === 'RESCUE_STRIKE' || newData.val() === 'CASTLE_SHOT' || newData.val() === 'UPGRADE_CASTLE_CANNON' || newData.val() === 'SURRENDER' || newData.val() === 'PAUSE' || newData.val() === 'RESUME' || newData.val() === 'NEXT_ROUND' || newData.val() === 'RESTART_MATCH' || newData.val() === 'HEARTBEAT' || newData.val() === 'CHECKSUM' || newData.val() === 'CHAT' || newData.val() === 'lead')"
+							".validate": "newData.isString() && (newData.val() === 'BUILD' || newData.val() === 'UPGRADE' || newData.val() === 'SELL' || newData.val() === 'REPAIR' || newData.val() === 'CONTINUE_BUILD' || newData.val() === 'MOVE_WORKER' || newData.val() === 'ORDER_WORKER_MOVE' || newData.val() === 'USE_ABILITY' || newData.val() === 'BUY_ITEM' || newData.val() === 'DROP_ITEM' || newData.val() === 'PICKUP_ITEM' || newData.val() === 'TRANSFER_ITEM' || newData.val() === 'SWAP_ITEM' || newData.val() === 'USE_ITEM' || newData.val() === 'UPGRADE_FORGE' || newData.val() === 'SELECT_COMMANDER' || newData.val() === 'SET_RACE' || newData.val() === 'BRIDGE_REPAIR' || newData.val() === 'RESCUE_STRIKE' || newData.val() === 'CASTLE_SHOT' || newData.val() === 'UPGRADE_CASTLE_CANNON' || newData.val() === 'SURRENDER' || newData.val() === 'PAUSE' || newData.val() === 'RESUME' || newData.val() === 'NEXT_ROUND' || newData.val() === 'RESTART_MATCH' || newData.val() === 'HEARTBEAT' || newData.val() === 'CHECKSUM' || newData.val() === 'RESYNC_REQUEST' || newData.val() === 'RESYNC_BEGIN' || newData.val() === 'RESYNC_CHECKSUM' || newData.val() === 'RESYNC_READY' || newData.val() === 'RESYNC_RESUME' || newData.val() === 'CHAT' || newData.val() === 'lead')"
 						},
 						"at": {
 							".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 60000"
 						},
 						"payload": {
-							".validate": "newData.hasChildren()",
+							".validate": "newData.hasChildren() && (newData.parent().child('type').val() !== 'RESYNC_BEGIN' || (newData.child('tick').exists() && newData.child('tick').val() <= 216000 && newData.child('tick').val() % 1 === 0)) && ((newData.parent().child('type').val() !== 'RESYNC_CHECKSUM' && newData.parent().child('type').val() !== 'RESYNC_READY' && newData.parent().child('type').val() !== 'RESYNC_RESUME') || (newData.hasChildren(['tick', 'recoverySeq']) && newData.child('tick').val() <= 216000 && newData.child('tick').val() % 1 === 0 && newData.child('recoverySeq').val() < newData.parent().child('seq').val() && root.child('rooms').child($code).child('moves').child(root.child('rooms').child($code).child('recoveryLimit/key').val()).child('type').val() === 'RESYNC_BEGIN' && root.child('rooms').child($code).child('moves').child(root.child('rooms').child($code).child('recoveryLimit/key').val()).child('seq').val() === newData.child('recoverySeq').val() && root.child('rooms').child($code).child('moves').child(root.child('rooms').child($code).child('recoveryLimit/key').val()).child('payload/tick').val() === newData.child('tick').val() && (newData.parent().child('type').val() !== 'RESYNC_RESUME' || root.child('rooms').child($code).child('moves').child(root.child('rooms').child($code).child('recoveryLimit/key').val()).child('by').val() === auth.uid))) && (newData.parent().child('type').val() !== 'RESYNC_CHECKSUM' || newData.child('checksum').exists())",
 							"tick": {
 								".validate": "newData.isNumber() && newData.val() >= 0"
+							},
+							"recoverySeq": {
+								".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999999 && newData.val() % 1 === 0"
 							},
 							"round": {
 								".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20"
@@ -247,6 +250,15 @@
 							},
 							"playerSlot": {
 								".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 14"
+							},
+							"slotIdx": {
+								".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0"
+							},
+							"toSlotIdx": {
+								".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5 && newData.val() % 1 === 0"
+							},
+							"targetPlayerSlot": {
+								".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 14 && newData.val() % 1 === 0"
 							},
 							"buildingType": {
 								".validate": "newData.isString() && newData.val().length <= 16"
@@ -297,6 +309,19 @@
 						"$other": {
 							".validate": false
 						}
+					}
+				},
+				"recoveryLimit": {
+					".write": "auth != null && newData.exists() && root.child('rooms').child($code).child('info/hostUid').val() === auth.uid && root.child('rooms').child($code).child('members').child(auth.uid).child('role').val() === 'player' && (!data.exists() || data.child('at').val() <= now - 5000)",
+					".validate": "newData.hasChildren(['at', 'key']) && newData.parent().child('moves').child(newData.child('key').val()).child('type').val() === 'RESYNC_BEGIN' && newData.parent().child('moves').child(newData.child('key').val()).child('by').val() === auth.uid && newData.parent().child('moves').child(newData.child('key').val()).child('at').val() === newData.child('at').val() && !data.parent().child('moves').child(newData.child('key').val()).exists()",
+					"at": {
+						".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 10000"
+					},
+					"key": {
+						".validate": "newData.isString() && newData.val().matches(/^[0-9]{6}$/)"
+					},
+					"$other": {
+						".validate": false
 					}
 				},
 				"presence": {

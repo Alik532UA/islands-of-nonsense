@@ -29,6 +29,11 @@ export const VALID_ACTION_TYPES = [
 	'RESTART_MATCH',
 	'HEARTBEAT',
 	'CHECKSUM',
+	'RESYNC_REQUEST',
+	'RESYNC_BEGIN',
+	'RESYNC_CHECKSUM',
+	'RESYNC_READY',
+	'RESYNC_RESUME',
 	'CHAT',
 	'lead'
 ] as const;
@@ -75,6 +80,18 @@ export function validatePlayerMove(raw: unknown): ValidationResult {
 			return { valid: false, error: 'Payload tick must be a non-negative finite number' };
 		}
 		sanitizedPayload.tick = Math.floor(p.tick);
+	}
+
+	if ('recoverySeq' in p) {
+		if (
+			typeof p.recoverySeq !== 'number' ||
+			!Number.isInteger(p.recoverySeq) ||
+			p.recoverySeq < 1 ||
+			p.recoverySeq > 999999
+		) {
+			return { valid: false, error: 'Invalid recovery sequence' };
+		}
+		sanitizedPayload.recoverySeq = p.recoverySeq;
 	}
 
 	if ('team' in p) {
@@ -252,6 +269,38 @@ export function validatePlayerMove(raw: unknown): ValidationResult {
 			return { valid: false, error: 'Invalid targetPlayerSlot value' };
 		}
 		sanitizedPayload.targetPlayerSlot = p.targetPlayerSlot;
+	}
+
+	if (m.type.startsWith('RESYNC_')) {
+		if (m.type === 'RESYNC_REQUEST') {
+			if (
+				typeof p.tick !== 'number' ||
+				!Number.isInteger(p.tick) ||
+				p.tick < 0 ||
+				p.tick > 216000 ||
+				typeof sanitizedPayload.checksum !== 'string'
+			) {
+				return { valid: false, error: 'Recovery request requires a valid tick and checksum' };
+			}
+		} else {
+			if (
+				typeof p.tick !== 'number' ||
+				!Number.isInteger(p.tick) ||
+				p.tick < 0 ||
+				p.tick > 216000
+			) {
+				return { valid: false, error: 'Invalid recovery tick' };
+			}
+			if (
+				m.type !== 'RESYNC_BEGIN' &&
+				(typeof sanitizedPayload.recoverySeq !== 'number' || sanitizedPayload.recoverySeq >= m.seq)
+			) {
+				return { valid: false, error: 'Invalid recovery sequence reference' };
+			}
+			if (m.type === 'RESYNC_CHECKSUM' && !sanitizedPayload.checksum) {
+				return { valid: false, error: 'Recovery checksum required' };
+			}
+		}
 	}
 
 	return {

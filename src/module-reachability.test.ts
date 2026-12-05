@@ -25,7 +25,7 @@ const walk = (dir: string, out: string[] = []): string[] => {
 };
 
 const src = walk('src');
-const isCheck = (f: string) => /\.(test|spec)\.[jt]s$/.test(f);
+const isCheck = (f: string) => /\.(test|spec|bench)\.[jt]s$/.test(f);
 const modules = src.filter(
 	(f) => /\.(ts|js|svelte)$/.test(f) && !isCheck(f) && !f.endsWith('.d.ts')
 );

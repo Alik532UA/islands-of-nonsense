@@ -45,6 +45,7 @@
 	import MatchConfigModal from '$lib/components/MatchConfigModal.svelte';
 	import PauseMenuModal from '$lib/components/PauseMenuModal.svelte';
 	import LeaveGameModal from '$lib/components/LeaveGameModal.svelte';
+	import DesyncRecoveryModal from '$lib/components/DesyncRecoveryModal.svelte';
 	import HotkeysHelpModal from '$lib/components/HotkeysHelpModal.svelte';
 	import A11yAnnouncer from '$lib/components/ui/A11yAnnouncer.svelte';
 	import { battleAnnouncer } from '$lib/services/battleAnnouncer.svelte';
@@ -57,7 +58,10 @@
 	import { logService } from '$lib/services/logService.svelte';
 	import { perfMonitor } from '$lib/debug/perfMonitor.svelte';
 	import type { MatchSync } from '$lib/net/matchSync';
-	import type { OnlineBattleSession } from '$lib/net/onlineBattleSession';
+	import type {
+		OnlineBattleSession,
+		OnlineDesyncRecoveryStatus
+	} from '$lib/net/onlineBattleSession';
 	import { BATTLE_COMMAND_ROUTER_KEY, type BattleCommandRouter } from '$lib/net/onlineMatchSetup';
 	import { settings } from '$lib/services/settings.svelte';
 	import { recordFinishedMatch } from '$lib/services/matchProgress.svelte';
@@ -508,6 +512,7 @@
 	let isDesyncPaused = $state(false);
 	let isDesyncRecoveryFailed = $state(false);
 	let desyncTick = $state<number | null>(null);
+	let desyncRecovery = $state<OnlineDesyncRecoveryStatus | null>(null);
 	let desyncCopyTimer: ReturnType<typeof setTimeout> | null = null;
 	const heldPanKeys = new Set<string>();
 
@@ -572,6 +577,7 @@
 
 	function handleKeyDown(e: KeyboardEvent) {
 		if (isEditableTarget(e.target)) return;
+		if (isDesyncPaused && !isLeaveModalOpen) return;
 
 		const letter = shortcutLetter(e);
 		const isModalBlocking =
@@ -1022,6 +1028,14 @@
 				onDesyncPauseChange: (paused, failed) => {
 					isDesyncPaused = paused;
 					isDesyncRecoveryFailed = failed;
+					if (!paused) desyncRecovery = null;
+					uiTick = sim.stateVersion;
+				},
+				onDesyncRecoveryChange: (status) => {
+					desyncRecovery = status;
+					desyncTick = status.tick;
+					isDesyncPaused = status.phase !== 'resumed';
+					isDesyncRecoveryFailed = status.phase === 'failed';
 					uiTick = sim.stateVersion;
 				},
 				onGone: (reason) => {
@@ -1331,14 +1345,12 @@
 			if (sim.tick % 30 !== 0) return;
 			lastCheckpointTick = sim.tick;
 
-			// Stagger CHECKSUM broadcasts per slot across a 450-tick cycle (30 ticks apart)
-			// so up to 14 synchronized players never collide on RTDB move seqs
-			const slotOffset = ((Math.max(1, matchSync.localSlot) - 1) * 30) % 450;
+			matchSync.recordCheckpointChecksum();
 			const isNearLive = serverTargetTick === null || serverTargetTick - sim.tick <= 30;
-			if (!isOnlineSpectator && sim.tick % 450 === slotOffset && isNearLive) {
-				void matchSync.broadcastChecksum();
-			} else {
-				matchSync.recordCheckpointChecksum();
+			const slotOffset = (Math.max(1, matchSync.localSlot) - 1) * 30;
+			const checkpointTick = sim.tick - slotOffset;
+			if (!isOnlineSpectator && checkpointTick > 0 && checkpointTick % 450 === 0 && isNearLive) {
+				void matchSync.broadcastChecksum(checkpointTick);
 			}
 		}
 
@@ -2684,57 +2696,19 @@
 		{/if}
 
 		<!-- Desync Recovery Pause Modal -->
-		{#if matchSync && isDesyncPaused}
-			<div
-				class="lg-hud-backdrop fixed inset-0 z-40 flex items-center justify-center p-4"
-				data-testid="desync-recovery-modal"
-			>
-				<div
-					class="lg-hud-modal w-full max-w-md rounded-2xl border border-rose-500/60 p-5 text-slate-100 flex flex-col gap-3"
-				>
-					<div class="flex items-center gap-2.5">
-						<span
-							class="inline-block w-3 h-3 rounded-full {isDesyncRecoveryFailed
-								? 'bg-rose-500'
-								: 'bg-amber-400 animate-ping'}"
-						></span>
-						<h2 class="text-base font-bold text-amber-200">
-							{isDesyncRecoveryFailed ? t('arena.desyncFailed') : t('arena.syncingGame')}
-						</h2>
-					</div>
-					<p class="text-xs text-slate-300 leading-relaxed">
-						{#if isDesyncRecoveryFailed}
-							{t('arena.desyncFailedDesc', { tick: desyncTick ?? sim.tick })}
-						{:else}
-							{t('arena.desyncSyncDesc', { tick: desyncTick ?? sim.tick })}
-						{/if}
-					</p>
-					<div class="flex flex-wrap items-center justify-end gap-2 pt-1">
-						<button
-							type="button"
-							onclick={() => matchSync?.retryDesyncRecovery()}
-							class="px-3 py-1.5 rounded-lg border border-amber-500/60 bg-amber-500/15 hover:bg-amber-500/30 text-amber-200 text-xs font-bold cursor-pointer transition"
-						>
-							{t('arena.retrySync')}
-						</button>
-						<button
-							type="button"
-							onclick={handleCopyDesyncLog}
-							class="px-3 py-1.5 rounded-lg border border-slate-600 bg-slate-800/80 hover:bg-slate-700 text-slate-200 text-xs font-bold cursor-pointer transition"
-						>
-							{desyncLogCopied ? t('arena.copiedTick') : t('arena.copyLog')}
-						</button>
-						<button
-							type="button"
-							onclick={() => matchSync?.forceResumeFromDesync()}
-							data-testid="desync-force-resume-btn"
-							class="px-3 py-1.5 rounded-lg border border-emerald-500/60 bg-emerald-500/20 hover:bg-emerald-500/35 text-emerald-200 text-xs font-bold cursor-pointer transition"
-						>
-							{t('arena.continueGame')}
-						</button>
-					</div>
-				</div>
-			</div>
+		{#if matchSync && isDesyncPaused && !isLeaveModalOpen}
+			<DesyncRecoveryModal
+				status={desyncRecovery}
+				failed={isDesyncRecoveryFailed}
+				tick={desyncTick ?? sim.tick}
+				copied={desyncLogCopied}
+				onRetry={() => matchSync?.retryDesyncRecovery()}
+				onCopy={handleCopyDesyncLog}
+				onLeave={() => {
+					const target = resolve('/play');
+					if (handleRequestLeave(target)) void goto(target);
+				}}
+			/>
 		{/if}
 
 		<!-- Pre-Match 15s Countdown & Race Selection Overlay -->

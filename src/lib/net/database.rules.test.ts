@@ -3,6 +3,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { RULES_STAMP, RULES_VERSION } from './rulesVersion';
 import { planRoomSweep, SWEEP_MAX_AGE_MS } from './sweepRooms';
+import { VALID_ACTION_TYPES } from './actionValidation';
 
 describe('database.rules.json security invariants & Firebase architecture', () => {
 	const rulesPath = resolve(__dirname, '../../../database.rules.json');
@@ -46,13 +47,28 @@ describe('database.rules.json security invariants & Firebase architecture', () =
 		const movesWrite = json.rules.rooms.$code.moves.$seq['.write'];
 		expect(movesWrite).toContain('!data.exists() && newData.exists()');
 		expect(movesWrite).toContain('auth.uid');
+		expect(movesWrite).toContain(
+			"newData.child('type').val() !== 'RESYNC_BEGIN' || (root.child('rooms').child($code).child('info/hostUid').val() === auth.uid"
+		);
+		expect(json.rules.rooms.$code.recoveryLimit['.write']).toContain(
+			"child('info/hostUid').val() === auth.uid"
+		);
 
 		const movesValidate = json.rules.rooms.$code.moves.$seq['.validate'];
 		expect(movesValidate).toContain('$seq.matches(/^[0-9]{6}$/)');
 
 		const seqValidate = json.rules.rooms.$code.moves.$seq.seq['.validate'];
 		expect(seqValidate).toContain('newData.val() >= 1');
-		expect(seqValidate).toContain('newData.val() <= 9999');
+		expect(seqValidate).toContain('newData.val() <= 999999');
+	});
+
+	it('accepts exactly the client action protocol in RTDB rules', () => {
+		const json = JSON.parse(readFileSync(rulesPath, 'utf8'));
+		const typeRule = json.rules.rooms.$code.moves.$seq.type['.validate'] as string;
+		const allowedByRules = [...typeRule.matchAll(/'([A-Z_]+|lead)'/g)]
+			.map((match) => match[1])
+			.sort();
+		expect(allowedByRules).toEqual([...VALID_ACTION_TYPES].sort());
 	});
 
 	it('validates member role and team in room roster', () => {
@@ -158,6 +174,9 @@ describe('database.rules.json security invariants & Firebase architecture', () =
 		const payloadRules = room.moves.$seq.payload;
 		expect(payloadRules.commanderId['.validate']).toContain("'random'");
 		expect(payloadRules.playerSlot['.validate']).toContain('<= 14');
+		expect(payloadRules.slotIdx['.validate']).toContain('<= 5');
+		expect(payloadRules.toSlotIdx['.validate']).toContain('<= 5');
+		expect(payloadRules.targetPlayerSlot['.validate']).toContain('<= 14');
 		expect(room.info.config.fogOfWar['.validate']).toBe('newData.isBoolean()');
 		expect(room.info.config.startGold['.validate']).toContain('99999');
 		expect(room.info.config.coinSpawnInterval['.validate']).toContain('<= 100');

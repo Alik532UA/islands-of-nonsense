@@ -98,6 +98,10 @@ export class BotAI {
 		return this.player || this.sim.players[this.team];
 	}
 
+	public getChecksumState(): { team: MatchTeam; slot: number | undefined; decisionTimer: number } {
+		return { team: this.team, slot: this.player?.slot, decisionTimer: this.decisionTimer };
+	}
+
 	public update(dt: number): void {
 		if (this.sim.winner) return;
 		this.decisionTimer -= dt;

@@ -60,10 +60,33 @@ assertRule(
 	movesSeqWrite.includes("newData.child('by').val() === auth.uid"),
 	'Move author must match authenticated UID'
 );
+assertRule(
+	movesSeqWrite.includes("newData.parent().parent().child('recoveryLimit/key').val() === $seq") &&
+		movesSeqWrite.includes("data.parent().parent().child('recoveryLimit/at').val() <= now - 5000"),
+	'Recovery requests must use the room-wide, rate-limited marker'
+);
+assertRule(
+	movesSeqWrite.includes(
+		"newData.child('type').val() !== 'RESYNC_BEGIN' || (root.child('rooms').child($code).child('info/hostUid').val() === auth.uid"
+	),
+	'Only the current room host may start a global recovery barrier'
+);
+const recoveryLimit = rules.rooms?.$code?.recoveryLimit || {};
+assertRule(
+	recoveryLimit['.write']?.includes('newData.exists()') &&
+		recoveryLimit['.write']?.includes("child('info/hostUid').val() === auth.uid") &&
+		recoveryLimit['.validate']?.includes("child('type').val() === 'RESYNC_BEGIN'") &&
+		recoveryLimit['.validate']?.includes("child('by').val() === auth.uid"),
+	'Recovery marker must be non-deletable and tied to a new move by its author'
+);
 
 // 5. Move payload schema bounds
 const payload = rules.rooms?.$code?.moves?.$seq?.payload || {};
 assertRule(payload.tick?.['.validate']?.includes('>= 0'), 'Move tick must be non-negative');
+assertRule(
+	rules.rooms?.$code?.moves?.$seq?.seq?.['.validate']?.includes('<= 999999'),
+	'Move sequence budget must support long 14-player matches'
+);
 assertRule(
 	payload.team?.['.validate']?.includes("'west' || newData.val() === 'east'"),
 	'Move team must be west or east'
@@ -87,6 +110,11 @@ assertRule(
 assertRule(
 	payload.itemId?.['.validate']?.includes('length <= 64'),
 	'Shop itemId must be bounded to 64 chars'
+);
+assertRule(payload.slotIdx?.['.validate']?.includes('<= 5'), 'Inventory slotIdx must be bounded');
+assertRule(
+	payload.targetPlayerSlot?.['.validate']?.includes('<= 14'),
+	'Inventory target player slot must be bounded'
 );
 assertRule(
 	payload.forgeType?.['.validate']?.includes("'attack'") &&
@@ -130,6 +158,7 @@ const nodesEnforcingStrictSchema = [
 	{ name: 'rooms/$code/members/$uid', node: rules.rooms?.$code?.members?.$uid },
 	{ name: 'rooms/$code/moves/$seq', node: rules.rooms?.$code?.moves?.$seq },
 	{ name: 'rooms/$code/moves/$seq/payload', node: rules.rooms?.$code?.moves?.$seq?.payload },
+	{ name: 'rooms/$code/recoveryLimit', node: rules.rooms?.$code?.recoveryLimit },
 	{ name: 'rooms/$code/presence/$uid', node: rules.rooms?.$code?.presence?.$uid },
 	{ name: 'rooms/$code/chat/$msgId', node: rules.rooms?.$code?.chat?.$msgId },
 	{ name: 'lobby/$gameId/$code', node: rules.lobby?.$gameId?.$code },

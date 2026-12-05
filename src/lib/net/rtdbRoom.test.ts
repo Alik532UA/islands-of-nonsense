@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { writeMoveWithRetry } from './rtdbRoom';
+import { describe, it, expect, vi } from 'vitest';
+import { writeMoveWithRetry, type RetryMoveWriteFailure } from './rtdbRoom';
 import { LocalRoom } from './localRoom';
 
 function permissionDeniedError(): Error & { code: string } {
@@ -8,9 +8,130 @@ function permissionDeniedError(): Error & { code: string } {
 	return err;
 }
 
+describe('roomTransport initial snapshot', () => {
+	it('waits for the complete initial moves snapshot before notifying subscribers', async () => {
+		vi.resetModules();
+		const valueListeners = new Map<
+			string,
+			(snapshot: { exists: () => boolean; val: () => unknown }) => void
+		>();
+		let onAdded: ((snapshot: { key: string; val: () => unknown }) => void) | undefined;
+		vi.doMock('./firebase', () => ({
+			connect: async () => ({ uid: 'tester', db: {} }),
+			serverTime: async () => 1,
+			serverNow: () => 1
+		}));
+		vi.doMock('firebase/database', () => ({
+			ref: (_db: unknown, path: string) => path,
+			query: (path: string) => path,
+			orderByKey: () => ({}),
+			onValue: (
+				path: string,
+				listener: (snapshot: { exists: () => boolean; val: () => unknown }) => void
+			) => {
+				valueListeners.set(path, listener);
+				return () => {};
+			},
+			onChildAdded: (_path: string, listener: typeof onAdded) => {
+				onAdded = listener;
+				return () => {};
+			},
+			onChildChanged: () => () => {},
+			onChildRemoved: () => () => {},
+			get: async () => ({}),
+			serverTimestamp: () => ({}),
+			update: async () => {}
+		}));
+		try {
+			const { roomTransport } = await import('./rtdbRoom');
+			const transport = await roomTransport('TEST');
+			const snapshots: number[][] = [];
+			const unsubscribe = transport.watch((snapshot) =>
+				snapshots.push(snapshot.moves.map((move) => move.seq))
+			);
+			const snapshot = (value: unknown) => ({ exists: () => value !== null, val: () => value });
+			valueListeners.get('rooms/TEST/info')?.(
+				snapshot({ gameId: 'castlefight', status: 'playing', hostUid: 'tester', createdAt: 1 })
+			);
+			valueListeners.get('rooms/TEST/members')?.(snapshot({}));
+			onAdded?.({ key: '000001', val: () => ({ by: 'tester', type: 'RESYNC_BEGIN' }) });
+			await Promise.resolve();
+			expect(snapshots).toEqual([]);
+			onAdded?.({ key: '000002', val: () => ({ by: 'tester', type: 'RESYNC_READY' }) });
+			valueListeners.get('rooms/TEST/moves')?.(
+				snapshot({
+					'000001': { by: 'tester', type: 'RESYNC_BEGIN' },
+					'000002': { by: 'tester', type: 'RESYNC_READY' }
+				})
+			);
+			await Promise.resolve();
+			expect(snapshots).toEqual([[1, 2]]);
+			unsubscribe();
+		} finally {
+			vi.doUnmock('./firebase');
+			vi.doUnmock('firebase/database');
+			vi.resetModules();
+		}
+	});
+});
+
 describe('writeMoveWithRetry', () => {
+	it('resolves simultaneous contention from all 14 playable clients', async () => {
+		const clientCount = 14;
+		const occupiedSeqs = new Set<number>();
+		const successfulSeqs: number[] = [];
+		let highest = 0;
+		let initialArrivals = 0;
+		let releaseInitialAttempts: (() => void) | undefined;
+		const initialAttemptsReady = new Promise<void>((resolve) => {
+			releaseInitialAttempts = resolve;
+		});
+
+		const results = await Promise.all(
+			Array.from({ length: clientCount }, async () =>
+				writeMoveWithRetry({
+					initialSeq: 1,
+					getHighestSeq: () => highest,
+					attemptWrite: async (seq) => {
+						if (seq === 1) {
+							initialArrivals++;
+							if (initialArrivals === clientCount) releaseInitialAttempts?.();
+							await initialAttemptsReady;
+						}
+						if (occupiedSeqs.has(seq)) throw permissionDeniedError();
+						occupiedSeqs.add(seq);
+						successfulSeqs.push(seq);
+						highest = Math.max(highest, seq);
+					},
+					doesSeqExist: async (seq) => occupiedSeqs.has(seq),
+					waitMs: async () => {},
+					random: () => 0
+				})
+			)
+		);
+
+		expect(results).toEqual(Array.from({ length: clientCount }, () => true));
+		expect(successfulSeqs.sort((a, b) => a - b)).toEqual(
+			Array.from({ length: clientCount }, (_, index) => index + 1)
+		);
+	});
+
+	it('retains a six-digit key and sufficient sequence budget for long matches', async () => {
+		const onFailure = vi.fn();
+		const result = await writeMoveWithRetry({
+			initialSeq: 500_000,
+			getHighestSeq: () => 499_999,
+			attemptWrite: vi.fn().mockResolvedValue(undefined),
+			doesSeqExist: vi.fn(),
+			onFailure
+		});
+		expect(result).toBe(true);
+		expect(onFailure).not.toHaveBeenCalled();
+	});
+
 	it('advances past occupied sequence numbers on simultaneous peer writes', async () => {
 		const attempted: number[] = [];
+		const waits: number[] = [];
 		const takenSeqs = new Set([10, 11]);
 		let highest = 9;
 
@@ -25,11 +146,15 @@ describe('writeMoveWithRetry', () => {
 				}
 			},
 			doesSeqExist: async (seq) => takenSeqs.has(seq),
-			waitMs: async () => {}
+			waitMs: async (ms) => {
+				waits.push(ms);
+			},
+			random: () => 0
 		});
 
 		expect(ok).toBe(true);
 		expect(attempted).toEqual([10, 11, 12]);
+		expect(waits).toEqual([]);
 	});
 
 	it('backs off across up to 3 cooldown bursts when sequence slot is unclaimed', async () => {
@@ -48,16 +173,19 @@ describe('writeMoveWithRetry', () => {
 			doesSeqExist: async () => false,
 			waitMs: async (ms) => {
 				waits.push(ms);
-			}
+			},
+			random: () => 0
 		});
 
 		expect(ok).toBe(true);
 		expect(writes).toBe(4);
-		expect(waits).toEqual([95, 190, 285]);
+		expect(waits).toEqual([95, 190, 380]);
 	});
 
 	it('returns false if still denied after exhausting cooldown retries', async () => {
 		let writes = 0;
+		const waits: number[] = [];
+		let reportedFailure: RetryMoveWriteFailure | undefined;
 		const ok = await writeMoveWithRetry({
 			initialSeq: 1,
 			getHighestSeq: () => 0,
@@ -66,11 +194,40 @@ describe('writeMoveWithRetry', () => {
 				throw permissionDeniedError();
 			},
 			doesSeqExist: async () => false,
-			waitMs: async () => {}
+			waitMs: async (ms) => {
+				waits.push(ms);
+			},
+			onFailure: (failure) => {
+				reportedFailure = failure;
+			},
+			random: () => 0
 		});
 
 		expect(ok).toBe(false);
 		expect(writes).toBe(4);
+		expect(waits).toEqual([95, 190, 380]);
+		expect(reportedFailure).toEqual({
+			initialSeq: 1,
+			lastSeq: 1,
+			attempts: 4,
+			reason: 'retry-limit'
+		});
+	});
+
+	it('propagates errors while checking whether a denied sequence exists', async () => {
+		const networkError = new Error('connection lost');
+		await expect(
+			writeMoveWithRetry({
+				initialSeq: 1,
+				getHighestSeq: () => 0,
+				attemptWrite: async () => {
+					throw permissionDeniedError();
+				},
+				doesSeqExist: async () => {
+					throw networkError;
+				}
+			})
+		).rejects.toBe(networkError);
 	});
 
 	it('transfers host lead cleanly when previous host disconnects from presence', async () => {

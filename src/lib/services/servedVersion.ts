@@ -1,21 +1,15 @@
-// src/lib/services/servedVersion.ts
-import * as appPaths from '$app/paths';
+import { resolve } from '$app/paths';
 import { dev } from '$app/env';
 import { logService } from './logService.svelte';
 
-const base: string =
-	(appPaths as { base?: string }).base ??
-	(typeof (appPaths as { resolve?: (p: string) => string }).resolve === 'function'
-		? (appPaths as { resolve: (p: string) => string }).resolve('/').replace(/\/$/, '')
-		: '');
+const versionUrl = resolve('/_app/version.json');
 
 export async function fetchServedVersion(signal?: AbortSignal): Promise<string | null> {
 	// У режимі розробки Vite не генерує статичний _app/version.json
 	if (dev) return null;
 
 	try {
-		const basePath = base || '';
-		const url = `${basePath}/_app/version.json?t=${Date.now()}`;
+		const url = `${versionUrl}?t=${Date.now()}`;
 		const res = await fetch(url, {
 			cache: 'no-store',
 			signal

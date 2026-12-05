@@ -93,6 +93,59 @@ describe('actionValidation (безпека та валідація дій гра
 		expect(validatePlayerMove(malformedChecksum).valid).toBe(false);
 	});
 
+	it('requires valid recovery ticks, references and checksums', () => {
+		const move = {
+			seq: 5,
+			by: 'user_123',
+			type: 'RESYNC_CHECKSUM',
+			payload: { tick: 120, recoverySeq: 4, checksum: '1a2b3c4d' }
+		};
+		expect(validatePlayerMove(move).valid).toBe(true);
+		expect(validatePlayerMove({ ...move, payload: { ...move.payload, tick: 120.5 } }).valid).toBe(
+			false
+		);
+		expect(
+			validatePlayerMove({ ...move, payload: { ...move.payload, recoverySeq: 5 } }).valid
+		).toBe(false);
+		expect(validatePlayerMove({ ...move, payload: { tick: 120, recoverySeq: 4 } }).valid).toBe(
+			false
+		);
+		expect(
+			validatePlayerMove({
+				...move,
+				type: 'RESYNC_BEGIN',
+				payload: { tick: 216001 }
+			}).valid
+		).toBe(false);
+	});
+
+	it('requires a valid checksum as evidence for coordinator recovery requests', () => {
+		const request = {
+			seq: 5,
+			by: 'user_123',
+			type: 'RESYNC_REQUEST',
+			payload: { tick: 120, checksum: '1a2b3c4d' }
+		};
+		expect(validatePlayerMove(request).valid).toBe(true);
+		expect(
+			validatePlayerMove({ ...request, payload: { tick: 120, checksum: 'not-a-checksum' } }).valid
+		).toBe(false);
+		expect(
+			validatePlayerMove({ ...request, payload: { tick: 216001, checksum: '1a2b3c4d' } }).valid
+		).toBe(false);
+	});
+
+	it('supports recovery references throughout the extended sequence range', () => {
+		const result = validatePlayerMove({
+			seq: 500_000,
+			by: 'user_123',
+			type: 'RESYNC_READY',
+			payload: { tick: 120, recoverySeq: 400_000 }
+		});
+		expect(result.valid).toBe(true);
+		expect(result.sanitized?.payload?.recoverySeq).toBe(400_000);
+	});
+
 	it('валідує itemId та forgeType для покупок і кузні', () => {
 		const validItem = validatePlayerMove({
 			seq: 12,

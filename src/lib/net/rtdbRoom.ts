@@ -45,10 +45,18 @@ export interface NewRoomOptions {
 }
 
 const CODE_TRIES = 12;
-const MOVE_RETRY_LIMIT = 10;
+const MAX_SIMULTANEOUS_MOVE_CLIENTS = 14;
 const DEFAULT_COOLDOWN_RETRIES = 3;
 const MOVE_RATE_LIMIT_BACKOFF_MS = 95;
+const MAX_MOVE_RETRY_BACKOFF_MS = 760;
 const MIN_OUTBOUND_MOVE_SPACING_MS = 95;
+
+export interface RetryMoveWriteFailure {
+	initialSeq: number;
+	lastSeq: number;
+	attempts: number;
+	reason: 'retry-limit' | 'sequence-exhausted';
+}
 
 export interface RetryMoveWriteOptions {
 	initialSeq: number;
@@ -58,42 +66,89 @@ export interface RetryMoveWriteOptions {
 	attemptWrite: (seq: number) => Promise<void>;
 	doesSeqExist: (seq: number) => Promise<boolean>;
 	waitMs?: (ms: number) => Promise<void>;
+	random?: () => number;
+	onFailure?: (failure: RetryMoveWriteFailure) => void;
 }
 
 /**
  * Writes a move safely under concurrent multi-client dispatches and RTDB cooldowns.
  * Resolves sequence-number collisions by advancing past `highestSeq`, and backs off across
- * multiple bursts if rejected due to the server-side 80ms anti-spam cooldown.
+ * multiple bursts if rejected due to the server-side 80ms anti-spam cooldown. The attempt
+ * budget includes enough collisions for all 14 playable clients plus cooldown retries.
  */
 export async function writeMoveWithRetry(options: RetryMoveWriteOptions): Promise<boolean> {
 	const maxSeq = options.maxSeq ?? MOVE_SEQ_MAX;
-	const maxCooldownRetries = Math.max(0, options.maxCooldownRetries ?? DEFAULT_COOLDOWN_RETRIES);
+	const maxCooldownRetries = Math.max(
+		0,
+		Math.min(
+			DEFAULT_COOLDOWN_RETRIES,
+			Math.floor(options.maxCooldownRetries ?? DEFAULT_COOLDOWN_RETRIES)
+		)
+	);
+	const maxAttempts = MAX_SIMULTANEOUS_MOVE_CLIENTS + maxCooldownRetries;
 	const wait =
 		options.waitMs ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+	const random = options.random ?? Math.random;
 	let seq = Math.max(1, options.initialSeq, options.getHighestSeq() + 1);
+	let lastAttemptedSeq = seq;
 	let cooldownRetries = 0;
+	let attempts = 0;
+	let consecutiveDenials = 0;
 
-	for (let attempt = 0; attempt < MOVE_RETRY_LIMIT; attempt++) {
-		if (seq > maxSeq || seq < 1) return false;
+	for (; attempts < maxAttempts;) {
+		if (seq > maxSeq || seq < 1) {
+			options.onFailure?.({
+				initialSeq: options.initialSeq,
+				lastSeq: lastAttemptedSeq,
+				attempts,
+				reason: 'sequence-exhausted'
+			});
+			return false;
+		}
 		try {
+			lastAttemptedSeq = seq;
+			attempts++;
 			await options.attemptWrite(seq);
 			return true;
 		} catch (error) {
 			if (!isDenied(error)) throw error;
-			const taken = await options.doesSeqExist(seq).catch(() => false);
+			const taken = await options.doesSeqExist(seq);
 			if (taken) {
 				seq = Math.max(seq + 1, options.getHighestSeq() + 1);
-				continue;
-			}
-			if (cooldownRetries < maxCooldownRetries) {
+			} else if (cooldownRetries < maxCooldownRetries) {
 				cooldownRetries++;
-				await wait(MOVE_RATE_LIMIT_BACKOFF_MS * cooldownRetries);
+				consecutiveDenials++;
 				seq = Math.max(seq, options.getHighestSeq() + 1);
-				continue;
+			} else {
+				options.onFailure?.({
+					initialSeq: options.initialSeq,
+					lastSeq: lastAttemptedSeq,
+					attempts,
+					reason: 'retry-limit'
+				});
+				return false;
 			}
-			return false;
+
+			if (attempts >= maxAttempts) break;
+			if (!taken) {
+				const exponentialBackoff = Math.min(
+					MOVE_RATE_LIMIT_BACKOFF_MS * 2 ** (consecutiveDenials - 1),
+					MAX_MOVE_RETRY_BACKOFF_MS
+				);
+				const randomValue = random();
+				const jitter = Number.isFinite(randomValue)
+					? Math.floor(Math.max(0, Math.min(0.999, randomValue)) * MOVE_RATE_LIMIT_BACKOFF_MS)
+					: 0;
+				await wait(Math.min(exponentialBackoff + jitter, MAX_MOVE_RETRY_BACKOFF_MS));
+			}
 		}
 	}
+	options.onFailure?.({
+		initialSeq: options.initialSeq,
+		lastSeq: lastAttemptedSeq,
+		attempts,
+		reason: 'retry-limit'
+	});
 	return false;
 }
 
@@ -126,6 +181,7 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 	let infoLoaded = false;
 	let members: Member[] = [];
 	let membersLoaded = false;
+	let movesLoaded = false;
 	const movesBySeq = new Map<number, Move>();
 	const subscribers = new Set<RoomSubscriber>();
 	let emitQueued = false;
@@ -176,7 +232,7 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 				startListeners();
 			}
 			subscribers.add(sub);
-			if (infoLoaded && membersLoaded && info) {
+			if (infoLoaded && membersLoaded && movesLoaded && info) {
 				sub.onSnapshot({ info, members, moves: getSortedMoves() });
 			}
 			return () => {
@@ -190,7 +246,7 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 
 	function flushEmit() {
 		emitQueued = false;
-		if (disposed || !infoLoaded || !membersLoaded || !info) return;
+		if (disposed || !infoLoaded || !membersLoaded || !movesLoaded || !info) return;
 		const snapshot: RoomSnapshot = {
 			info,
 			members,
@@ -202,7 +258,7 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 	}
 
 	function scheduleEmit() {
-		if (emitQueued || disposed || !infoLoaded || !membersLoaded || !info) return;
+		if (emitQueued || disposed || !infoLoaded || !membersLoaded || !movesLoaded || !info) return;
 		emitQueued = true;
 		queueMicrotask(flushEmit);
 	}
@@ -311,12 +367,30 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 			scheduleEmit();
 		});
 
+		const unsubMovesInitial = onValue(
+			movesQuery,
+			(snap) => {
+				movesLoaded = true;
+				channel.mergeServerMoves((snap.val() as Record<string, Move> | null) ?? null);
+				scheduleEmit();
+			},
+			(error) => {
+				logService.error('network', 'initial room moves listener cancelled', {
+					code,
+					reason: String(error)
+				});
+				notifyGone('lost');
+			},
+			{ onlyOnce: true }
+		);
+
 		unsubFns = [
 			unsubInfo,
 			unsubMembers,
 			unsubMovesAdd,
 			unsubMovesChange,
 			unsubMovesRemove,
+			unsubMovesInitial,
 			() => {
 				if (gapHealTimer) {
 					clearTimeout(gapHealTimer);
@@ -667,7 +741,10 @@ export async function roomTransport(code: string): Promise<RoomTransport> {
 									seq,
 									at: stamp
 								},
-								[`members/${uid}/lastMoveAt`]: stamp
+								[`members/${uid}/lastMoveAt`]: stamp,
+								...(move.type === 'RESYNC_BEGIN'
+									? { recoveryLimit: { at: stamp, key: moveKey(seq) } }
+									: {})
 							});
 							if (seq > channel.highestSeq) {
 								channel.highestSeq = seq;
@@ -681,7 +758,12 @@ export async function roomTransport(code: string): Promise<RoomTransport> {
 					doesSeqExist: async (seq) => {
 						const snap = await get(ref(db, `rooms/${code}/moves/${moveKey(seq)}`));
 						return snap.exists();
-					}
+					},
+					onFailure: (failure) =>
+						logService.warn('network', 'room move write retries exhausted', {
+							code,
+							...failure
+						})
 				})
 			);
 		},
@@ -747,7 +829,12 @@ export async function roomTransport(code: string): Promise<RoomTransport> {
 				doesSeqExist: async (seq) => {
 					const snap = await get(ref(db, `rooms/${code}/moves/${moveKey(seq)}`));
 					return snap.exists();
-				}
+				},
+				onFailure: (failure) =>
+					logService.warn('network', 'room lead write retries exhausted', {
+						code,
+						...failure
+					})
 			});
 		}
 	};

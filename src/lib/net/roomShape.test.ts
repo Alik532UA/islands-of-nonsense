@@ -13,6 +13,7 @@ describe('roomShape', () => {
 		expect(moveKey(1)).toBe('000001');
 		expect(moveKey(42)).toBe('000042');
 		expect(moveKey(9999)).toBe('009999');
+		expect(moveKey(999999)).toBe('999999');
 	});
 
 	it('converts roster to record and back preserving seat order', () => {

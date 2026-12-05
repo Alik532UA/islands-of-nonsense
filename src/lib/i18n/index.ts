@@ -917,11 +917,21 @@ export const translations = {
 		'arena.desyncFailed': 'Не вдалося автоматично синхронізувати',
 		'arena.syncingGame': 'Синхронізація гри...',
 		'arena.desyncFailedDesc':
-			'Виявлено розбіжність стану (тік {tick}). Автоматичне відновлення за 6 сек не узгодило чексуми; діагностичний лог збережено у Firebase.',
+			'Виявлено розбіжність стану (тік {tick}). Відновлення не вдалося. Зачекайте 5 секунд і повторіть синхронізацію або вийдіть із матчу.',
 		'arena.desyncSyncDesc':
 			'Виявлено розбіжність стану (тік {tick}). Гру тимчасово поставлено на паузу, поки відновлюється повна синхронізація юнітів і будівель...',
 		'arena.retrySync': 'Повторити синхронізацію',
+		'arena.desyncRetryCooldown': 'Повтор доступний через {seconds} с',
+		'arena.desyncProgress': 'Відновлення стану',
+		'arena.desyncOfflinePlayers':
+			'Немає зв’язку з гравцями: {players}. Дочекайтеся повернення всіх учасників і повторіть синхронізацію або вийдіть із матчу.',
+		'arena.desyncReadyPlayers': 'Готові до відновлення: {ready}/{total}',
+		'arena.desyncResumeCountdown': 'Відновлення гри через {seconds}...',
+		'arena.desyncOffenders': 'Можлива розбіжність стану',
+		'arena.desyncOffendersDesc':
+			'Контрольні суми цих учасників відрізняються від більшості або іншого гравця. Це не встановлює причину розбіжності.',
 		'arena.continueGame': 'Продовжити гру',
+		'arena.leaveDesyncedGame': 'Вийти з матчу',
 		'arena.raceLockedWait': 'Расу зафіксовано! Очікування інших гравців...',
 		'arena.waitingRacePickers': 'Очікування гравців, які обирають расу в грі...',
 		'arena.readyCount': 'Готові:',
@@ -1864,11 +1874,21 @@ export const translations = {
 		'arena.desyncFailed': 'Automatic sync failed',
 		'arena.syncingGame': 'Syncing game...',
 		'arena.desyncFailedDesc':
-			'State divergence detected (tick {tick}). Auto-recovery failed after 6s; diagnostic log saved to Firebase.',
+			'State divergence detected (tick {tick}). Recovery failed. Wait 5 seconds and retry synchronization, or leave the match.',
 		'arena.desyncSyncDesc':
 			'State divergence detected (tick {tick}). Game temporarily paused while full unit and building state resyncs...',
 		'arena.retrySync': 'Retry Sync',
+		'arena.desyncRetryCooldown': 'Retry available in {seconds}s',
+		'arena.desyncProgress': 'Restoring simulation state',
+		'arena.desyncOfflinePlayers':
+			'Players offline: {players}. Wait for all participants to return and retry synchronization, or leave the match.',
+		'arena.desyncReadyPlayers': 'Ready to resume: {ready}/{total}',
+		'arena.desyncResumeCountdown': 'Resuming in {seconds}...',
+		'arena.desyncOffenders': 'Possible state divergence',
+		'arena.desyncOffendersDesc':
+			'These participants have checksums that differ from the majority or another player. This does not establish the cause.',
 		'arena.continueGame': 'Continue Game',
+		'arena.leaveDesyncedGame': 'Leave match',
 		'arena.raceLockedWait': 'Race locked! Waiting for other players...',
 		'arena.waitingRacePickers': 'Waiting for players picking race in-game...',
 		'arena.readyCount': 'Ready:',

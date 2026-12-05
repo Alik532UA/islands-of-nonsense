@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { MatchSync, computeSimStateChecksum } from './matchSync';
+import { describe, it, expect, vi } from 'vitest';
+import { MatchSync, computeSimStateChecksum, computeSimStateSignature } from './matchSync';
 import { LocalRoom } from './localRoom';
 import {
 	buildOnlineSimulationConfig,
@@ -7,7 +7,7 @@ import {
 	pickNextTeamSlot
 } from './onlineMatchSetup';
 import { validatePlayerMove } from './actionValidation';
-import type { Member, RoomInfo } from './roomTypes';
+import type { Member, Move, RoomInfo } from './roomTypes';
 
 describe('Online Deterministic Parity & Team Slot Sync', () => {
 	const baseInfo: RoomInfo = {
@@ -131,6 +131,938 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 		syncWestAlly.dispose();
 		syncEastAlly.dispose();
 	});
+
+	it('pauses all four clients and resumes after verified parity and a 3s ready barrier', async () => {
+		const uids = ['u_west_1', 'u_west_2', 'u_east_1', 'u_east_2'];
+		const room = new LocalRoom(baseInfo, members);
+		const states = uids.map((uid) => {
+			const init = createOnlineSimulation(baseInfo, members, uid);
+			const statusEvents: import('./matchSync').DesyncRecoveryStatus[] = [];
+			const state: {
+				sim: typeof init.sim;
+				statusEvents: typeof statusEvents;
+				desyncTicks: number[];
+			} = {
+				sim: init.sim,
+				statusEvents,
+				desyncTicks: []
+			};
+			const sync = new MatchSync({
+				sim: state.sim,
+				transport: room.transport({ as: uid }),
+				localUid: uid,
+				localTeam: init.localTeam,
+				localSlot: init.localSlot,
+				uidToSlot: init.uidToSlot,
+				createResyncSimulation: () => createOnlineSimulation(baseInfo, members, uid).sim,
+				onSimResynced: (nextSim) => {
+					state.sim = nextSim;
+				},
+				onDesync: (info) => state.desyncTicks.push(info.tick),
+				onDesyncRecoveryChange: (status) => state.statusEvents.push(status)
+			});
+			return { uid, state, sync };
+		});
+
+		for (let tick = 0; tick < 120; tick++) {
+			for (const player of states) player.state.sim.step(1 / 60);
+		}
+		const divergent = states.find((player) => player.uid === 'u_east_2')!;
+		divergent.state.sim.castles.west.hp = 1111;
+
+		await states[0].sync.broadcastChecksum();
+		const deadline = Date.now() + 5500;
+		while (Date.now() < deadline && states.some((player) => player.sync.isPausedForDesync)) {
+			await new Promise((resolve) => setTimeout(resolve, 25));
+		}
+
+		expect(
+			states.every((player) => !player.sync.isPausedForDesync),
+			states.map((player) => player.sync.getForensicLog()).join('\n\n')
+		).toBe(true);
+		expect(states.every((player) => player.state.sim.tick === 120)).toBe(true);
+		expect(new Set(states.map((player) => computeSimStateChecksum(player.state.sim))).size).toBe(1);
+		for (const player of states) {
+			expect(player.state.statusEvents.some((status) => status.phase === 'paused')).toBe(true);
+			expect(player.state.statusEvents.some((status) => status.phase === 'replaying')).toBe(true);
+			expect(
+				player.state.statusEvents.some(
+					(status) => status.phase === 'countdown' && status.countdown === 3
+				)
+			).toBe(true);
+		}
+		expect(
+			divergent.state.statusEvents.some((status) => status.offendingUids.includes('u_east_2'))
+		).toBe(true);
+
+		for (const player of states) player.sync.dispose();
+	}, 7000);
+
+	it('routes peer recovery through the room host and replays pause/resume history', async () => {
+		const duoMembers = members.filter(
+			(member) => member.uid === 'u_west_1' || member.uid === 'u_east_1'
+		);
+		const duoInfo: RoomInfo = {
+			...baseInfo,
+			config: { ...baseInfo.config, teamSize: 1 },
+			roster: baseInfo.roster?.filter(
+				(player) => player.uid === 'u_west_1' || player.uid === 'u_east_1'
+			)
+		};
+		const room = new LocalRoom(duoInfo, duoMembers);
+		const initHost = createOnlineSimulation(duoInfo, duoMembers, 'u_west_1');
+		const initPeer = createOnlineSimulation(duoInfo, duoMembers, 'u_east_1');
+		let hostSim = initHost.sim;
+		let peerSim = initPeer.sim;
+		const moves: Move[] = [];
+		const stopWatching = room.transport().watch((snapshot) => {
+			moves.splice(0, moves.length, ...snapshot.moves);
+		});
+		const hostSync = new MatchSync({
+			sim: hostSim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			localSlot: 1,
+			uidToSlot: initHost.uidToSlot,
+			getRecoveryCoordinatorUid: () => 'u_west_1',
+			createResyncSimulation: () => createOnlineSimulation(duoInfo, duoMembers, 'u_west_1').sim,
+			onSimResynced: (sim) => {
+				hostSim = sim;
+			}
+		});
+		const peerSync = new MatchSync({
+			sim: peerSim,
+			transport: room.transport({ as: 'u_east_1' }),
+			localUid: 'u_east_1',
+			localTeam: 'east',
+			localSlot: 2,
+			uidToSlot: initPeer.uidToSlot,
+			getRecoveryCoordinatorUid: () => 'u_west_1',
+			createResyncSimulation: () => createOnlineSimulation(duoInfo, duoMembers, 'u_east_1').sim,
+			onSimResynced: (sim) => {
+				peerSim = sim;
+			}
+		});
+
+		try {
+			for (let tick = 0; tick < 30; tick++) {
+				hostSim.step(1 / 60);
+				peerSim.step(1 / 60);
+			}
+			expect(await hostSync.dispatch('PAUSE')).toBe(true);
+			await vi.waitFor(() => {
+				expect(hostSim.isRunning).toBe(false);
+				expect(peerSim.isRunning).toBe(false);
+			});
+			expect(await hostSync.dispatch('RESUME')).toBe(true);
+			for (let tick = hostSim.tick; tick < 120; tick++) {
+				hostSim.step(1 / 60);
+				peerSim.step(1 / 60);
+			}
+
+			peerSim.castles.west.hp = 1111;
+			await hostSync.broadcastChecksum();
+			await vi.waitFor(() => expect(moves.some((move) => move.type === 'RESYNC_BEGIN')).toBe(true));
+			expect(moves.find((move) => move.type === 'RESYNC_REQUEST')?.by).toBe('u_east_1');
+			expect(moves.find((move) => move.type === 'RESYNC_BEGIN')?.by).toBe('u_west_1');
+
+			await vi.waitFor(
+				() => {
+					expect(hostSync.getForensicLog()).toContain('RESYNC_DONE');
+					expect(peerSync.getForensicLog()).toContain('RESYNC_DONE');
+					expect(hostSync.isPausedForDesync).toBe(false);
+					expect(peerSync.isPausedForDesync).toBe(false);
+				},
+				{ timeout: 6000 }
+			);
+			expect(hostSim.tick).toBe(120);
+			expect(peerSim.tick).toBe(120);
+			expect(computeSimStateChecksum(hostSim)).toBe(computeSimStateChecksum(peerSim));
+		} finally {
+			hostSync.dispose();
+			peerSync.dispose();
+			stopWatching();
+		}
+	}, 9000);
+
+	it('completes the recovery barrier for all 14 player slots', async () => {
+		const fullMembers: Member[] = Array.from({ length: 14 }, (_, index) => ({
+			uid: `player_${index + 1}`,
+			name: `Player ${index + 1}`,
+			role: 'player',
+			team: index % 2 === 0 ? 'west' : 'east',
+			order: index + 1,
+			slot: index + 1
+		}));
+		const info: RoomInfo = {
+			...baseInfo,
+			hostUid: fullMembers[0].uid,
+			config: { ...baseInfo.config, teamSize: 7 },
+			roster: fullMembers.map((member) => ({
+				uid: member.uid,
+				name: member.name,
+				team: member.team,
+				slot: member.slot
+			}))
+		};
+		const room = new LocalRoom(info, fullMembers);
+		const syncs = fullMembers.map(({ uid }) => {
+			const init = createOnlineSimulation(info, fullMembers, uid);
+			return new MatchSync({
+				sim: init.sim,
+				transport: room.transport({ as: uid }),
+				localUid: uid,
+				localTeam: init.localTeam,
+				localSlot: init.localSlot,
+				uidToSlot: init.uidToSlot,
+				createResyncSimulation: () => createOnlineSimulation(info, fullMembers, uid).sim
+			});
+		});
+		try {
+			expect(await syncs[0].dispatch('RESYNC_BEGIN', { tick: 0 })).toBe(true);
+			await vi.waitFor(() => expect(syncs.every((sync) => !sync.isPausedForDesync)).toBe(true), {
+				timeout: 5000
+			});
+			expect(new Set(syncs.map((sync) => sync.getSimChecksum())).size).toBe(1);
+		} finally {
+			syncs.forEach((sync) => sync.dispose());
+		}
+	}, 7000);
+
+	it('restores an ongoing recovery for a reconnecting player and a late spectator', async () => {
+		const spectator: Member = { uid: 'observer', name: 'Observer', role: 'spectator', order: 5 };
+		const roomMembers = [...members, spectator];
+		const room = new LocalRoom(baseInfo, roomMembers);
+		const peer = room.transport({ as: 'u_east_1' });
+		const checksum = computeSimStateChecksum(
+			createOnlineSimulation(baseInfo, members, 'u_east_1').sim
+		);
+		await peer.append({ seq: 1, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 0 } });
+		await peer.append({
+			seq: 2,
+			by: 'u_east_1',
+			type: 'RESYNC_CHECKSUM',
+			payload: { tick: 0, recoverySeq: 1, checksum }
+		});
+		await peer.append({
+			seq: 3,
+			by: 'u_east_1',
+			type: 'RESYNC_READY',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		const slots = { u_west_1: 1, u_east_1: 2 };
+		const createSync = (uid: string) => {
+			const init = createOnlineSimulation(baseInfo, roomMembers, uid);
+			return new MatchSync({
+				sim: init.sim,
+				transport: room.transport({ as: uid }),
+				localUid: uid,
+				localTeam: init.localTeam,
+				uidToSlot: slots,
+				createResyncSimulation: () => createOnlineSimulation(baseInfo, roomMembers, uid).sim
+			});
+		};
+		const player = createSync('u_west_1');
+		const observer = createSync('observer');
+		try {
+			expect(player.isPausedForDesync).toBe(true);
+			expect(observer.isPausedForDesync).toBe(true);
+			await vi.waitFor(() => {
+				expect(player.getForensicLog()).toContain('RESYNC_DONE');
+				expect(observer.getForensicLog()).toContain('RESYNC_DONE');
+			});
+			await vi.waitFor(async () => {
+				const appended = await peer.append({
+					seq: player.getAppliedSeq() + 1,
+					by: 'u_east_1',
+					type: 'RESYNC_RESUME',
+					payload: { tick: 0, recoverySeq: 1 }
+				});
+				expect(appended).toBe(true);
+			});
+			await vi.waitFor(
+				() => {
+					expect(player.isPausedForDesync).toBe(false);
+					expect(observer.isPausedForDesync).toBe(false);
+				},
+				{ timeout: 5000 }
+			);
+			expect(player.getSimChecksum()).toBe(observer.getSimChecksum());
+		} finally {
+			player.dispose();
+			observer.dispose();
+		}
+	}, 7000);
+
+	it('reconstructs the clock events of a completed recovery without restarting it', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const east = room.transport({ as: 'u_east_1' });
+		const west = room.transport({ as: 'u_west_1' });
+		const checksum = computeSimStateChecksum(
+			createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+		);
+		await east.append({ seq: 1, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 0 } });
+		await east.append({
+			seq: 2,
+			by: 'u_east_1',
+			type: 'RESYNC_CHECKSUM',
+			payload: { tick: 0, recoverySeq: 1, checksum }
+		});
+		await west.append({
+			seq: 3,
+			by: 'u_west_1',
+			type: 'RESYNC_CHECKSUM',
+			payload: { tick: 0, recoverySeq: 1, checksum }
+		});
+		await east.append({
+			seq: 4,
+			by: 'u_east_1',
+			type: 'RESYNC_READY',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		await west.append({
+			seq: 5,
+			by: 'u_west_1',
+			type: 'RESYNC_READY',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		room.tick(3000);
+		await east.append({
+			seq: 6,
+			by: 'u_east_1',
+			type: 'RESYNC_RESUME',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const applied: Move[] = [];
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: west,
+			localUid: 'u_west_1',
+			localTeam: init.localTeam,
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim,
+			onCommandApplied: (move) => applied.push(move)
+		});
+		try {
+			expect(sync.isPausedForDesync).toBe(false);
+			expect(applied.map((move) => [move.type, move.at])).toEqual([
+				['RESYNC_BEGIN', 1_000_000],
+				['RESYNC_RESUME', 1_003_000]
+			]);
+		} finally {
+			sync.dispose();
+		}
+	});
+
+	it('keeps an early historical resume behind the verified countdown', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const east = room.transport({ as: 'u_east_1' });
+		const west = room.transport({ as: 'u_west_1' });
+		const checksum = computeSimStateChecksum(
+			createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+		);
+		await east.append({ seq: 1, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 0 } });
+		await east.append({
+			seq: 2,
+			by: 'u_east_1',
+			type: 'RESYNC_RESUME',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		await east.append({
+			seq: 3,
+			by: 'u_east_1',
+			type: 'RESYNC_CHECKSUM',
+			payload: { tick: 0, recoverySeq: 1, checksum }
+		});
+		await west.append({
+			seq: 4,
+			by: 'u_west_1',
+			type: 'RESYNC_CHECKSUM',
+			payload: { tick: 0, recoverySeq: 1, checksum }
+		});
+		await east.append({
+			seq: 5,
+			by: 'u_east_1',
+			type: 'RESYNC_READY',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		await west.append({
+			seq: 6,
+			by: 'u_west_1',
+			type: 'RESYNC_READY',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const applied: Move[] = [];
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: west,
+			localUid: 'u_west_1',
+			localTeam: init.localTeam,
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim,
+			onCommandApplied: (move) => applied.push(move)
+		});
+		try {
+			expect(sync.isPausedForDesync).toBe(true);
+			expect(applied.some((move) => move.type === 'RESYNC_RESUME')).toBe(false);
+			await vi.waitFor(() => expect(sync.isPausedForDesync).toBe(false), { timeout: 5000 });
+			expect(applied.find((move) => move.type === 'RESYNC_RESUME')?.at).toBe(1_003_000);
+		} finally {
+			sync.dispose();
+		}
+	}, 7000);
+
+	it('fails closed for gameplay commands found inside an unfinished recovery', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const east = room.transport({ as: 'u_east_1' });
+		await east.append({ seq: 1, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 0 } });
+		await east.append({ seq: 2, by: 'u_east_1', type: 'PAUSE', payload: { tick: 0 } });
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const applied: Move[] = [];
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: init.localTeam,
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim,
+			onCommandApplied: (move) => applied.push(move)
+		});
+		try {
+			expect(sync.isPausedForDesync).toBe(true);
+			expect(sync.desyncRecoveryFailed).toBe(true);
+			expect(applied.some((move) => move.type === 'PAUSE')).toBe(false);
+		} finally {
+			sync.dispose();
+		}
+	});
+
+	it.each([false, true])(
+		'replays commands incorporated by a completed retry without re-emitting them (next round: %s)',
+		async (nextRound) => {
+			const room = new LocalRoom(baseInfo, members);
+			const east = room.transport({ as: 'u_east_1' });
+			const west = room.transport({ as: 'u_west_1' });
+			const checksum = computeSimStateChecksum(
+				createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+			);
+			await east.append({ seq: 1, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 120 } });
+			await east.append({ seq: 2, by: 'u_east_1', type: 'PAUSE', payload: { tick: 0 } });
+			await east.append({ seq: 3, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 0 } });
+			await east.append({
+				seq: 4,
+				by: 'u_east_1',
+				type: 'RESYNC_CHECKSUM',
+				payload: { tick: 0, recoverySeq: 3, checksum }
+			});
+			await west.append({
+				seq: 5,
+				by: 'u_west_1',
+				type: 'RESYNC_CHECKSUM',
+				payload: { tick: 0, recoverySeq: 3, checksum }
+			});
+			await east.append({
+				seq: 6,
+				by: 'u_east_1',
+				type: 'RESYNC_READY',
+				payload: { tick: 0, recoverySeq: 3 }
+			});
+			await west.append({
+				seq: 7,
+				by: 'u_west_1',
+				type: 'RESYNC_READY',
+				payload: { tick: 0, recoverySeq: 3 }
+			});
+			room.tick(3000);
+			await east.append({
+				seq: 8,
+				by: 'u_east_1',
+				type: 'RESYNC_RESUME',
+				payload: { tick: 0, recoverySeq: 3 }
+			});
+			if (nextRound) {
+				await west.append({ seq: 9, by: 'u_west_1', type: 'NEXT_ROUND', payload: { tick: 0 } });
+			}
+			const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+			const applied: Move[] = [];
+			const sync = new MatchSync({
+				sim: init.sim,
+				transport: west,
+				localUid: 'u_west_1',
+				localTeam: init.localTeam,
+				uidToSlot: { u_west_1: 1, u_east_1: 2 },
+				createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim,
+				onCommandApplied: (move) => applied.push(move)
+			});
+			try {
+				expect(sync.isPausedForDesync).toBe(false);
+				expect(sync.sim.isRunning).toBe(true);
+				expect(sync.sim.tick).toBe(0);
+				expect(applied.slice(0, 3).map((move) => move.type)).toEqual([
+					'RESYNC_BEGIN',
+					'RESYNC_BEGIN',
+					'RESYNC_RESUME'
+				]);
+				expect(applied.slice(0, 3).map((move) => move.payload?.tick)).toEqual([120, 0, 0]);
+				if (nextRound) expect(applied[3]?.type).toBe('NEXT_ROUND');
+			} finally {
+				sync.dispose();
+			}
+		}
+	);
+
+	it('fails closed when replayed checksums disagree, without sending ready', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const moves: Move[] = [];
+		const stopWatching = room.transport().watch((snapshot) => {
+			moves.splice(0, moves.length, ...snapshot.moves);
+		});
+		const slots = { u_west_1: 1, u_east_1: 2 };
+		const uids = Object.keys(slots);
+		const statuses: import('./matchSync').DesyncRecoveryStatus[] = [];
+		const syncs = uids.map((uid) => {
+			const init = createOnlineSimulation(baseInfo, members, uid);
+			return new MatchSync({
+				sim: init.sim,
+				transport: room.transport({ as: uid }),
+				localUid: uid,
+				localTeam: init.localTeam,
+				localSlot: init.localSlot,
+				uidToSlot: slots,
+				createResyncSimulation: () => {
+					const fresh = createOnlineSimulation(baseInfo, members, uid).sim;
+					if (uid === 'u_east_1') fresh.castles.west.hp -= 100;
+					return fresh;
+				},
+				onDesyncRecoveryChange: (status) => {
+					if (uid === 'u_west_1') statuses.push(status);
+				}
+			});
+		});
+
+		await syncs[0].dispatch('RESYNC_BEGIN', { tick: 0 });
+		await vi.waitFor(() => {
+			expect(syncs.every((sync) => sync.desyncRecoveryFailed)).toBe(true);
+		});
+		expect(syncs.every((sync) => sync.isPausedForDesync && !sync.sim.isRunning)).toBe(true);
+		expect(moves.some((move) => move.type === 'RESYNC_READY')).toBe(false);
+		expect(moves.some((move) => move.type === 'RESYNC_RESUME')).toBe(false);
+		const failed = statuses.filter((status) => status.phase === 'failed').at(-1);
+		expect(failed?.retryAfterMs).toBeGreaterThan(0);
+		const sequenceBeforeRetry = syncs[0].getAppliedSeq();
+		syncs[0].retryDesyncRecovery();
+		await Promise.resolve();
+		expect(syncs[0].getAppliedSeq()).toBe(sequenceBeforeRetry);
+		syncs.forEach((sync) => sync.dispose());
+		stopWatching();
+	});
+
+	it('rejects unreasonable recovery targets and stale or unauthorized resume messages', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const applied: Move[] = [];
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim,
+			onCommandApplied: (move) => applied.push(move)
+		});
+		const peer = room.transport({ as: 'u_east_1' });
+		await peer.append({ seq: 1, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 216000 } });
+		expect(sync.isPausedForDesync).toBe(false);
+		await peer.append({ seq: 2, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 0 } });
+		await vi.waitFor(() => expect(sync.isPausedForDesync).toBe(true));
+		let seq = sync.getAppliedSeq() + 1;
+		await peer.append({ seq: seq++, by: 'u_east_1', type: 'RESUME', payload: { tick: 0 } });
+		await peer.append({
+			seq: seq++,
+			by: 'u_east_1',
+			type: 'RESYNC_READY',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		await peer.append({
+			seq,
+			by: 'u_east_1',
+			type: 'RESYNC_RESUME',
+			payload: { tick: 0, recoverySeq: 2 }
+		});
+		expect(sync.isPausedForDesync).toBe(true);
+		expect(sync.sim.isRunning).toBe(false);
+		expect(applied.some((move) => move.type === 'RESUME' || move.type === 'RESYNC_RESUME')).toBe(
+			false
+		);
+		sync.dispose();
+	});
+
+	it('accepts a recovery resume only from the current coordinator after all proofs and readiness', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const statuses: import('./matchSync').DesyncRecoveryStatus[] = [];
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim,
+			onDesyncRecoveryChange: (status) => statuses.push(status)
+		});
+		const peer = room.transport({ as: 'u_east_1' });
+		await peer.append({ seq: 1, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 0 } });
+		await vi.waitFor(() =>
+			expect(statuses.some((status) => status.phase === 'verifying')).toBe(true)
+		);
+		await peer.append({
+			seq: sync.getAppliedSeq() + 1,
+			by: 'u_east_1',
+			type: 'RESYNC_CHECKSUM',
+			payload: { tick: 0, recoverySeq: 1, checksum: sync.getSimChecksum() }
+		});
+		await vi.waitFor(() => expect(statuses.some((status) => status.readyPlayers === 1)).toBe(true));
+		await peer.append({
+			seq: sync.getAppliedSeq() + 1,
+			by: 'u_east_1',
+			type: 'RESYNC_READY',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		expect(statuses.some((status) => status.phase === 'countdown')).toBe(true);
+		await sync.dispatch('RESYNC_RESUME', { tick: 0, recoverySeq: 1 });
+		expect(sync.isPausedForDesync).toBe(true);
+		await peer.append({
+			seq: sync.getAppliedSeq() + 1,
+			by: 'u_east_1',
+			type: 'RESYNC_RESUME',
+			payload: { tick: 0, recoverySeq: 1 }
+		});
+		expect(sync.isPausedForDesync).toBe(true);
+		await new Promise((resolve) => setTimeout(resolve, 3100));
+		expect(sync.isPausedForDesync).toBe(false);
+		sync.dispose();
+	}, 7000);
+
+	it('buffers commands arriving between replay chunks and retries from the complete history', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const slots = { u_west_1: 1, u_east_1: 2 };
+		const syncs = Object.keys(slots).map((uid) => {
+			const init = createOnlineSimulation(baseInfo, members, uid);
+			for (let tick = 0; tick < 600; tick++) init.sim.step(1 / 60);
+			return new MatchSync({
+				sim: init.sim,
+				transport: room.transport({ as: uid }),
+				localUid: uid,
+				localTeam: init.localTeam,
+				localSlot: init.localSlot,
+				uidToSlot: slots,
+				createResyncSimulation: () => createOnlineSimulation(baseInfo, members, uid).sim
+			});
+		});
+		await syncs[0].dispatch('RESYNC_BEGIN', { tick: 600 });
+		const seq = Math.max(...syncs.map((sync) => sync.getAppliedSeq())) + 1;
+		await room.transport({ as: 'u_east_1' }).append({
+			seq,
+			by: 'u_east_1',
+			type: 'BUILD',
+			payload: { tick: 10, buildingType: 'cg11_forge', x: -18, y: 20 }
+		});
+		expect(syncs.every((sync) => sync.sim.buildings.length === 0)).toBe(true);
+		await vi.waitFor(() => expect(syncs.every((sync) => sync.desyncRecoveryFailed)).toBe(true));
+		room.tick(5001);
+		syncs[0].retryDesyncRecovery();
+		await vi.waitFor(() => expect(syncs.every((sync) => !sync.isPausedForDesync)).toBe(true), {
+			timeout: 5000
+		});
+		expect(syncs.every((sync) => sync.sim.buildings.length === 1)).toBe(true);
+		expect(syncs[0].getSimChecksum()).toBe(syncs[1].getSimChecksum());
+		syncs.forEach((sync) => sync.dispose());
+	}, 7000);
+
+	it('keeps the game paused when a participant never confirms recovery', async () => {
+		vi.useFakeTimers();
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+		});
+		try {
+			await sync.dispatch('RESYNC_BEGIN', { tick: 0 });
+			await vi.advanceTimersByTimeAsync(30_001);
+			expect(sync.desyncRecoveryFailed).toBe(true);
+			expect(sync.isPausedForDesync).toBe(true);
+			expect(sync.sim.isRunning).toBe(false);
+		} finally {
+			sync.dispose();
+			vi.useRealTimers();
+		}
+	});
+
+	it('fails promptly for an offline participant and clears the warning on reconnect', async () => {
+		vi.useFakeTimers();
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const statuses: import('./matchSync').DesyncRecoveryStatus[] = [];
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim,
+			onDesyncRecoveryChange: (status) => statuses.push(status)
+		});
+		try {
+			sync.setOnlinePlayers(['u_west_1']);
+			await sync.dispatch('RESYNC_BEGIN', { tick: 0 });
+			await vi.advanceTimersByTimeAsync(4999);
+			expect(sync.desyncRecoveryFailed).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(sync.desyncRecoveryFailed).toBe(true);
+			expect(sync.isPausedForDesync).toBe(true);
+			expect(statuses.at(-1)?.offlineUids).toEqual(['u_east_1']);
+			sync.setOnlinePlayers(['u_west_1', 'u_east_1']);
+			expect(statuses.at(-1)?.offlineUids).toEqual([]);
+		} finally {
+			sync.dispose();
+			vi.useRealTimers();
+		}
+	});
+
+	it('cancels the offline grace period when a participant reconnects', async () => {
+		vi.useFakeTimers();
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+		});
+		try {
+			sync.setOnlinePlayers(['u_west_1']);
+			await sync.dispatch('RESYNC_BEGIN', { tick: 0 });
+			await vi.advanceTimersByTimeAsync(4000);
+			sync.setOnlinePlayers(['u_west_1', 'u_east_1']);
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(sync.desyncRecoveryFailed).toBe(false);
+		} finally {
+			sync.dispose();
+			vi.useRealTimers();
+		}
+	});
+	it('repairs a spectator locally without interrupting or sending moves for the players', async () => {
+		const spectator: Member = { uid: 'observer', name: 'Observer', role: 'spectator', order: 5 };
+		const roomMembers = [...members, spectator];
+		const room = new LocalRoom(baseInfo, roomMembers);
+		const playerInit = createOnlineSimulation(baseInfo, roomMembers, 'u_west_1');
+		const spectatorInit = createOnlineSimulation(baseInfo, roomMembers, spectator.uid);
+		let spectatorSim = spectatorInit.sim;
+		const spectatorPauseChanges: boolean[] = [];
+		const player = new MatchSync({
+			sim: playerInit.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: playerInit.uidToSlot
+		});
+		const observer = new MatchSync({
+			sim: spectatorSim,
+			transport: room.transport({ as: spectator.uid }),
+			localUid: spectator.uid,
+			localTeam: spectatorInit.localTeam,
+			uidToSlot: spectatorInit.uidToSlot,
+			createResyncSimulation: () =>
+				createOnlineSimulation(baseInfo, roomMembers, spectator.uid).sim,
+			onSimResynced: (sim) => {
+				spectatorSim = sim;
+			},
+			onDesyncPauseChange: (paused) => spectatorPauseChanges.push(paused)
+		});
+		try {
+			for (let tick = 0; tick < 120; tick++) {
+				playerInit.sim.step(1 / 60);
+				spectatorSim.step(1 / 60);
+			}
+			spectatorSim.castles.west.hp -= 100;
+			await player.broadcastChecksum();
+			await vi.waitFor(() => expect(spectatorPauseChanges).toEqual([true, false]));
+			expect(player.isPausedForDesync).toBe(false);
+			expect(playerInit.sim.isRunning).toBe(true);
+			expect(computeSimStateChecksum(spectatorSim)).toBe(player.getSimChecksum());
+			expect(observer.getForensicLog()).not.toContain('RESYNC_BEGIN');
+		} finally {
+			player.dispose();
+			observer.dispose();
+		}
+	});
+
+	it('allows long replays more than 20 seconds without removing the timeout', async () => {
+		vi.useFakeTimers();
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		init.sim.tick = 12000;
+		const transport = room.transport({ as: 'u_west_1' });
+		transport.fetchMoves = () => new Promise((resolve) => setTimeout(() => resolve([]), 25000));
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport,
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+		});
+		try {
+			await sync.dispatch('RESYNC_BEGIN', { tick: 12000 });
+			await vi.advanceTimersByTimeAsync(20001);
+			expect(sync.isPausedForDesync).toBe(true);
+			expect(sync.desyncRecoveryFailed).toBe(false);
+			await vi.advanceTimersByTimeAsync(5100);
+			expect(sync.sim.tick).toBe(12000);
+			await vi.advanceTimersByTimeAsync(44001);
+			expect(sync.desyncRecoveryFailed).toBe(true);
+		} finally {
+			sync.dispose();
+			vi.useRealTimers();
+		}
+	});
+
+	it('bounds an unresponsive recovery at 30 seconds even at the replay limit', async () => {
+		vi.useFakeTimers();
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		init.sim.tick = 216000;
+		const transport = room.transport({ as: 'u_west_1' });
+		transport.fetchMoves = () => new Promise<Move[]>(() => {});
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport,
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+		});
+		try {
+			await sync.dispatch('RESYNC_BEGIN', { tick: 216000 });
+			await vi.advanceTimersByTimeAsync(29_999);
+			expect(sync.desyncRecoveryFailed).toBe(false);
+			await vi.advanceTimersByTimeAsync(1);
+			expect(sync.desyncRecoveryFailed).toBe(true);
+			expect(sync.isPausedForDesync).toBe(true);
+		} finally {
+			sync.dispose();
+			vi.useRealTimers();
+		}
+	});
+
+	it('replays the supported 216000-tick limit in chunks', async () => {
+		vi.useFakeTimers();
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		init.sim.tick = 216000;
+		const progress: number[] = [];
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			createResyncSimulation: () => {
+				const fresh = createOnlineSimulation(baseInfo, members, 'u_west_1').sim;
+				vi.spyOn(fresh, 'step').mockImplementation(() => {
+					fresh.tick++;
+				});
+				return fresh;
+			},
+			onDesyncRecoveryChange: (status) => {
+				if (status.phase === 'replaying') progress.push(status.progress);
+			}
+		});
+		try {
+			await sync.dispatch('RESYNC_BEGIN', { tick: 216000 });
+			await vi.advanceTimersByTimeAsync(2000);
+			expect(sync.sim.tick).toBe(216000);
+			expect(sync.desyncRecoveryFailed).toBe(false);
+			expect(progress.some((value) => value > 0 && value < 1)).toBe(true);
+			expect(progress.at(-1)).toBe(1);
+		} finally {
+			sync.dispose();
+			vi.useRealTimers();
+		}
+	});
+
+	it('broadcasts a stored shared checkpoint rather than the later staggered tick', async () => {
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const room = new LocalRoom(baseInfo, members);
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: init.uidToSlot
+		});
+		let moves: Move[] = [];
+		const unwatch = room.transport().watch((snapshot) => (moves = snapshot.moves));
+		try {
+			for (let tick = 0; tick < 450; tick++) init.sim.step(1 / 60);
+			const checksum = sync.recordCheckpointChecksum();
+			for (let tick = 0; tick < 390; tick++) init.sim.step(1 / 60);
+			expect(await sync.broadcastChecksum(450)).toBe(true);
+			expect(moves.find((move) => move.type === 'CHECKSUM')?.payload).toMatchObject({
+				tick: 450,
+				checksum
+			});
+			expect(await sync.broadcastChecksum(420)).toBe(false);
+		} finally {
+			unwatch();
+			sync.dispose();
+		}
+	});
+
+	it('switches to a newer recovery attempt received during chunked replay', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const slots = { u_west_1: 1, u_east_1: 2 };
+		const replaySims: ReturnType<typeof createOnlineSimulation>['sim'][] = [];
+		const syncs = Object.keys(slots).map((uid) => {
+			const init = createOnlineSimulation(baseInfo, members, uid);
+			for (let tick = 0; tick < 600; tick++) init.sim.step(1 / 60);
+			return new MatchSync({
+				sim: init.sim,
+				transport: room.transport({ as: uid }),
+				localUid: uid,
+				localTeam: init.localTeam,
+				localSlot: init.localSlot,
+				uidToSlot: slots,
+				createResyncSimulation: () => {
+					const fresh = createOnlineSimulation(baseInfo, members, uid).sim;
+					if (uid === 'u_west_1') replaySims.push(fresh);
+					return fresh;
+				}
+			});
+		});
+		const west = room.transport({ as: 'u_west_1' });
+		const east = room.transport({ as: 'u_east_1' });
+		await west.append({ seq: 1, by: 'u_west_1', type: 'RESYNC_BEGIN', payload: { tick: 600 } });
+		await east.append({ seq: 2, by: 'u_east_1', type: 'RESYNC_BEGIN', payload: { tick: 600 } });
+		await vi.waitFor(() => expect(syncs.every((sync) => !sync.isPausedForDesync)).toBe(true), {
+			timeout: 5000
+		});
+		expect(syncs.every((sync) => sync.sim.tick === 600)).toBe(true);
+		expect(syncs[0].getSimChecksum()).toBe(syncs[1].getSimChecksum());
+		expect(replaySims.length).toBe(2);
+		expect(replaySims[0].tick).toBeLessThan(600);
+		syncs.forEach((sync) => sync.dispose());
+	}, 7000);
 
 	it('compares historical tick checksums cleanly without latency false positives', async () => {
 		const initA = createOnlineSimulation(baseInfo, members, 'u_west_1');
@@ -315,16 +1247,24 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 		const room = new LocalRoom(baseInfo, members);
 		const desyncs: number[] = [];
 
+		let currentSimA = initA.sim;
 		let currentSimB = initB.sim;
+		const activeSlots = {
+			u_west_1: initA.uidToSlot.u_west_1,
+			u_east_1: initA.uidToSlot.u_east_1
+		};
 		const syncA = new MatchSync({
 			sim: initA.sim,
 			transport: room.transport({ as: 'u_west_1' }),
 			localUid: 'u_west_1',
 			localTeam: 'west',
 			localSlot: 1,
-			uidToSlot: initA.uidToSlot,
+			uidToSlot: activeSlots,
 			commandLeadTicks: 24,
-			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim,
+			onSimResynced: (nextSim) => {
+				currentSimA = nextSim;
+			}
 		});
 
 		const syncB = new MatchSync({
@@ -333,7 +1273,7 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 			localUid: 'u_east_1',
 			localTeam: 'east',
 			localSlot: 2,
-			uidToSlot: initB.uidToSlot,
+			uidToSlot: activeSlots,
 			commandLeadTicks: 24,
 			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_east_1').sim,
 			onSimResynced: (nextSim) => {
@@ -353,27 +1293,34 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 		}
 		await syncA.dispatch('BUILD', { buildingType: 'cg11_forge', x: 25, y: 20 });
 
-		// Peer A catches up to tick 60 cleanly executing BUILD at tick 34
-		while (initA.sim.tick < 60) {
-			syncA.flushTick(initA.sim.tick);
-			initA.sim.step(1 / 60);
+		// Both peers pause, replay to tick 60, and observe the coordinated resume countdown.
+		const recoveryDeadline = Date.now() + 4500;
+		while ((syncA.isPausedForDesync || syncB.isPausedForDesync) && Date.now() < recoveryDeadline) {
+			await new Promise((resolve) => setTimeout(resolve, 25));
 		}
+		expect(syncA.isPausedForDesync, syncA.getForensicLog() + '\n' + syncB.getForensicLog()).toBe(
+			false
+		);
+		expect(syncB.isPausedForDesync).toBe(false);
 
 		// Both peers advance to tick 300 and verify checksums + buildings match identically
 		for (let t = 60; t < 300; t++) {
-			syncA.flushTick(initA.sim.tick);
+			syncA.flushTick(currentSimA.tick);
 			syncB.flushTick(currentSimB.tick);
-			initA.sim.step(1 / 60);
+			currentSimA.step(1 / 60);
 			currentSimB.step(1 / 60);
-			if (initA.sim.tick % 120 === 0) {
+			if (currentSimA.tick % 120 === 0) {
 				await syncA.broadcastChecksum();
 				await syncB.broadcastChecksum();
 			}
 		}
 
 		expect(desyncs).toEqual([]);
-		expect(computeSimStateChecksum(initA.sim)).toBe(computeSimStateChecksum(currentSimB));
-		expect(initA.sim.buildings.length).toBe(currentSimB.buildings.length);
+		expect(
+			computeSimStateChecksum(currentSimA),
+			`A=${computeSimStateSignature(currentSimA).raw}\nB=${computeSimStateSignature(currentSimB).raw}`
+		).toBe(computeSimStateChecksum(currentSimB));
+		expect(currentSimA.buildings.length).toBe(currentSimB.buildings.length);
 
 		syncA.dispose();
 		syncB.dispose();
@@ -513,15 +1460,22 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 				}) => onSnap(s);
 				watchers.push(cb);
 				onSnap({ info: baseInfo, members, moves: [] });
+				const unwatch = transportB.watch((snapshot) => {
+					if (snapshot.moves.some((move) => move.type.startsWith('RESYNC_'))) cb(snapshot);
+				});
 				return () => {
+					unwatch();
 					const idx = watchers.indexOf(cb);
 					if (idx !== -1) watchers.splice(idx, 1);
 				};
 			}
 		};
 
+		let currentSimA = initA.sim;
 		let currentSimB = initB.sim;
 		const desyncs: number[] = [];
+		let resyncedA = false;
+		let resyncedB = false;
 
 		const syncA = new MatchSync({
 			sim: initA.sim,
@@ -531,7 +1485,11 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 			localSlot: 1,
 			uidToSlot: initA.uidToSlot,
 			commandLeadTicks: 24,
-			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim,
+			onSimResynced: (nextSim) => {
+				currentSimA = nextSim;
+				resyncedA = true;
+			}
 		});
 
 		const syncB = new MatchSync({
@@ -545,12 +1503,13 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_east_1').sim,
 			onSimResynced: (nextSim) => {
 				currentSimB = nextSim;
+				resyncedB = true;
 			},
 			onDesync: (info) => desyncs.push(info.tick)
 		});
 
 		for (let t = 0; t < 20; t++) {
-			initA.sim.step(1 / 60);
+			currentSimA.step(1 / 60);
 			currentSimB.step(1 / 60);
 		}
 
@@ -589,28 +1548,27 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 		// Peer B sees seq 2 FIRST, then steps past tick 44, and THEN receives delayed seq 1
 		for (const w of watchers) w({ info: baseInfo, members, moves: [move2] });
 		for (let t = 20; t < 60; t++) {
-			syncA.flushTick(initA.sim.tick);
+			syncA.flushTick(currentSimA.tick);
 			syncB.flushTick(currentSimB.tick);
-			initA.sim.step(1 / 60);
+			currentSimA.step(1 / 60);
 			currentSimB.step(1 / 60);
 		}
 		for (const w of watchers) w({ info: baseInfo, members, moves: [move1, move2] });
-
-		for (let t = 60; t < 200; t++) {
-			syncA.flushTick(initA.sim.tick);
-			syncB.flushTick(currentSimB.tick);
-			initA.sim.step(1 / 60);
-			currentSimB.step(1 / 60);
-			if (initA.sim.tick % 100 === 0) {
-				await syncA.broadcastChecksum();
-				await syncB.broadcastChecksum();
-			}
+		const resyncDeadline = Date.now() + 1000;
+		while ((!resyncedA || !resyncedB) && Date.now() < resyncDeadline) {
+			await new Promise((resolve) => setTimeout(resolve, 5));
 		}
-
 		expect(desyncs).toEqual([]);
-		expect(initA.sim.buildings.length).toBe(2);
+		expect(resyncedA).toBe(true);
+		expect(resyncedB).toBe(true);
+		expect(currentSimA.tick).toBe(60);
+		expect(currentSimB.tick).toBe(60);
+		expect(currentSimA.buildings.length).toBe(2);
 		expect(currentSimB.buildings.length).toBe(2);
-		expect(computeSimStateChecksum(initA.sim)).toBe(computeSimStateChecksum(currentSimB));
+		expect(
+			computeSimStateChecksum(currentSimA),
+			`A=${computeSimStateSignature(currentSimA).raw}\nB=${computeSimStateSignature(currentSimB).raw}`
+		).toBe(computeSimStateChecksum(currentSimB));
 
 		syncA.dispose();
 		syncB.dispose();
@@ -660,9 +1618,10 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 
 		// Peer A broadcasts authoritative checksum -> Peer B detects mismatch, resyncs from history, and heals
 		await syncA.broadcastChecksum();
+		await new Promise((resolve) => setTimeout(resolve, 25));
 
 		expect(resyncCount).toBe(1);
-		expect(desyncsB).toEqual([]);
+		expect(desyncsB).toEqual([120]);
 		expect(computeSimStateChecksum(currentSimB)).toBe(computeSimStateChecksum(initA.sim));
 
 		syncA.dispose();
@@ -704,14 +1663,15 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 		});
 		// Second mismatch within cooldown window should fire onDesync directly without re-running resync
 		await transportA.append({
-			seq: 2,
+			seq: 4,
 			by: 'u_west_1',
 			type: 'CHECKSUM',
 			payload: { tick: 60, checksum: 'cafebabe' }
 		});
+		await new Promise((resolve) => setTimeout(resolve, 25));
 
 		expect(resyncCount).toBe(1);
-		expect(desyncsB).toEqual([60, 60]);
+		expect(desyncsB).toEqual([60]);
 
 		syncB.dispose();
 	});
@@ -728,9 +1688,9 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 			uidToSlot: initA.uidToSlot
 		});
 
-		// Simulate high-water seq near 9999 cap
+		// Simulate high-water seq near the extended cap
 		await room.transport({ as: 'u_west_1' }).append({
-			seq: 9001,
+			seq: 900_001,
 			by: 'u_west_1',
 			type: 'CHAT',
 			payload: { tick: 0 }
@@ -747,6 +1707,69 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 		expect(initA.sim.buildings.length).toBe(1);
 
 		syncA.dispose();
+	});
+
+	it('anchors recovery to the live server tick for a lagging client', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const moves: Move[] = [];
+		const stopWatching = room.transport().watch((snapshot) => {
+			moves.splice(0, moves.length, ...snapshot.moves);
+		});
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: { u_west_1: 1, u_east_1: 2 },
+			getTargetTick: () => 1200,
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+		});
+		try {
+			await room.transport({ as: 'u_east_1' }).append({
+				seq: 1,
+				by: 'u_east_1',
+				type: 'CHECKSUM',
+				payload: { tick: 0, checksum: 'deadbeef' }
+			});
+			await vi.waitFor(() => expect(moves.some((move) => move.type === 'RESYNC_BEGIN')).toBe(true));
+			expect(moves.find((move) => move.type === 'RESYNC_BEGIN')?.payload?.tick).toBe(1200);
+		} finally {
+			sync.dispose();
+			stopWatching();
+		}
+	});
+
+	it('fails closed when the live recovery target exceeds the replay limit', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const init = createOnlineSimulation(baseInfo, members, 'u_west_1');
+		const moves: Move[] = [];
+		const stopWatching = room.transport().watch((snapshot) => {
+			moves.splice(0, moves.length, ...snapshot.moves);
+		});
+		const sync = new MatchSync({
+			sim: init.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			uidToSlot: init.uidToSlot,
+			getTargetTick: () => 216_001,
+			createResyncSimulation: () => createOnlineSimulation(baseInfo, members, 'u_west_1').sim
+		});
+		try {
+			await room.transport({ as: 'u_east_1' }).append({
+				seq: 1,
+				by: 'u_east_1',
+				type: 'CHECKSUM',
+				payload: { tick: 0, checksum: 'deadbeef' }
+			});
+			await vi.waitFor(() => expect(sync.desyncRecoveryFailed).toBe(true));
+			expect(moves.some((move) => move.type === 'RESYNC_BEGIN')).toBe(false);
+			expect(sync.getForensicLog()).toContain('recovery target exceeds replay limit');
+		} finally {
+			sync.dispose();
+			stopWatching();
+		}
 	});
 
 	it('keeps full parity across extended command matrix (UPGRADE_FORGE, REPAIR, SELL, CASTLE_SHOT, RESTART_MATCH) and late joiner hydration', async () => {
@@ -924,6 +1947,61 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 			expect(p.state.desyncs).toEqual([]);
 			expect(computeSimStateChecksum(p.state.sim)).toBe(refSum);
 			p.sync.dispose();
+		}
+	});
+
+	it('queues an ahead-of-coordinator RESYNC_REQUEST and triggers recovery when coordinator reaches that tick', async () => {
+		const duoMembers = members.filter(
+			(member) => member.uid === 'u_west_1' || member.uid === 'u_east_1'
+		);
+		const duoInfo: RoomInfo = {
+			...baseInfo,
+			config: { ...baseInfo.config, teamSize: 1 },
+			roster: baseInfo.roster?.filter(
+				(player) => player.uid === 'u_west_1' || player.uid === 'u_east_1'
+			)
+		};
+		const room = new LocalRoom(duoInfo, duoMembers);
+		const hostInit = createOnlineSimulation(duoInfo, duoMembers, 'u_west_1');
+		const peerInit = createOnlineSimulation(duoInfo, duoMembers, 'u_east_1');
+		for (let t = 0; t < 20; t++) {
+			hostInit.sim.step(1 / 60);
+		}
+		for (let t = 0; t < 30; t++) {
+			peerInit.sim.step(1 / 60);
+		}
+		const moves: Move[] = [];
+		const unwatch = room.transport().watch((snap) => moves.splice(0, moves.length, ...snap.moves));
+		const hostSync = new MatchSync({
+			sim: hostInit.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			localSlot: 1,
+			uidToSlot: hostInit.uidToSlot,
+			getRecoveryCoordinatorUid: () => 'u_west_1',
+			createResyncSimulation: () => createOnlineSimulation(duoInfo, duoMembers, 'u_west_1').sim
+		});
+		const peerTransport = room.transport({ as: 'u_east_1' });
+		try {
+			await peerTransport.append({
+				seq: 1,
+				by: 'u_east_1',
+				type: 'RESYNC_REQUEST',
+				payload: { tick: 30, checksum: 'deadbeef' }
+			});
+			expect(hostSync.isPausedForDesync).toBe(false);
+			for (let t = 20; t < 30; t++) {
+				hostInit.sim.step(1 / 60);
+			}
+			hostSync.recordCheckpointChecksum();
+			await vi.waitFor(() => {
+				expect(hostSync.isPausedForDesync).toBe(true);
+				expect(moves.some((m) => m.type === 'RESYNC_BEGIN')).toBe(true);
+			});
+		} finally {
+			unwatch();
+			hostSync.dispose();
 		}
 	});
 });

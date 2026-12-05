@@ -1,12 +1,8 @@
 // src/lib/debug/ownScope.ts — лише коли збір логів із пристроїв (DEBUGGING § 3): єдиний модуль, що бачить реєстрації воркера, кеші й бази всього origin
-import * as appPaths from '$app/paths';
+import { resolve } from '$app/paths';
 import { STORAGE_PREFIX } from '$lib/services/storagePrefix';
 
-const base: string =
-	(appPaths as { base?: string }).base ??
-	(typeof (appPaths as { resolve?: (p: string) => string }).resolve === 'function'
-		? (appPaths as { resolve: (p: string) => string }).resolve('/').replace(/\/$/, '')
-		: '');
+const base = resolve('/').replace(/\/$/, '');
 
 /** `scope` реєстрації абсолютний (`https://host/App/`), `base` — шлях (`/App`): порівнюються адреси. */
 export function scopeFor(origin: string, basePath: string): string {
