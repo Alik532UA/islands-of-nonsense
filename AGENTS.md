@@ -22,13 +22,20 @@ src/
 ├── csp-hash.test.ts             # Перевірка хешів інлайн-скриптів CSP
 ├── lib/
 │   ├── assets/                  # SVG-іконки та статичні фавікони
-│   ├── components/              # Svelte 5 UI-компоненти (TopBar, BottomBar, Modals, ErrorFallback)
-│   ├── data/                    # JSON-дані юнітів, будівель, розрахунків з WC3
-│   ├── engine/                  # Чистий рушій симуляції (Simulation, BotAI, SpatialGrid, Types)
+│   ├── components/              # Svelte 5 UI-компоненти (BattleArena, TopBar, BottomBar, Modals, online/*)
+│   ├── config/                  # Конфігурація гри, аватарів, досягнень та щоденних викликів
+│   ├── controllers/             # Svelte 5 контролери (ідентичність гравця, тости)
+│   ├── data/                    # JSON-дані юнітів, будівель, рас з WC3
+│   ├── debug/                   # Режим відлагодження та монітор FPS
+│   ├── engine/                  # Чистий рушій симуляції (Simulation, BotAI, SpatialGrid, ReplaySerializer)
 │   ├── errors/                  # Доменні класи помилок
 │   ├── i18n/                    # Двомовна система перекладів (uk, en)
+│   ├── net/                     # Мережевий шар Firebase RTDB (MatchSync, rtdbRoom, lobby, seek, presence)
+│   ├── pwa/                     # Логіка PWA та оновлення service worker
 │   ├── renderer/                # PixiJS рендерер арени (ArenaRenderer)
-│   └── services/                # Ізольовані сервіси (Safe Storage facade, Procedural Audio)
+│   ├── services/                # Ізольовані сервіси (Safe Storage facade, Audio, Settings, LogService)
+│   ├── ui/                      # Допоміжні UI-утиліти
+│   └── utils/                   # Загальні утиліти (QR, focusTrap, netProblem, roomAvatars)
 └── routes/
     ├── +layout.svelte           # Головний лейаут
     ├── +page.svelte             # Головний екран гри, реактивні зв'язки та хоткеї

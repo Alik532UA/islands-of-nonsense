@@ -43,7 +43,7 @@
 ## 1. Загальні відомості
 
 - **Назва**: Islands of Nonsense (WC3 Tactical Auto-Battler / Castle Fight Web)
-- **Опис**: Браузерний порт легендарної карти Warcraft III _Castle Fight (v37 / 1.17)_. Гравці зводять будівлі на своїх базах, які автоматично спавнять війська. Війська марширують по верхній та нижній лініях, б'ються стінка на стінку та штурмують ворожий замок.
+- **Опис**: Браузерний порт легендарної карти Warcraft III _Castle Fight (v37 / 1.17)_. Гравці зводять будівлі на своїх базах, які автоматично спавнять війська. Війська марширують по верхній, середній та нижній лініях (три мости), б'ються стінка на стінку та штурмують ворожий замок.
 - **Стек**: SvelteKit 3 (`@sveltejs/kit`), Svelte 5 (виключно Runes: `$state`, `$derived`, `$props`), TypeScript (`strict: true`), Pixi.JS 8 (WebGL / WebGPU рендерер арени), Tailwind CSS v4 (`@tailwindcss/vite`), `@sveltejs/adapter-static`.
 - **Хостинг**: GitHub Pages (`https://alik532ua.github.io/islands-of-nonsense/`).
 - **Гілка деплою**: `main`.
@@ -76,16 +76,29 @@
 
 ### Реєстр ключів сховища
 
-| Ключ (без префікса)  | Повний ключ у сховищі                  | Призначення                   | Дозволені значення               |
-| -------------------- | -------------------------------------- | ----------------------------- | -------------------------------- |
-| `settings_volume`    | `islandsofnonsense_settings_volume`    | Загальна гучність аудіо       | Число від 0.0 до 1.0             |
-| `settings_sound_fx`  | `islandsofnonsense_settings_sound_fx`  | Перемикач звукових ефектів    | `true` / `false`                 |
-| `settings_lang`      | `islandsofnonsense_settings_lang`      | Мова інтерфейсу               | `'uk'` \| `'en'`                 |
-| `settings_ui_scale`  | `islandsofnonsense_settings_ui_scale`  | Масштаб інтерфейсу            | `0.85` \| `1` \| `1.15` \| `1.3` |
-| `selected_commander` | `islandsofnonsense_selected_commander` | Вибраний командир гравця      | `'sasha'\|'alik'\|'dima'...`     |
-| `high_score`         | `islandsofnonsense_high_score`         | Максимальна кількість перемог | Ціле невід'ємне число            |
-| `match_history`      | `islandsofnonsense_match_history`      | Останні 10 зіграних матчів    | JSON масив MatchSummary          |
-| `stale_reload`       | `islandsofnonsense_stale_reload`       | Захист від циклу оновлення    | URL поточної сторінки            |
+| Ключ (без префікса)                         | Повний ключ у сховищі                                         | Призначення                                       | Дозволені значення                       |
+| ------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------- | ---------------------------------------- |
+| `settings_volume`                           | `islandsofnonsense_settings_volume`                           | Загальна гучність аудіо                           | Число від 0.0 до 1.0                     |
+| `settings_sound_fx`                         | `islandsofnonsense_settings_sound_fx`                         | Перемикач звукових ефектів                        | `true` / `false`                         |
+| `settings_muted`                            | `islandsofnonsense_settings_muted`                            | Заглушення аудіо                                  | `true` / `false`                         |
+| `settings_lang`                             | `islandsofnonsense_settings_lang`                             | Мова інтерфейсу                                   | `'uk'` \| `'en'`                         |
+| `settings_ui_scale`                         | `islandsofnonsense_settings_ui_scale`                         | Масштаб інтерфейсу                                | `0.85` \| `1` \| `1.15` \| `1.3`         |
+| `settings_theme`                            | `islandsofnonsense_settings_theme`                            | Обрана тема оформлення                            | `AppTheme`                               |
+| `settings_cursor_style`                     | `islandsofnonsense_settings_cursor_style`                     | Стиль курсора                                     | `CursorStyle`                            |
+| `settings_graphics_style`                   | `islandsofnonsense_settings_graphics_style`                   | Стиль графіки арени                               | `GraphicsStyle`                          |
+| `settings_build_queue_mode`                 | `islandsofnonsense_settings_build_queue_mode`                 | Режим черги будівництва                           | `'convenient'` \| `'classic'`            |
+| `settings_control_preset`                   | `islandsofnonsense_settings_control_preset`                   | Пресет гарячих клавіш                             | `'islands-of-nonsense'` \| `'warcraft3'` |
+| `settings_ui_layout_preset`                 | `islandsofnonsense_settings_ui_layout_preset`                 | Пресет розкладки HUD                              | `'islands-of-nonsense'` \| `'warcraft3'` |
+| `selected_commander`                        | `islandsofnonsense_selected_commander`                        | Вибраний командир гравця                          | `'sasha'\|'alik'\|'dima'...`             |
+| `play_quick_settings`                       | `islandsofnonsense_play_quick_settings`                       | Швидкі налаштування на `/play`                    | JSON `QuickSettingsState`                |
+| `match_settings`                            | `islandsofnonsense_match_settings`                            | Останні налаштування локального матчу             | JSON `SimulationConfig`                  |
+| `high_score`                                | `islandsofnonsense_high_score`                                | Максимальна кількість перемог                     | Ціле невід'ємне число                    |
+| `match_history`                             | `islandsofnonsense_match_history`                             | Останні 10 зіграних матчів                        | JSON масив `MatchSummary`                |
+| `saved_replays` / `pending_replay`          | `islandsofnonsense_saved_replays` / `pending_replay`          | Збережені та очікуючі реплеї матчу                | JSON масив / об'єкт `SavedReplay`        |
+| `player.*`                                  | `islandsofnonsense_player.*`                                  | Профіль гравця (ім'я, країна, аватар, сесія)      | Рядок / `'1'`                            |
+| `rewards_*`                                 | `islandsofnonsense_rewards_*`                                 | Досягнення та лічильник непереглянутих            | JSON / число                             |
+| `fps_monitor` / `online.rules_reload_stamp` | `islandsofnonsense_fps_monitor` / `online.rules_reload_stamp` | Відлагодження FPS / штамп перезавантаження правил | `'1'`\|`'0'` / штамп                     |
+| `stale_reload`                              | `islandsofnonsense_stale_reload`                              | Захист від циклу оновлення                        | URL поточної сторінки                    |
 
 - Прямий виклик `window.localStorage` або `window.sessionStorage` заборонений поза фасадом `$lib/services/storage.ts` (контролюється `src/security.test.ts`).
 - Метод `storage.clear()` видаляє тільки власні ключі префіксу.
@@ -95,8 +108,7 @@
 ## 4. Ігрова система, баланс та Acceptance Criteria (AC)
 
 1. **Ізоляція ліній бою ([AC-LANE-1])**:
-   - Арена масштабована (х3 масштаб) до 7200 x 2400 px із двома ізольованими коридорами: Верхня лінія (Y = 660) та Нижня лінія (Y = 1740).
-   - Лінії розділені центральним скельним кряжем (Y = 1040..1360, висота 320 px) та центральною річкою на X = 3600 з кам'яними мостами.
+   - Арена масштабована (х3 масштаб) до 7200 x 2400 px із трьома лініями: Верхня (`TOP_LANE_Y = 660`), Середня (`MID_LANE_Y = 1200`) та Нижня (`BOTTOM_LANE_Y = 1740`), з'єднаними `HIGHWAY_SEGMENTS` і трьома мостами через річку на X = 3600 (`brokenBridge: 'top' | 'mid' | 'bottom'`).
    - Планувальна сітка: `GRID_STEP = 32px`, слід будівлі `CELL_SIZE = 64px` (2x2 підклітинки).
    - `SpatialHashGrid.findClosestEnemy` здійснює сувору фільтрацію за `u.lane === myLane`.
 
@@ -115,13 +127,14 @@
 $$DR = \frac{0.06 \times Armor}{1 + 0.06 \times |Armor|}$$
 
 3. **Просторова оптимізація Boids та колізій (`SpatialHashGrid`)**:
-   - Розмір комірки: 80 px (`cellSize = 80`).
+   - Розмір комірки: `Simulation` ініціалізує `new SpatialHashGrid(160)` (`cellSize = 160`, типовий параметр конструктора `80`).
    - Складність: перевірка колізій та пошук найближчої цілі знижено з $O(N^2)$ до $O(N)$ для 300+ юнітів на екрані.
    - Витрати пам'яті: < 2 МБ при піковому навантаженні (500 одночасних сутностей).
 
 4. **Розширюваність рас та канонічний список 12 грабельних рас (`src/lib/engine/gameData.ts`, `src/lib/engine/raceRegistry.ts`)**:
    - **Єдине джерело істини (Single Source of Truth)**: `PLAYABLE_RACES` у `src/lib/engine/gameData.ts`:
      `Нежить`, `Орки`, `Демони`, `Техніки`, `Північ`, `Ельфи`, `Небожителі`, `Тролі`, `Елементалі`, `Тварини`, `Наги`, `Альянс`.
+   - Примітка балансного аналізу: у `buildings.json` представлено 11 базових наборів рас, які оцінюються `balanceAnalyzer.ts` / `balanceRunner.ts` (для кастомних або похідних фракцій застосовується `RaceRegistry` / `races.json`).
    - Застарілі довідникові назви (`Люди`, `Хаос`, `Порча`, `Нічні ельфи`, `Збирачі`) допускаються лише як зворотна сумісність при парсингу даних (`buildings.json` / `races.json`) через `formatRaceName`, і не повинні використовуватися як основні/видимі назви фракцій у новому коді та UI.
    - Модульна архітектура реєстрації кастомних фракцій через `RaceRegistry`.
    - Валідація економічних лімітів (Tiers 1-2, спеціальні споруди, легендарні білдинги з лімітом сиру `Golden Cheese`).
@@ -145,7 +158,7 @@ $$DR = \frac{0.06 \times Armor}{1 + 0.06 \times |Armor|}$$
   - `style-src: 'self' 'unsafe-inline'`
   - `font-src: 'self' data:`
   - `img-src: 'self' data: blob:`
-  - `connect-src: 'self'` + Firebase Realtime Database (`https/wss *.firebasedatabase.app`, `*.firebaseio.com`) та Firebase Auth (`identitytoolkit.googleapis.com`, `securetoken.googleapis.com`); локальні порти емулятора лише поза production
+  - `connect-src: 'self'` + `https://api.country.is`, Firebase Realtime Database (`https/wss *.firebasedatabase.app`, `*.firebaseio.com`) та Firebase Auth (`identitytoolkit.googleapis.com`, `securetoken.googleapis.com`); локальні порти емулятора лише поза production
   - `worker-src: 'self' blob:`
   - `object-src: 'none'`
   - `base-uri: 'self'`
@@ -194,6 +207,8 @@ $$DR = \frac{0.06 \times Armor}{1 + 0.06 \times |Armor|}$$
 1. `.github/workflows/deploy.yml` — деплой на GitHub Pages після `audit:ci`, `check:i18n`, `check:tests`, `check:rules`, `check`, `lint`, `test`, `build`, `check:build`, `check:bundle` (`BUDGET_SOFT=1`) та Playwright E2E.
 2. `.github/workflows/lighthouse.yml` — окремий важкий аудит Lighthouse після завершення релізу.
 3. `.github/workflows/budgets.yml` — контроль ваги бандлу на кожному pull request та пуші.
+4. `.github/workflows/deps-audit.yml` — періодичний аудит вразливостей залежностей (`npm run audit:ci`).
+5. `.github/workflows/sweep-rooms.yml` — регулярне очищення застарілих онлайн-кімнат, лобі та `seek` у Firebase RTDB (кожні 15 хв).
 
 ---
 

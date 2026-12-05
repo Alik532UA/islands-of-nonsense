@@ -1,56 +1,50 @@
-# sv
+# Islands of Nonsense (Castle Fight Web)
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Браузерний тактичний авто-батлер, натхненний класичною картою Warcraft III _Castle Fight (v37 / 1.17)_. Гравці зводять будівлі на своїх островах, формують армії на трьох лініях із мостами, керують робітниками, кузнею, крамницею, здібностями командира та змагаються проти ШІ або онлайн до **7v7**.
 
-## Creating a project
+🌐 **Продакшн**: https://alik532ua.github.io/islands-of-nonsense/
 
-If you're seeing this, you've probably already done this step. Congrats!
+## Технології
 
-```sh
-# create a new project
-npx sv create my-app
+- **SvelteKit 3** + **Svelte 5 (Runes)** + **TypeScript (`strict: true`)**
+- **PixiJS 8** (WebGL/WebGPU рендерер арени, відокремлений від чистого рушія `Simulation`)
+- **Tailwind CSS v4**
+- **Firebase Auth & Realtime Database** (лобі, швидкий пошук `seek`, детермінований lockstep-мультиплеєр із відновленням десинків, глядачі, чат, друзі)
+- **GitHub Pages** (`@sveltejs/adapter-static`)
+
+## Маршрути
+
+- `/` — головне меню, вибір командира та швидкий старт
+- `/play` — налаштування локальної гри проти ботів та щоденні виклики
+- `/online` — онлайн-лобі, швидкий пошук, створення/приєднання за кодом або QR, чат та друзі
+- `/account` — профіль гравця, прив'язка акаунта (Email/Google), досягнення, статистика та реплеї
+- `/assets-showcase`, `/audio-showcase`, `/beta-test-checklists` — допоміжні вітрини та чеклисти
+
+## Розробка
+
+```bash
+npm install
+npm run dev        # локальний сервер на http://localhost:5174
 ```
 
-To recreate this project with the same configuration:
+## Перевірки та гейти
 
-```sh
-# recreate this project
-npx sv@1.7.0 create --template minimal --types ts --add tailwindcss="plugins:none" --install npm .
+```bash
+npm run check         # svelte-check + TypeScript
+npm run lint          # prettier --check + eslint
+npm test              # Vitest юніт- та інваріантні тести
+npm run check:i18n    # паритет ключів uk / en
+npm run check:rules   # перевірка правил Firebase RTDB (статично + емулятор)
+npm run test:balance  # headless-прогін балансу
+npm run build         # production-збірка
+npm run check:build   # перевірка зібраного build/
+npm run check:bundle  # перевірка бюджетів бандлу
+npm run test:e2e      # Playwright E2E та axe-core a11y
 ```
 
-## Adding features
+## Спільний origin
 
-Add features to your project with `sv add`:
+Застосунок живе на спільному домені `alik532ua.github.io`, тому:
 
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
-```
-
-## Building
-
-To create a production version of your app:
-
-```sh
-npm run build
-```
-
-You can preview the production build with `npm run preview`.
-
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+- production `base` дорівнює `/islands-of-nonsense` (у dev — `''`);
+- усі ключі Web Storage ізольовані префіксом `islandsofnonsense_` через фасад `src/lib/services/storage.ts`.
