@@ -1,5 +1,8 @@
 <script lang="ts">
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
+	import { t } from '$lib/i18n';
+	import { focusTrap } from '$lib/utils/focusTrap';
+
 	let {
 		isOpen = false,
 		onClose
@@ -8,35 +11,46 @@
 		onClose: () => void;
 	} = $props();
 
-	const shortcuts = [
-		{ key: 'Q..V', desc: 'Сітка будівництва споруд' },
-		{ key: 'Пробіл', desc: 'Виділити будівельника (2× — камера на нього)' },
-		{ key: 'Enter', desc: 'Виділити замок (2× — камера на нього)' },
-		{ key: 'P', desc: 'Пауза / Відновити симуляцію' },
-		{ key: 'Esc', desc: 'Скинути вибір / Меню паузи' },
-		{ key: 'C', desc: 'Командири (потрібен Дім командира)' },
-		{ key: 'K', desc: 'Кузня (Покращення шкоди, броні, економіки)' },
-		{ key: 'F', desc: 'Телепорт будівельника (до 500px на своєму острові)' },
-		{ key: 'B', desc: 'Магазин (потрібен Магазин)' },
-		{ key: '1 – 6', desc: 'Швидка покупка у Магазині (B) або Кузні (K)' },
-		{ key: 'E / R / Q', desc: 'Радіальні меню: Армія (E), Спеціальні (R), Дії (Q)' },
-		{ key: 'X', desc: 'Рятівний удар (Rescue Strike, 2× золото)' },
-		{ key: 'Z', desc: 'Навичка раси (активна здібність)' },
-		{ key: '1 / 2 / 3 (Замок)', desc: 'Постріл 500px (1g), 1500px (3g) або апгрейд гармати' },
-		{ key: 'T / G', desc: 'Швидкий постріл гармати замку (500px / 1500px) без виділення бази' },
-		{ key: 'F9', desc: 'Довідник гри (економіка, броня, правила)' },
-		{ key: 'Shift + Клік', desc: 'Серійне зведення кількох споруд' },
-		{ key: 'Стрілки', desc: 'Переміщення камери ареною' },
-		{ key: 'Коліщатко', desc: 'Масштабування поля бою (Zoom)' }
-	];
+	let shortcuts = $derived([
+		{ key: 'Q..V', desc: t('hotkeysModal.desc.buildGrid') },
+		{ key: t('hotkeysModal.key.space'), desc: t('hotkeysModal.desc.selectBuilder') },
+		{ key: 'Enter', desc: t('hotkeysModal.desc.selectCastle') },
+		{ key: 'P', desc: t('hotkeysModal.desc.pause') },
+		{ key: 'Esc', desc: t('hotkeysModal.desc.esc') },
+		{ key: 'C', desc: t('hotkeysModal.desc.commanders') },
+		{ key: 'K', desc: t('hotkeysModal.desc.forge') },
+		{ key: 'F', desc: t('hotkeysModal.desc.blink') },
+		{ key: 'B', desc: t('hotkeysModal.desc.shop') },
+		{ key: '1 – 6', desc: t('hotkeysModal.desc.quickBuy') },
+		{ key: 'E / R / Q', desc: t('hotkeysModal.desc.radial') },
+		{ key: 'X', desc: t('hotkeysModal.desc.rescue') },
+		{ key: 'Z', desc: t('hotkeysModal.desc.raceSkill') },
+		{ key: t('hotkeysModal.key.castleShots'), desc: t('hotkeysModal.desc.castleCannon') },
+		{ key: 'T / G', desc: t('hotkeysModal.desc.quickCannon') },
+		{ key: 'F9', desc: t('hotkeysModal.desc.guide') },
+		{ key: t('hotkeysModal.key.shiftClick'), desc: t('hotkeysModal.desc.batchBuild') },
+		{ key: t('hotkeysModal.key.arrows'), desc: t('hotkeysModal.desc.panCamera') },
+		{ key: t('hotkeysModal.key.wheel'), desc: t('hotkeysModal.desc.zoom') }
+	]);
+
+	function handleKeydown(e: KeyboardEvent) {
+		if (!isOpen) return;
+		if (e.key === 'Escape') {
+			e.stopPropagation();
+			onClose();
+		}
+	}
 </script>
+
+<svelte:window onkeydown={handleKeydown} />
 
 {#if isOpen}
 	<div
 		class="lg-hud-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 select-none animate-in fade-in duration-150"
 		role="dialog"
 		aria-modal="true"
-		aria-label="Гарячі клавіші"
+		aria-label={t('hotkeysModal.ariaLabel')}
+		use:focusTrap
 	>
 		<div
 			class="lg-hud-modal relative w-full max-w-lg max-h-[90vh] flex flex-col border border-amber-400/45 rounded-2xl p-5 text-slate-200 overflow-hidden"
@@ -48,15 +62,15 @@
 						<UiIcon name="keyboard" class="w-5 h-5" />
 					</div>
 					<div>
-						<h2 class="text-base font-bold text-amber-200">Гарячі клавіші та керування</h2>
-						<p class="text-xs text-slate-400">Швидкі команди для битви в реальному часі</p>
+						<h2 class="text-base font-bold text-amber-200">{t('hotkeysModal.title')}</h2>
+						<p class="text-xs text-slate-400">{t('hotkeysModal.subtitle')}</p>
 					</div>
 				</div>
 				<button
 					type="button"
 					onclick={onClose}
 					class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition cursor-pointer"
-					aria-label="Закрити"
+					aria-label={t('hotkeysModal.closeAria')}
 					data-testid="hotkeys-close-btn"
 				>
 					<UiIcon name="x" class="w-5 h-5" />
@@ -86,7 +100,7 @@
 					onclick={onClose}
 					class="px-5 py-2 text-xs font-bold text-slate-900 bg-amber-400 hover:bg-amber-300 rounded-xl transition cursor-pointer shadow-md"
 				>
-					Зрозуміло
+					{t('hotkeysModal.gotIt')}
 				</button>
 			</div>
 		</div>

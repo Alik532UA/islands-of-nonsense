@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { translations } from '$lib/i18n';
 
 function collectSvelteFiles(dir: string): string[] {
 	const results: string[] = [];
@@ -127,9 +128,13 @@ describe('HOTKEY-UNIQUENESS: No single key triggers two different actions', () =
 		const keys = [...helpSrc.matchAll(/\{\s*key:\s*'([^']+)'/g)].map((m) => m[1]);
 		expect(keys.length).toBeGreaterThan(10);
 		expect(new Set(keys).size).toBe(keys.length);
-		expect(helpSrc).toContain("{ key: 'K', desc: 'Кузня");
-		expect(helpSrc).toContain("{ key: 'F', desc: 'Телепорт");
-		expect(helpSrc).toContain("{ key: 'X', desc: 'Рятівний удар");
-		expect(helpSrc).toContain("{ key: 'Z', desc: 'Навичка раси");
+		expect(helpSrc).toContain("{ key: 'K', desc: t('hotkeysModal.desc.forge') }");
+		expect(helpSrc).toContain("{ key: 'F', desc: t('hotkeysModal.desc.blink') }");
+		expect(helpSrc).toContain("{ key: 'X', desc: t('hotkeysModal.desc.rescue') }");
+		expect(helpSrc).toContain("{ key: 'Z', desc: t('hotkeysModal.desc.raceSkill') }");
+		expect(translations.uk['hotkeysModal.desc.forge']).toContain('Кузня');
+		expect(translations.uk['hotkeysModal.desc.blink']).toContain('Телепорт');
+		expect(translations.uk['hotkeysModal.desc.rescue']).toContain('Рятівний удар');
+		expect(translations.uk['hotkeysModal.desc.raceSkill']).toContain('Навичка раси');
 	});
 });

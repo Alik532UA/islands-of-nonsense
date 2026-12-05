@@ -43,8 +43,8 @@
 			<a
 				href={resolve('/')}
 				class="header-btn group"
-				title="Головне меню"
-				aria-label="Головне меню"
+				title={t('menu.mainMenu')}
+				aria-label={t('menu.mainMenu')}
 				data-testid="header-home-link"
 			>
 				<UiIcon

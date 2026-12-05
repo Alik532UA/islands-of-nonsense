@@ -71,7 +71,7 @@
 
 	$effect(() => {
 		const release = settings.claimHeader(
-			isConfigOpen ? 'Конфігурація матчу' : t('menu.singleplayer'),
+			isConfigOpen ? t('play.configTitle') : t('menu.singleplayer'),
 			() => {
 				if (isConfigOpen) {
 					isConfigOpen = false;
@@ -203,13 +203,13 @@
 	function getDiffName(val: number): string {
 		switch (val) {
 			case 0:
-				return 'Легкий (0%)';
+				return t('play.diff.easy');
 			case 15:
-				return 'Звичайний (15%)';
+				return t('play.diff.normal');
 			case 30:
-				return 'Складний (30%)';
+				return t('play.diff.hard');
 			case 80:
-				return 'Божевільний (80%)';
+				return t('play.diff.insane');
 			default:
 				return `${val}%`;
 		}
@@ -218,12 +218,16 @@
 	function getCoinName(val: 'none' | 'normal' | 'crazy'): string {
 		switch (val) {
 			case 'none':
-				return 'Вимкнено';
+				return t('play.coin.none');
 			case 'normal':
-				return '40 сек';
+				return t('play.coin.normal');
 			case 'crazy':
-				return 'Шалені (5)';
+				return t('play.coin.crazy');
 		}
+	}
+
+	function formatWinsTarget(wins: number): string {
+		return wins === 1 ? t('play.value.toWinsOne') : t('play.value.toWinsMany', { n: wins });
 	}
 
 	function launchMatch(config: SimulationConfig, urlParam = '') {
@@ -335,7 +339,7 @@
 						data-testid="customize-btn-vsBot"
 					>
 						<UiIcon name="sliders" class="w-3.5 h-3.5 text-amber-300" />
-						<span>Налаштувати</span>
+						<span>{t('play.customize')}</span>
 					</button>
 				</div>
 
@@ -396,51 +400,51 @@
 						style="box-shadow: 0 16px 32px rgba(0, 0, 0, 0.6);"
 					>
 						{@render cycleRow(
-							'Складність:',
+							t('play.label.difficulty'),
 							getDiffName(DIFFICULTIES[vsBotDiffIndex]),
 							() => (vsBotDiffIndex = cycle(DIFFICULTIES, vsBotDiffIndex, -1)),
 							() => (vsBotDiffIndex = cycle(DIFFICULTIES, vsBotDiffIndex, 1))
 						)}
 						{@render cycleRow(
-							'Золото:',
+							t('play.label.gold'),
 							`${GOLDS[vsBotGoldIndex]}g`,
 							() => (vsBotGoldIndex = cycle(GOLDS, vsBotGoldIndex, -1)),
 							() => (vsBotGoldIndex = cycle(GOLDS, vsBotGoldIndex, 1)),
 							'font-mono font-bold text-amber-300'
 						)}
 						{@render cycleRow(
-							'Формат:',
-							`${TEAM_SIZES[vsBotTeamIndex]} на ${TEAM_SIZES[vsBotTeamIndex]}`,
+							t('play.label.format'),
+							t('play.value.format', { n: TEAM_SIZES[vsBotTeamIndex] }),
 							() => (vsBotTeamIndex = cycle(TEAM_SIZES, vsBotTeamIndex, -1)),
 							() => (vsBotTeamIndex = cycle(TEAM_SIZES, vsBotTeamIndex, 1))
 						)}
 						{@render cycleRow(
-							'Перемог:',
-							`До ${TARGET_WINS[vsBotWinsIndex]} ${TARGET_WINS[vsBotWinsIndex] === 1 ? 'перемоги' : 'перемог'}`,
+							t('play.label.wins'),
+							formatWinsTarget(TARGET_WINS[vsBotWinsIndex]),
 							() => (vsBotWinsIndex = cycle(TARGET_WINS, vsBotWinsIndex, -1)),
 							() => (vsBotWinsIndex = cycle(TARGET_WINS, vsBotWinsIndex, 1))
 						)}
 						{@render cycleRow(
-							'Ваша раса:',
+							t('play.label.yourRace'),
 							PLAYER_RACES[vsBotWestRaceIndex].label,
 							() => (vsBotWestRaceIndex = cycle(PLAYER_RACES, vsBotWestRaceIndex, -1)),
 							() => (vsBotWestRaceIndex = cycle(PLAYER_RACES, vsBotWestRaceIndex, 1))
 						)}
 						{@render cycleRow(
-							'Раса бота:',
+							t('play.label.botRace'),
 							BOT_RACES[vsBotEastRaceIndex].label,
 							() => (vsBotEastRaceIndex = cycle(BOT_RACES, vsBotEastRaceIndex, -1)),
 							() => (vsBotEastRaceIndex = cycle(BOT_RACES, vsBotEastRaceIndex, 1))
 						)}
 						{@render cycleRow(
-							'Монети:',
+							t('play.label.coins'),
 							getCoinName(COIN_MODES[vsBotCoinIndex]),
 							() => (vsBotCoinIndex = cycle(COIN_MODES, vsBotCoinIndex, -1)),
 							() => (vsBotCoinIndex = cycle(COIN_MODES, vsBotCoinIndex, 1))
 						)}
 						{@render cycleRow(
-							'Туман війни:',
-							FOG_OPTIONS[vsBotFogIndex] ? 'Увімкнено' : 'Вимкнено',
+							t('play.label.fog'),
+							FOG_OPTIONS[vsBotFogIndex] ? t('play.value.enabled') : t('play.value.disabled'),
 							() => (vsBotFogIndex = cycle(FOG_OPTIONS, vsBotFogIndex, -1)),
 							() => (vsBotFogIndex = cycle(FOG_OPTIONS, vsBotFogIndex, 1))
 						)}
@@ -469,7 +473,7 @@
 						data-testid="customize-btn-sandbox"
 					>
 						<UiIcon name="sliders" class="w-3.5 h-3.5 text-cyan-300" />
-						<span>Налаштувати</span>
+						<span>{t('play.customize')}</span>
 					</button>
 				</div>
 
@@ -530,52 +534,52 @@
 						style="box-shadow: 0 16px 32px rgba(0, 0, 0, 0.6);"
 					>
 						{@render cycleRow(
-							'Золото:',
+							t('play.label.gold'),
 							SANDBOX_GOLDS[sandboxGoldIndex] > 90000
-								? '∞ Необмежено'
+								? t('play.value.unlimited')
 								: `${SANDBOX_GOLDS[sandboxGoldIndex]}g`,
 							() => (sandboxGoldIndex = cycle(SANDBOX_GOLDS, sandboxGoldIndex, -1)),
 							() => (sandboxGoldIndex = cycle(SANDBOX_GOLDS, sandboxGoldIndex, 1)),
 							'font-mono font-bold text-cyan-300'
 						)}
 						{@render cycleRow(
-							'Монети:',
+							t('play.label.coins'),
 							getCoinName(COIN_MODES[sandboxCoinIndex]),
 							() => (sandboxCoinIndex = cycle(COIN_MODES, sandboxCoinIndex, -1)),
 							() => (sandboxCoinIndex = cycle(COIN_MODES, sandboxCoinIndex, 1))
 						)}
 						{@render cycleRow(
-							'Туман війни:',
-							FOG_OPTIONS[sandboxFogIndex] ? 'Увімкнено' : 'Вимкнено',
+							t('play.label.fog'),
+							FOG_OPTIONS[sandboxFogIndex] ? t('play.value.enabled') : t('play.value.disabled'),
 							() => (sandboxFogIndex = cycle(FOG_OPTIONS, sandboxFogIndex, -1)),
 							() => (sandboxFogIndex = cycle(FOG_OPTIONS, sandboxFogIndex, 1))
 						)}
 						{@render cycleRow(
-							'Складність:',
+							t('play.label.difficulty'),
 							getDiffName(DIFFICULTIES[sandboxDiffIndex]),
 							() => (sandboxDiffIndex = cycle(DIFFICULTIES, sandboxDiffIndex, -1)),
 							() => (sandboxDiffIndex = cycle(DIFFICULTIES, sandboxDiffIndex, 1))
 						)}
 						{@render cycleRow(
-							'Формат:',
-							`${TEAM_SIZES[sandboxTeamIndex]} на ${TEAM_SIZES[sandboxTeamIndex]}`,
+							t('play.label.format'),
+							t('play.value.format', { n: TEAM_SIZES[sandboxTeamIndex] }),
 							() => (sandboxTeamIndex = cycle(TEAM_SIZES, sandboxTeamIndex, -1)),
 							() => (sandboxTeamIndex = cycle(TEAM_SIZES, sandboxTeamIndex, 1))
 						)}
 						{@render cycleRow(
-							'Перемог:',
-							`До ${TARGET_WINS[sandboxWinsIndex]}`,
+							t('play.label.wins'),
+							t('play.value.toWins', { n: TARGET_WINS[sandboxWinsIndex] }),
 							() => (sandboxWinsIndex = cycle(TARGET_WINS, sandboxWinsIndex, -1)),
 							() => (sandboxWinsIndex = cycle(TARGET_WINS, sandboxWinsIndex, 1))
 						)}
 						{@render cycleRow(
-							'Ваша раса:',
+							t('play.label.yourRace'),
 							PLAYER_RACES[sandboxWestRaceIndex].label,
 							() => (sandboxWestRaceIndex = cycle(PLAYER_RACES, sandboxWestRaceIndex, -1)),
 							() => (sandboxWestRaceIndex = cycle(PLAYER_RACES, sandboxWestRaceIndex, 1))
 						)}
 						{@render cycleRow(
-							'Раса бота:',
+							t('play.label.botRace'),
 							BOT_RACES[sandboxEastRaceIndex].label,
 							() => (sandboxEastRaceIndex = cycle(BOT_RACES, sandboxEastRaceIndex, -1)),
 							() => (sandboxEastRaceIndex = cycle(BOT_RACES, sandboxEastRaceIndex, 1))
@@ -605,7 +609,7 @@
 						data-testid="customize-btn-botVsBot"
 					>
 						<UiIcon name="sliders" class="w-3.5 h-3.5 text-emerald-300" />
-						<span>Налаштувати</span>
+						<span>{t('play.customize')}</span>
 					</button>
 				</div>
 
@@ -666,51 +670,51 @@
 						style="box-shadow: 0 16px 32px rgba(0, 0, 0, 0.6);"
 					>
 						{@render cycleRow(
-							'Формат:',
-							`${TEAM_SIZES[botVsBotTeamIndex]} на ${TEAM_SIZES[botVsBotTeamIndex]}`,
+							t('play.label.format'),
+							t('play.value.format', { n: TEAM_SIZES[botVsBotTeamIndex] }),
 							() => (botVsBotTeamIndex = cycle(TEAM_SIZES, botVsBotTeamIndex, -1)),
 							() => (botVsBotTeamIndex = cycle(TEAM_SIZES, botVsBotTeamIndex, 1))
 						)}
 						{@render cycleRow(
-							'Складність:',
+							t('play.label.difficulty'),
 							getDiffName(DIFFICULTIES[botVsBotDiffIndex]),
 							() => (botVsBotDiffIndex = cycle(DIFFICULTIES, botVsBotDiffIndex, -1)),
 							() => (botVsBotDiffIndex = cycle(DIFFICULTIES, botVsBotDiffIndex, 1))
 						)}
 						{@render cycleRow(
-							'Золото:',
+							t('play.label.gold'),
 							`${GOLDS[botVsBotGoldIndex]}g`,
 							() => (botVsBotGoldIndex = cycle(GOLDS, botVsBotGoldIndex, -1)),
 							() => (botVsBotGoldIndex = cycle(GOLDS, botVsBotGoldIndex, 1)),
 							'font-mono font-bold text-emerald-300'
 						)}
 						{@render cycleRow(
-							'Перемог:',
-							`До ${TARGET_WINS[botVsBotWinsIndex]}`,
+							t('play.label.wins'),
+							t('play.value.toWins', { n: TARGET_WINS[botVsBotWinsIndex] }),
 							() => (botVsBotWinsIndex = cycle(TARGET_WINS, botVsBotWinsIndex, -1)),
 							() => (botVsBotWinsIndex = cycle(TARGET_WINS, botVsBotWinsIndex, 1))
 						)}
 						{@render cycleRow(
-							'Раса Заходу:',
+							t('play.label.westRace'),
 							BOT_RACES[botVsBotWestRaceIndex].label,
 							() => (botVsBotWestRaceIndex = cycle(BOT_RACES, botVsBotWestRaceIndex, -1)),
 							() => (botVsBotWestRaceIndex = cycle(BOT_RACES, botVsBotWestRaceIndex, 1))
 						)}
 						{@render cycleRow(
-							'Раса Сходу:',
+							t('play.label.eastRace'),
 							BOT_RACES[botVsBotEastRaceIndex].label,
 							() => (botVsBotEastRaceIndex = cycle(BOT_RACES, botVsBotEastRaceIndex, -1)),
 							() => (botVsBotEastRaceIndex = cycle(BOT_RACES, botVsBotEastRaceIndex, 1))
 						)}
 						{@render cycleRow(
-							'Монети:',
+							t('play.label.coins'),
 							getCoinName(COIN_MODES[botVsBotCoinIndex]),
 							() => (botVsBotCoinIndex = cycle(COIN_MODES, botVsBotCoinIndex, -1)),
 							() => (botVsBotCoinIndex = cycle(COIN_MODES, botVsBotCoinIndex, 1))
 						)}
 						{@render cycleRow(
-							'Туман війни:',
-							FOG_OPTIONS[botVsBotFogIndex] ? 'Увімкнено' : 'Вимкнено',
+							t('play.label.fog'),
+							FOG_OPTIONS[botVsBotFogIndex] ? t('play.value.enabled') : t('play.value.disabled'),
 							() => (botVsBotFogIndex = cycle(FOG_OPTIONS, botVsBotFogIndex, -1)),
 							() => (botVsBotFogIndex = cycle(FOG_OPTIONS, botVsBotFogIndex, 1))
 						)}
@@ -738,7 +742,7 @@
 						style="box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);"
 					>
 						<UiIcon name="sliders" class="w-3.5 h-3.5 text-purple-300" />
-						<span>Всі параметри</span>
+						<span>{t('play.allParams')}</span>
 					</button>
 				</div>
 
@@ -785,7 +789,7 @@
 					<h2
 						class="text-lg font-black text-[var(--color-heading,#fef08a)] tracking-wide text-center"
 					>
-						Власний бій
+						{t('play.customMatch')}
 					</h2>
 				</button>
 
@@ -799,7 +803,7 @@
 						style="box-shadow: 0 16px 32px rgba(0, 0, 0, 0.6);"
 					>
 						<p class="text-xs text-[var(--color-text)] text-center leading-relaxed">
-							Повна свобода правил: 12 додаткових модів, бани розширених рас, гнучкий баланс.
+							{t('play.customMatchDesc')}
 						</p>
 
 						<!-- Big CTA Button to open configuration modal -->
@@ -809,7 +813,7 @@
 							class="w-full py-2 px-3 rounded-lg bg-gradient-to-r from-purple-700 to-purple-600 hover:from-purple-600 hover:to-purple-500 text-white text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-purple-900/40"
 						>
 							<UiIcon name="sliders" class="w-3.5 h-3.5" />
-							<span>Відкрити конфігурацію</span>
+							<span>{t('play.openConfig')}</span>
 						</button>
 					</div>
 				</div>
@@ -881,7 +885,7 @@
 					data-testid="daily-board-panel"
 				>
 					{#if dailyBoardLoading}
-						<div class="text-slate-400 text-center py-2">Завантаження...</div>
+						<div class="text-slate-400 text-center py-2">{t('play.loading')}</div>
 					{:else if dailyBoardRows.length === 0}
 						<div class="text-slate-400 text-center py-2">{t('daily.empty')}</div>
 					{:else}

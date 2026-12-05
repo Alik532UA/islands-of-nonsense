@@ -1,4 +1,5 @@
 import type { Simulation } from '$lib/engine/simulation';
+import { t } from '$lib/i18n';
 import { logService } from '$lib/services/logService.svelte';
 import type { DesyncRecoveryStatus, MatchSync } from './matchSync';
 import { uploadDesyncLog } from './desyncLogs';
@@ -184,7 +185,7 @@ export async function startOnlineBattleSession(
 			} else if (onlineStarted && !currentDesyncNotice) {
 				callbacks.onPeerStatusChange({
 					peerOnline: false,
-					notice: 'Суперник тимчасово офлайн'
+					notice: t('online.hud.opponentOffline')
 				});
 			} else {
 				callbacks.onPeerStatusChange({ peerOnline: false });

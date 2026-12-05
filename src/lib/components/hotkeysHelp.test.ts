@@ -1,19 +1,23 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { translations } from '$lib/i18n';
 
 describe('HotkeysHelpModal & Arena Ergonomics (UI/UX)', () => {
 	const modalPath = resolve(__dirname, './HotkeysHelpModal.svelte');
 	const arenaPath = resolve(__dirname, './BattleArena.svelte');
 
-	it('HotkeysHelpModal exists and defines all game hotkeys', () => {
+	it('HotkeysHelpModal exists, uses focusTrap/Escape, and defines all localized hotkeys', () => {
 		expect(existsSync(modalPath)).toBe(true);
 		const content = readFileSync(modalPath, 'utf8');
 
-		expect(content).toContain('Гарячі клавіші');
-		expect(content).toContain('Rescue Strike');
+		expect(content).toContain("t('hotkeysModal.title')");
+		expect(content).toContain('use:focusTrap');
+		expect(content).toContain("e.key === 'Escape'");
 		expect(content).toContain('data-testid="hotkeys-close-btn"');
 		expect(content).toContain('1 – 6');
+		expect(translations.uk['hotkeysModal.title']).toContain('Гарячі клавіші');
+		expect(translations.uk['hotkeysModal.desc.rescue']).toContain('Rescue Strike');
 	});
 
 	it('BattleArena integrates floating touch controls for zoom and help', () => {

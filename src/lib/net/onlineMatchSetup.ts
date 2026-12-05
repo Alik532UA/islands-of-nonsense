@@ -5,6 +5,7 @@ import {
 	type SimulationConfig
 } from '$lib/engine/simulation';
 import { getBuilderNameForRace, formatRaceName, PLAYABLE_RACES } from '$lib/engine/gameData';
+import { t } from '$lib/i18n';
 import { ALL_PLAYER_COLORS, type PlayerState } from '$lib/engine/types';
 import { resolveOnlineSlotColors } from './colorLottery';
 import type { Member, RoomConfig, RoomInfo, RoomSlotKey, RoomSlotSetting } from './roomTypes';
@@ -243,7 +244,7 @@ function buildCustomSlotsFromRoom(
 					team,
 					isBot: true,
 					botDifficulty: diff,
-					name: `${team === 'west' ? 'Бот-Захід' : 'Бот-Схід'} #${i}`,
+					name: t(team === 'west' ? 'online.botWestName' : 'online.botEastName', { index: i }),
 					race: cfg.race ?? 'random',
 					...(typeof assignedColor === 'number' ? { colorId: assignedColor } : {})
 				});
@@ -257,7 +258,7 @@ function buildCustomSlotsFromRoom(
 				team,
 				isBot: true,
 				botDifficulty: 0,
-				name: team === 'west' ? 'Очікування (Захід)' : 'Очікування (Схід)',
+				name: t(team === 'west' ? 'online.waitingWest' : 'online.waitingEast'),
 				race: 'random'
 			});
 		}
