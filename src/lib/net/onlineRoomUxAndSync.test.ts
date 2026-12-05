@@ -192,6 +192,83 @@ describe('Online Room Minimal Creation, 3v3 Default, In-Game Race Sync & Extende
 		syncE.dispose();
 	});
 
+	it('blocks non-coordinator SET_RACE random from overwriting another slot while allowing coordinator', async () => {
+		const slots = buildRoomSlots(1, 1);
+		const members: Member[] = [
+			{
+				uid: 'host',
+				name: 'Host',
+				role: 'player',
+				order: 1,
+				slot: 1,
+				team: 'west',
+				race: 'in_game'
+			},
+			{
+				uid: 'guest',
+				name: 'Guest',
+				role: 'player',
+				order: 2,
+				slot: 2,
+				team: 'east',
+				race: 'in_game'
+			}
+		];
+		const info: RoomInfo = {
+			gameId: 'castlefight',
+			rulesVersion: 1,
+			seed: 4242,
+			status: 'playing',
+			hostUid: 'host',
+			createdAt: 1000,
+			config: {
+				modeId: 'classic',
+				teamSize: 1,
+				teamSizeWest: 1,
+				teamSizeEast: 1,
+				slots,
+				startGold: 600,
+				targetWins: 2
+			}
+		};
+
+		const peerHost = createOnlineSimulation(info, members, 'host');
+		const peerGuest = createOnlineSimulation(info, members, 'guest');
+		const room = new LocalRoom(info, members);
+
+		const syncHost = new MatchSync({
+			sim: peerHost.sim,
+			transport: room.transport({ as: 'host' }),
+			localUid: 'host',
+			localTeam: 'west',
+			localSlot: 1,
+			uidToSlot: peerHost.uidToSlot,
+			getRecoveryCoordinatorUid: () => 'host'
+		});
+		const syncGuest = new MatchSync({
+			sim: peerGuest.sim,
+			transport: room.transport({ as: 'guest' }),
+			localUid: 'guest',
+			localTeam: 'east',
+			localSlot: 2,
+			uidToSlot: peerGuest.uidToSlot,
+			getRecoveryCoordinatorUid: () => 'host'
+		});
+
+		// Guest attempts to force 'random' on Host's slot (1); must resolve to Guest's own slot (2) instead.
+		await syncGuest.dispatch('SET_RACE', { team: 'west', playerSlot: 1, race: 'random' });
+		expect(peerHost.sim.allPlayers.find((pl) => pl.slot === 1)?.pendingRacePick).toBe(true);
+		expect(peerHost.sim.allPlayers.find((pl) => pl.slot === 2)?.pendingRacePick).toBe(false);
+
+		// Coordinator (host) auto-finalizes slot 1.
+		await syncHost.dispatch('SET_RACE', { team: 'west', playerSlot: 1, race: 'random' });
+		expect(peerHost.sim.allPlayers.find((pl) => pl.slot === 1)?.pendingRacePick).toBe(false);
+		expect(computeSimStateChecksum(peerHost.sim)).toBe(computeSimStateChecksum(peerGuest.sim));
+
+		syncHost.dispose();
+		syncGuest.dispose();
+	});
+
 	it('updates localTeam/localSlot when switching to West and prevents controlling another player worker', async () => {
 		const slots = buildRoomSlots(3, 3);
 		const initialMembers: Member[] = [

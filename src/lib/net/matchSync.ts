@@ -616,8 +616,14 @@ export class MatchSync {
 		const mappedSlot = this.uidToSlot.get(move.by);
 		// Countdown auto-finalization lets coordinator assign 'random' to pending AFK players;
 		// all gameplay commands must strictly act on the sender's authoritative assigned slot.
+		const isOwnSlot = mappedSlot !== undefined && p.playerSlot === mappedSlot;
+		const coordinatorUid = this.getRecoveryCoordinatorUid?.();
+		const isCoordinator = typeof coordinatorUid === 'string' && move.by === coordinatorUid;
 		const allowCoordinatorSetRace =
-			move.type === 'SET_RACE' && p.race === 'random' && typeof p.playerSlot === 'number';
+			move.type === 'SET_RACE' &&
+			p.race === 'random' &&
+			typeof p.playerSlot === 'number' &&
+			(isOwnSlot || isCoordinator);
 		const explicitSlot = allowCoordinatorSetRace
 			? p.playerSlot
 			: (mappedSlot ?? (typeof p.playerSlot === 'number' ? p.playerSlot : undefined));
@@ -633,14 +639,22 @@ export class MatchSync {
 		const p = move.payload ?? {};
 		const player = this.resolvePlayerForMove(move);
 		const mappedSlot = this.uidToSlot.get(move.by);
+		const isOwnSlot = mappedSlot !== undefined && p.playerSlot === mappedSlot;
+		const coordinatorUid = this.getRecoveryCoordinatorUid?.();
+		const isCoordinator = typeof coordinatorUid === 'string' && move.by === coordinatorUid;
 		const allowCoordinatorSetRace =
-			move.type === 'SET_RACE' && p.race === 'random' && typeof p.playerSlot === 'number';
+			move.type === 'SET_RACE' &&
+			p.race === 'random' &&
+			typeof p.playerSlot === 'number' &&
+			(isOwnSlot || isCoordinator);
 		const team =
 			mappedSlot !== undefined && !allowCoordinatorSetRace
 				? player.team
-				: p.team === 'west' || p.team === 'east'
-					? p.team
-					: player.team;
+				: allowCoordinatorSetRace && !isOwnSlot
+					? player.team
+					: p.team === 'west' || p.team === 'east'
+						? p.team
+						: player.team;
 
 		switch (move.type) {
 			case 'BUILD':

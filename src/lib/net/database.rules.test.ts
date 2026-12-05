@@ -183,6 +183,8 @@ describe('database.rules.json security invariants & Firebase architecture', () =
 		expect(room.info.config.coinCount['.validate']).toContain('<= 15');
 		expect(room.info.config.bannedRaces.$idx['.validate']).toContain('<= 32');
 		expect(room.info.config.slots.$slotKey['.validate']).toContain('(west|east)_[1-7]');
+		expect(room.info.config.slots.$slotKey.colorId['.write']).toContain('info/hostUid');
+		expect(room.info.config.slots.$slotKey.colorId['.write']).toContain('!newData.exists()');
 		expect(room.info.config.slots.$slotKey.colorId['.validate']).toContain('<= 14');
 		expect(room.info.config.slots.$slotKey.$other['.validate']).toBe(false);
 		expect(member.colorId['.validate']).toContain('<= 14');

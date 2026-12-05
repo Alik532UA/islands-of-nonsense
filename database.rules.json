@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === '7cdc2824feee'"
+				".read": "auth != null && $v === '0a4335e6982e'"
 			}
 		},
 		"rooms": {
@@ -116,7 +116,7 @@
 									".validate": "newData.isString() && newData.val().length <= 32"
 								},
 								"colorId": {
-									".write": "auth != null && root.child('rooms').child($code).child('members').child(auth.uid).child('role').val() === 'player' && root.child('rooms').child($code).child('info/status').val() === 'lobby'",
+									".write": "auth != null && root.child('rooms').child($code).child('info/status').val() === 'lobby' && (auth.uid === root.child('rooms').child($code).child('info/hostUid').val() || (!newData.exists() && data.parent().child('kind').val() === 'bot' && root.child('rooms').child($code).child('members').child(auth.uid).child('role').val() === 'player'))",
 									".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 14"
 								},
 								"$other": {
