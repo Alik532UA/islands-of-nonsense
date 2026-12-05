@@ -4,7 +4,6 @@
 	import { resolve } from '$app/paths';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	import GameSelect from '$lib/components/ui/GameSelect.svelte';
-	import { generateQrSvgPath } from '$lib/utils/qrSvg';
 	import Avatar from '$lib/components/ui/Avatar.svelte';
 	import Flag from '$lib/components/ui/Flag.svelte';
 	import { resolveRoomMemberAvatars } from '$lib/utils/roomAvatars';
@@ -24,6 +23,8 @@
 	} from '$lib/net/social';
 	import { readProfile, type Profile } from '$lib/net/account';
 	import { toast } from '$lib/controllers/toast.svelte';
+	import RoomShareModal from '$lib/components/online/RoomShareModal.svelte';
+	import ColorPaletteModal from '$lib/components/online/ColorPaletteModal.svelte';
 	import { connect } from '$lib/net/firebase';
 	import { liveNet } from '$lib/net/roomNet';
 	import { probeNetProblem } from '$lib/utils/netProblem';
@@ -98,7 +99,6 @@
 			? `${window.location.origin}${resolve('/online')}?room=${roomCode}`
 			: `?room=${roomCode}`
 	);
-	let shareQr = $derived(shareOpen ? generateQrSvgPath(shareUrl) : null);
 	let myFriends = $state<SocialUser[]>([]);
 	let myMutualFriends = $state<SocialUser[]>([]);
 	let onlineSocialUids = $state<Set<string>>(new Set());
@@ -1612,94 +1612,14 @@
 		</div>
 	</div>
 
-	{#if paletteTarget}
-		{@const isBotTarget = paletteTarget.isBot}
-		{@const targetKey = paletteTarget.slotKey}
-		{@const takenByOtherBots = new Set(
-			(Object.entries(roomSlots) as Array<[RoomSlotKey, RoomSlotSetting]>)
-				.filter(([k, s]) => k !== targetKey && s.kind === 'bot' && typeof s.colorId === 'number')
-				.map(([, s]) => s.colorId as number)
-		)}
-		<div
-			class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-[2px] p-4"
-			role="dialog"
-			aria-modal="true"
-			aria-label={t('online.hud.pickColor')}
-			data-testid="lobby-color-picker-modal"
-		>
-			<div
-				class="w-full max-w-xs rounded-[14px] bg-gradient-to-b from-[#171d2b] to-[#0c1018] border-2 border-[#8c7456] p-4 shadow-2xl space-y-3"
-			>
-				<div class="flex items-center justify-between pb-2 border-b border-[#3b3226]">
-					<span
-						class="text-sm font-black uppercase tracking-wide text-amber-300 flex items-center gap-1.5"
-					>
-						<UiIcon name="palette" class="w-4 h-4" />
-						<span>{t('online.hud.pickColor')}</span>
-					</span>
-					<button
-						type="button"
-						onclick={() => (paletteTarget = null)}
-						class="px-2 py-0.5 rounded-[6px] bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs cursor-pointer"
-					>
-						✕
-					</button>
-				</div>
-
-				<button
-					type="button"
-					onclick={() => handlePickPaletteColor(null)}
-					data-testid="palette-color-random"
-					class="w-full py-2 px-3 rounded-[8px] border text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition {paletteTarget.currentColorId ===
-					undefined
-						? 'bg-amber-500/20 border-amber-400 text-amber-200'
-						: 'bg-[#141a26] border-slate-700 text-slate-300 hover:border-amber-400/50'}"
-				>
-					<UiIcon name="dices" class="w-4 h-4 text-amber-300" />
-					<span>{t('online.hud.randomColor')}</span>
-				</button>
-
-				<div class="grid grid-cols-7 gap-2">
-					{#each ALL_PLAYER_COLORS as c (c.id)}
-						{@const humanContenders = members.filter(
-							(m) => m.role === 'player' && m.colorId === c.id
-						).length}
-						{@const disabledForBot =
-							isBotTarget && (humanClaimedColorIds.has(c.id) || takenByOtherBots.has(c.id))}
-						{@const isSelected = paletteTarget.currentColorId === c.id}
-						<button
-							type="button"
-							disabled={disabledForBot}
-							onclick={() => handlePickPaletteColor(c.id)}
-							data-testid="palette-color-{c.id}"
-							title={disabledForBot
-								? `${c.nameUk} (${t('online.hud.colorTakenByPlayer')})`
-								: `${c.nameUk}${humanContenders > 0 && !isBotTarget ? ` (претендентів: ${humanContenders})` : ''}`}
-							class="relative w-9 h-9 rounded-[6px] border-2 flex items-center justify-center transition {disabledForBot
-								? 'opacity-20 cursor-not-allowed border-slate-700'
-								: isSelected
-									? 'border-white ring-2 ring-amber-400 scale-105 cursor-pointer'
-									: 'border-white/30 hover:border-white cursor-pointer hover:scale-105'}"
-							style="background-color: {c.hex};"
-						>
-							{#if isSelected}
-								<UiIcon
-									name="check"
-									class="w-4 h-4 text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
-								/>
-							{:else if !isBotTarget && humanContenders > 0}
-								<span
-									class="text-[9px] font-mono font-black px-1 rounded-[4px] bg-black/80 text-amber-300"
-								>
-									×{humanContenders}
-								</span>
-							{/if}
-						</button>
-					{/each}
-				</div>
-			</div>
-		</div>
-	{/if}
+	<ColorPaletteModal
+		{paletteTarget}
+		{roomSlots}
+		{members}
+		{humanClaimedColorIds}
+		onPickColor={handlePickPaletteColor}
+		onClose={() => (paletteTarget = null)}
+	/>
 
 	{#if roomInfo}
 		<OnlineConfigModal
@@ -1841,82 +1761,4 @@
 	/>
 {/if}
 
-{#if shareOpen && shareQr}
-	<div
-		class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-		role="dialog"
-		aria-modal="true"
-		data-testid="room-share-modal"
-	>
-		<div
-			class="w-full max-w-sm rounded-2xl bg-[#111622] border-2 border-[#8c7456] p-5 text-center space-y-4 shadow-2xl"
-		>
-			<div class="flex items-center justify-between">
-				<h3 class="text-sm font-black uppercase tracking-wider text-amber-300">
-					{t('online.hud.shareTitle', { code: roomCode })}
-				</h3>
-				<button
-					type="button"
-					onclick={() => (shareOpen = false)}
-					class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 cursor-pointer"
-				>
-					✕
-				</button>
-			</div>
-
-			<div class="inline-block p-3 rounded-xl bg-white shadow-inner mx-auto">
-				<svg
-					viewBox="0 0 {shareQr.size} {shareQr.size}"
-					class="w-44 h-44 block"
-					shape-rendering="crispEdges"
-					aria-label="QR Code {roomCode}"
-				>
-					<rect width={shareQr.size} height={shareQr.size} fill="#ffffff" />
-					<path d={shareQr.path} fill="#0f172a" />
-				</svg>
-			</div>
-
-			<p class="text-xs text-slate-400">{t('online.hud.scanQr')}</p>
-
-			<div
-				class="px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono text-sky-300 break-all select-all"
-			>
-				{shareUrl}
-			</div>
-
-			<div class="flex gap-2">
-				<button
-					type="button"
-					onclick={async () => {
-						try {
-							await navigator.clipboard.writeText(shareUrl);
-							toast.success(t('common.copied'));
-						} catch {
-							// ignore
-						}
-					}}
-					class="flex-1 min-h-[42px] px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs cursor-pointer"
-					data-testid="room-copy-invite-url-btn"
-				>
-					{t('online.hud.copyLink')}
-				</button>
-				{#if typeof navigator !== 'undefined' && typeof navigator.share === 'function'}
-					<button
-						type="button"
-						onclick={() => {
-							void navigator
-								.share({
-									title: t('online.hud.shareTitle', { code: roomCode }),
-									url: shareUrl
-								})
-								.catch(() => {});
-						}}
-						class="min-h-[42px] px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs cursor-pointer"
-					>
-						{t('online.hud.systemShare')}
-					</button>
-				{/if}
-			</div>
-		</div>
-	</div>
-{/if}
+<RoomShareModal isOpen={shareOpen} {roomCode} {shareUrl} onClose={() => (shareOpen = false)} />
