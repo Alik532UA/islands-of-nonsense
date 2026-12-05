@@ -3,13 +3,32 @@ import type { MatchAnalyticsReport } from './matchStats';
 export interface ReplayAction {
 	tick: number;
 	team: 'west' | 'east';
-	actionType: 'BUILD' | 'UPGRADE' | 'SELL' | 'REPAIR' | 'USE_ABILITY';
+	actionType:
+		| 'BUILD'
+		| 'UPGRADE'
+		| 'SELL'
+		| 'REPAIR'
+		| 'USE_ABILITY'
+		| 'UPGRADE_FORGE'
+		| 'BUY_ITEM'
+		| 'SELECT_COMMANDER'
+		| 'RESCUE_STRIKE'
+		| 'CASTLE_SHOT'
+		| 'UPGRADE_CASTLE_CANNON'
+		| 'BRIDGE_REPAIR';
 	payload: {
 		buildingType?: string;
 		x?: number;
 		y?: number;
 		targetId?: string;
 		abilityId?: string;
+		forgeType?: 'attack' | 'armor' | 'econ';
+		itemId?: string;
+		commanderId?: number | 'random';
+		mode?: 'short' | 'long';
+		worldX?: number;
+		worldY?: number;
+		playerSlot?: number;
 	};
 }
 

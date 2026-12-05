@@ -66,4 +66,56 @@ describe('ReplaySerializer (Deterministic Match Serialization)', () => {
 		expect(result.success).toBe(false);
 		expect(result.error).toContain('checksum mismatch');
 	});
+
+	it('preserves extended forge, shop, commander, cannon, rescue, and bridge replay actions', () => {
+		const extended: MatchReplayData = {
+			...sampleMatch,
+			actions: [
+				...sampleMatch.actions,
+				{
+					tick: 40,
+					team: 'west',
+					actionType: 'UPGRADE_FORGE',
+					payload: { forgeType: 'attack', playerSlot: 1 }
+				},
+				{
+					tick: 55,
+					team: 'west',
+					actionType: 'BUY_ITEM',
+					payload: { itemId: 'cheese', playerSlot: 1 }
+				},
+				{
+					tick: 70,
+					team: 'west',
+					actionType: 'SELECT_COMMANDER',
+					payload: { commanderId: 2, playerSlot: 1 }
+				},
+				{
+					tick: 90,
+					team: 'west',
+					actionType: 'CASTLE_SHOT',
+					payload: { mode: 'short', playerSlot: 1 }
+				},
+				{
+					tick: 110,
+					team: 'west',
+					actionType: 'UPGRADE_CASTLE_CANNON',
+					payload: { playerSlot: 1 }
+				},
+				{
+					tick: 130,
+					team: 'west',
+					actionType: 'RESCUE_STRIKE',
+					payload: { worldX: 2500, worldY: 1200, playerSlot: 1 }
+				},
+				{ tick: 150, team: 'west', actionType: 'BRIDGE_REPAIR', payload: { playerSlot: 1 } }
+			]
+		};
+		const serialized = ReplaySerializer.serialize(extended);
+		const restored = ReplaySerializer.deserialize(serialized);
+		expect(restored.success).toBe(true);
+		expect(restored.data?.actions.map((a) => a.actionType)).toContain('UPGRADE_FORGE');
+		expect(restored.data?.actions.map((a) => a.actionType)).toContain('BRIDGE_REPAIR');
+		expect(restored.data?.actions.length).toBe(9);
+	});
 });

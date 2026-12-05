@@ -315,7 +315,16 @@ export class Simulation {
 	}
 
 	public orderBridgeRepair(team: MatchTeam, player?: PlayerState): boolean {
-		return this.workerSystem.repairBridge(team, player);
+		const ok = this.workerSystem.repairBridge(team, player);
+		if (ok) {
+			this.onReplayAction?.({
+				tick: this.tick,
+				team,
+				actionType: 'BRIDGE_REPAIR',
+				payload: { playerSlot: player?.slot }
+			});
+		}
+		return ok;
 	}
 
 	public setPlayerPreferredLane(team: MatchTeam, lane: 'auto' | 'top' | 'mid' | 'bottom'): void {
@@ -1163,6 +1172,12 @@ export class Simulation {
 		);
 
 		this.notifyStateChanged();
+		this.onReplayAction?.({
+			tick: this.tick,
+			team,
+			actionType: 'SELECT_COMMANDER',
+			payload: { commanderId: choice, playerSlot: player.slot }
+		});
 		return { commanderId, isRandom, ok: true };
 	}
 
@@ -2005,7 +2020,16 @@ export class Simulation {
 		type: 'attack' | 'armor' | 'econ',
 		player?: PlayerState
 	): boolean {
-		return this.economySystem.upgradeForge(team, type, player);
+		const ok = this.economySystem.upgradeForge(team, type, player);
+		if (ok) {
+			this.onReplayAction?.({
+				tick: this.tick,
+				team,
+				actionType: 'UPGRADE_FORGE',
+				payload: { forgeType: type, playerSlot: player?.slot }
+			});
+		}
+		return ok;
 	}
 
 	public getForgePrice(
@@ -2050,7 +2074,16 @@ export class Simulation {
 	}
 
 	public buyCastleItem(team: MatchTeam, itemId: string, player?: PlayerState): boolean {
-		return this.economySystem.buyCastleItem(team, itemId, player);
+		const ok = this.economySystem.buyCastleItem(team, itemId, player);
+		if (ok) {
+			this.onReplayAction?.({
+				tick: this.tick,
+				team,
+				actionType: 'BUY_ITEM',
+				payload: { itemId, playerSlot: player?.slot }
+			});
+		}
+		return ok;
 	}
 
 	public nextGroundItemId(): string {
@@ -2113,7 +2146,16 @@ export class Simulation {
 		bountyEarned: number;
 		queued?: boolean;
 	} | null {
-		return this.economySystem.triggerRescueStrike(team, player, worldX, worldY);
+		const res = this.economySystem.triggerRescueStrike(team, player, worldX, worldY);
+		if (res) {
+			this.onReplayAction?.({
+				tick: this.tick,
+				team,
+				actionType: 'RESCUE_STRIKE',
+				payload: { worldX, worldY, playerSlot: player?.slot }
+			});
+		}
+		return res;
 	}
 
 	public getCastleCannonCooldown(team: MatchTeam): number {
@@ -2141,7 +2183,16 @@ export class Simulation {
 		mode: 'short' | 'long',
 		player?: PlayerState
 	): { fired: boolean; hitEnemy: boolean; hitAlly: boolean; targetId: string | null } {
-		return this.combatSystem.defenseSystem.fireCastleCannon(team, mode, player);
+		const res = this.combatSystem.defenseSystem.fireCastleCannon(team, mode, player);
+		if (res.fired) {
+			this.onReplayAction?.({
+				tick: this.tick,
+				team,
+				actionType: 'CASTLE_SHOT',
+				payload: { mode, playerSlot: player?.slot }
+			});
+		}
+		return res;
 	}
 
 	public canUpgradeCastleCannon(team: MatchTeam, player?: PlayerState): boolean {
@@ -2149,7 +2200,16 @@ export class Simulation {
 	}
 
 	public upgradeCastleCannon(team: MatchTeam, player?: PlayerState): boolean {
-		return this.combatSystem.defenseSystem.upgradeCastleCannon(team, player);
+		const ok = this.combatSystem.defenseSystem.upgradeCastleCannon(team, player);
+		if (ok) {
+			this.onReplayAction?.({
+				tick: this.tick,
+				team,
+				actionType: 'UPGRADE_CASTLE_CANNON',
+				payload: { playerSlot: player?.slot }
+			});
+		}
+		return ok;
 	}
 
 	public setCastleCannonAutoMode(

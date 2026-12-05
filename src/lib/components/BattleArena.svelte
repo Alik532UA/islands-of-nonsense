@@ -94,7 +94,7 @@
 		recordedReplayActions = [];
 		savedSerializedReplay = null;
 		targetSim.onReplayAction = (action) => {
-			if (recordedReplayActions.length < 500) {
+			if (recordedReplayActions.length < 2000) {
 				recordedReplayActions.push(action);
 			}
 		};
@@ -118,21 +118,39 @@
 
 	function applyReplayActionToSim(targetSim: Simulation, action: ReplayAction) {
 		const { team, actionType, payload } = action;
+		const player =
+			typeof payload.playerSlot === 'number'
+				? targetSim.allPlayers.find((p) => p.slot === payload.playerSlot)
+				: undefined;
 		if (
 			actionType === 'BUILD' &&
 			payload.buildingType &&
 			payload.x !== undefined &&
 			payload.y !== undefined
 		) {
-			targetSim.build(team, payload.buildingType, payload.x, payload.y);
+			targetSim.build(team, payload.buildingType, payload.x, payload.y, 'top', player);
 		} else if (actionType === 'UPGRADE' && payload.targetId && payload.buildingType) {
-			targetSim.upgradeBuilding(team, payload.targetId, payload.buildingType);
+			targetSim.upgradeBuilding(team, payload.targetId, payload.buildingType, player);
 		} else if (actionType === 'SELL' && payload.targetId) {
-			targetSim.sellBuilding(team, payload.targetId);
+			targetSim.sellBuilding(team, payload.targetId, player);
 		} else if (actionType === 'REPAIR' && payload.targetId) {
-			targetSim.repairBuilding(team, payload.targetId);
+			targetSim.repairBuilding(team, payload.targetId, player);
 		} else if (actionType === 'USE_ABILITY') {
-			targetSim.useRaceSkill(team);
+			targetSim.useRaceSkill(team, player);
+		} else if (actionType === 'UPGRADE_FORGE' && payload.forgeType) {
+			targetSim.upgradeForge(team, payload.forgeType, player);
+		} else if (actionType === 'BUY_ITEM' && payload.itemId) {
+			targetSim.buyCastleItem(team, payload.itemId, player);
+		} else if (actionType === 'SELECT_COMMANDER' && payload.commanderId !== undefined) {
+			targetSim.selectPlayerCommander(team, payload.commanderId, player);
+		} else if (actionType === 'RESCUE_STRIKE') {
+			targetSim.triggerRescueStrike(team, player, payload.worldX, payload.worldY);
+		} else if (actionType === 'CASTLE_SHOT' && payload.mode) {
+			targetSim.fireCastleCannon(team, payload.mode, player);
+		} else if (actionType === 'UPGRADE_CASTLE_CANNON') {
+			targetSim.upgradeCastleCannon(team, player);
+		} else if (actionType === 'BRIDGE_REPAIR') {
+			targetSim.orderBridgeRepair(team, player);
 		}
 	}
 
