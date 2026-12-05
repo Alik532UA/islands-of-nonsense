@@ -46,12 +46,13 @@
 		getCastleStageIndex
 	} from '$lib/renderer/castleAssets';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
+	import UnitSilhouette from '$lib/components/ui/UnitSilhouette.svelte';
 	import GameSelect, { type GameSelectOption } from '$lib/components/ui/GameSelect.svelte';
 	import ShowcaseMinimap from '$lib/components/ShowcaseMinimap.svelte';
 
 	type ShowcaseCategory = 'all' | 'workers' | 'buildings' | 'units';
 	type ShowcaseViewMode = 'map' | 'menu';
-	type ShowcaseGraphicsTab = '2.5d' | 'hd-webp';
+	type ShowcaseGraphicsTab = '2.5d' | 'hd-webp' | 'silhouettes';
 
 	interface RawUnitData {
 		id?: string;
@@ -81,8 +82,9 @@
 		stats?: string;
 	}
 
-	let viewMode = $state<ShowcaseViewMode>('map');
+	let viewMode = $state<ShowcaseViewMode>('menu');
 	let graphicsTab = $state<ShowcaseGraphicsTab>('2.5d');
+	let showSilhouettes = $derived(graphicsTab === 'silhouettes');
 	let selectedRace = $state<PlayableRace | 'all'>('all');
 	let category = $state<ShowcaseCategory>('all');
 	let previewTeam = $state<MatchTeam>('west');
@@ -2219,23 +2221,41 @@
 			>
 				<button
 					type="button"
-					onclick={() => (graphicsTab = '2.5d')}
-					class="px-2.5 py-1 cursor-pointer transition {graphicsTab === '2.5d'
+					onclick={() => {
+						graphicsTab = '2.5d';
+					}}
+					class="px-2.5 py-1 cursor-pointer transition {graphicsTab === '2.5d' && !showSilhouettes
 						? 'bg-cyan-500 text-slate-950'
 						: 'bg-[#121722] text-cyan-200 hover:bg-slate-800'}"
 					data-testid="assets-showcase-tab-25d"
 				>
-					2.5D Класика
+					Pixi бойові моделі
 				</button>
 				<button
 					type="button"
-					onclick={() => (graphicsTab = 'hd-webp')}
-					class="px-2.5 py-1 cursor-pointer transition {graphicsTab === 'hd-webp'
+					onclick={() => {
+						graphicsTab = 'hd-webp';
+					}}
+					class="px-2.5 py-1 cursor-pointer transition {graphicsTab === 'hd-webp' &&
+					!showSilhouettes
 						? 'bg-cyan-500 text-slate-950'
 						: 'bg-[#121722] text-cyan-200 hover:bg-slate-800'}"
 					data-testid="assets-showcase-tab-hd"
 				>
-					HD Текстури
+					HD замки
+				</button>
+				<button
+					type="button"
+					onclick={() => {
+						graphicsTab = 'silhouettes';
+						viewMode = 'menu';
+					}}
+					class="px-2.5 py-1 cursor-pointer transition {showSilhouettes
+						? 'bg-cyan-500 text-slate-950'
+						: 'bg-[#121722] text-cyan-200 hover:bg-slate-800'}"
+					data-testid="assets-showcase-tab-silhouettes"
+				>
+					Нові силуети UI
 				</button>
 			</div>
 
@@ -2245,7 +2265,10 @@
 			>
 				<button
 					type="button"
-					onclick={() => (viewMode = 'map')}
+					onclick={() => {
+						viewMode = 'map';
+						if (graphicsTab === 'silhouettes') graphicsTab = '2.5d';
+					}}
 					class="px-2.5 py-1 cursor-pointer transition {viewMode === 'map'
 						? 'bg-amber-500 text-slate-950'
 						: 'bg-[#121722] text-amber-200 hover:bg-slate-800'}"
@@ -2523,283 +2546,309 @@
 	{/if}
 
 	<!-- Main PixiJS Canvas + Inspector -->
-	<div
-		class={viewMode === 'map'
-			? 'w-full h-full relative'
-			: graphicsTab === 'hd-webp'
-				? 'hidden'
-				: 'flex-1 grid grid-cols-1 lg:grid-cols-4 gap-4 p-4'}
-	>
-		<div
-			bind:this={canvasWrapEl}
-			class={viewMode === 'map'
-				? 'w-full h-full bg-[#012e4a] overflow-hidden relative'
-				: 'lg:col-span-3 rounded-xl border-2 border-[#544738] bg-[#0b101b] overflow-auto max-h-[78vh] shadow-2xl'}
-			data-testid="assets-showcase-canvas-wrap"
-		>
-			{#if renderError}
-				<div
-					class="p-4 m-4 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs"
-				>
-					Помилка ініціалізації рендерера: {renderError}
-				</div>
-			{/if}
-			<canvas
-				bind:this={canvasEl}
-				onclick={handleCanvasClick}
-				onpointerdown={handlePointerDown}
-				onpointermove={handlePointerMove}
-				onpointerup={handlePointerUp}
-				onpointerleave={handlePointerUp}
-				onwheel={handleWheel}
-				class={viewMode === 'map'
-					? 'w-full h-full block cursor-grab active:cursor-grabbing'
-					: 'w-full h-auto block cursor-crosshair'}
-			></canvas>
-
-			{#if viewMode === 'map' && graphicsTab === '2.5d'}
-				<div
-					class="pointer-events-none absolute top-0 left-0 origin-top-left z-[5]"
-					style="transform: translate({camX}px, {camY}px) scale({camZoom});"
-				>
-					{#each castleSliderItems as c (c.defId)}
-						{@const hp = getCastleHpPct(c.defId)}
-						{@const stage = getCastleStageIndex(hp, 100)}
+	{#if showSilhouettes}
+		<section class="grid flex-1 grid-cols-2 gap-4 p-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+			{#each allUnitEntries as [id, raw] (id)}
+				{@const unit = getUnit(id)}
+				{#if unit}
+					<article
+						class="flex min-h-56 flex-col items-center justify-between rounded-xl border border-emerald-500/40 bg-[#101b18] p-3 shadow-lg"
+						data-testid="assets-showcase-silhouette-card-{id}"
+					>
 						<div
-							class="pointer-events-auto absolute -translate-x-1/2 flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-[#544738]/90 bg-[#0d121d]/95 shadow-lg text-[10px] font-bold"
-							style="left: {c.x}px; top: {c.y + 146}px;"
-							data-testid="castle-hp-slider-wrap-{c.defId}"
+							class="flex h-28 w-28 items-center justify-center rounded-full bg-[#07140f] shadow-inner"
 						>
-							<input
-								type="range"
-								min="0"
-								max="100"
-								step="1"
-								value={hp}
-								onpointerdown={(e) => e.stopPropagation()}
-								oninput={(e) =>
-									setCastleHpPct(c.defId, Number((e.currentTarget as HTMLInputElement).value))}
-								aria-label="HP для {c.title}"
-								data-testid="castle-hp-slider-{c.defId}"
-								class="w-24 accent-amber-400 cursor-pointer h-3"
-							/>
-							<span
-								class="font-mono w-12 text-right whitespace-nowrap {hp > 50
-									? 'text-emerald-300'
-									: hp > 25
-										? 'text-amber-300'
-										: 'text-rose-400'}"
-							>
-								{hp}%·С{stage}
-							</span>
+							<UnitSilhouette {unit} accentColor={selectedPlayerColor.hex} size={96} />
 						</div>
-					{/each}
-				</div>
-			{/if}
-
-			{#if viewMode === 'map'}
-				<!-- Bottom-Left Edge-Docked Camera HUD -->
-				<div
-					class="fixed bottom-0 left-0 z-50 flex items-center gap-1.5 rounded-tr-xl border-t border-r border-b-0 border-l-0 border-[#544738] bg-[#131722]/95 backdrop-blur-md px-3 py-1.5 text-xs shadow-2xl"
-				>
-					<button
-						type="button"
-						onclick={() => {
-							const step = camZoom <= 0.3 ? 0.04 : 0.12;
-							camZoom = Math.max(0.08, +(camZoom - step).toFixed(2));
-						}}
-						class="px-2 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-amber-500/70 text-slate-200 font-bold cursor-pointer transition"
-						title="Віддалити"
-					>
-						-
-					</button>
-					<button
-						type="button"
-						onclick={() => (camZoom = 1)}
-						class="font-mono text-[11px] text-amber-200 hover:text-amber-100 cursor-pointer px-1.5 py-0.5 rounded-md hover:bg-[#242c3d] transition"
-						title="Скинути масштаб до 100% (1:1)"
-					>
-						{Math.round(camZoom * 100)}%
-					</button>
-					<button
-						type="button"
-						onclick={() => {
-							const step = camZoom < 0.28 ? 0.04 : 0.12;
-							camZoom = Math.min(2.2, +(camZoom + step).toFixed(2));
-						}}
-						class="px-2 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-amber-500/70 text-slate-200 font-bold cursor-pointer transition"
-						title="Наблизити"
-					>
-						+
-					</button>
-					<button
-						type="button"
-						onclick={fitWholeMap}
-						class="px-2.5 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-amber-500/70 text-amber-300 font-bold cursor-pointer transition"
-					>
-						Вся карта
-					</button>
-					<button
-						type="button"
-						onclick={() => focusWorldPoint(680, 460, 0.9)}
-						class="px-2.5 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-emerald-500/60 text-emerald-300 font-semibold cursor-pointer transition"
-						title="Перейти до рас, будівель та їхніх покращень (Основний острів)"
-					>
-						Раси й апгрейди
-					</button>
-					<button
-						type="button"
-						onclick={() => {
-							if (graphicsTab === 'hd-webp') {
-								focusWorldPoint(2760, 340, 0.9);
-							} else {
-								const { bottomIsland } = computeRaceRowsLayout();
-								focusWorldPoint(bottomIsland.x + 560, bottomIsland.y + 380, 0.9);
-							}
-						}}
-						class="px-2.5 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-cyan-500/60 text-cyan-300 font-semibold cursor-pointer transition"
-						title="Перейти до замків та декорацій (Нижній острів)"
-					>
-						Замки й декор
-					</button>
-					<span class="hidden md:inline text-[11px] text-slate-400 border-l border-[#3b3226] pl-2">
-						Миша / WASD — рух · Колесо — зум · Клік — деталі
-					</span>
-				</div>
-
-				<!-- Right-Edge Vertical Minimap -->
-				<ShowcaseMinimap
-					mapW={showcaseLayout.mapW}
-					mapH={showcaseLayout.mapH}
-					westIslandW={showcaseLayout.westIslandW}
-					eastIslandX={showcaseLayout.eastIslandX}
-					bottomIsland={showcaseLayout.bottomIsland}
-					rows={showcaseLayout.rows}
-					{graphicsTab}
-					{camX}
-					{camY}
-					{camZoom}
-					{hostW}
-					{hostH}
-					selectedPoint={selectedItem ? { x: selectedItem.x, y: selectedItem.y } : null}
-					onNavigate={(wx, wy) => focusWorldPoint(wx, wy, camZoom)}
-					onFitWholeMap={fitWholeMap}
-				/>
-			{/if}
-		</div>
-
-		{#if viewMode === 'menu' || selectedItem}
-			<aside
+						<div class="mt-3 text-center">
+							<h2 class="text-sm font-black leading-tight text-emerald-100">{raw.name ?? id}</h2>
+							<p class="mt-1 font-mono text-[10px] text-emerald-300/60">{id}</p>
+						</div>
+					</article>
+				{/if}
+			{/each}
+		</section>
+	{:else}
+		<div
+			class={viewMode === 'map'
+				? 'w-full h-full relative'
+				: graphicsTab === 'hd-webp'
+					? 'hidden'
+					: 'flex-1 grid grid-cols-1 lg:grid-cols-4 gap-4 p-4'}
+		>
+			<div
+				bind:this={canvasWrapEl}
 				class={viewMode === 'map'
-					? 'fixed bottom-0 right-0 z-50 w-72 rounded-tl-xl border-t border-l border-b-0 border-r-0 border-[#544738] bg-[#131722]/95 backdrop-blur-md p-3.5 flex flex-col gap-2.5 shadow-2xl'
-					: 'rounded-xl border border-[#544738] bg-[#131722] p-4 flex flex-col gap-3 h-fit sticky top-24'}
-				data-testid="assets-showcase-inspector"
+					? 'w-full h-full bg-[#012e4a] overflow-hidden relative'
+					: 'lg:col-span-3 rounded-xl border-2 border-[#544738] bg-[#0b101b] overflow-auto max-h-[78vh] shadow-2xl'}
+				data-testid="assets-showcase-canvas-wrap"
 			>
-				<div
-					class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-slate-800 pb-1.5"
-				>
-					<span>Інспектор асету</span>
-					{#if viewMode === 'map' && selectedItem}
+				{#if renderError}
+					<div
+						class="p-4 m-4 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs"
+					>
+						Помилка ініціалізації рендерера: {renderError}
+					</div>
+				{/if}
+				<canvas
+					bind:this={canvasEl}
+					onclick={handleCanvasClick}
+					onpointerdown={handlePointerDown}
+					onpointermove={handlePointerMove}
+					onpointerup={handlePointerUp}
+					onpointerleave={handlePointerUp}
+					onwheel={handleWheel}
+					class={viewMode === 'map'
+						? 'w-full h-full block cursor-grab active:cursor-grabbing'
+						: 'w-full h-auto block cursor-crosshair'}
+				></canvas>
+
+				{#if viewMode === 'map' && graphicsTab === '2.5d'}
+					<div
+						class="pointer-events-none absolute top-0 left-0 origin-top-left z-[5]"
+						style="transform: translate({camX}px, {camY}px) scale({camZoom});"
+					>
+						{#each castleSliderItems as c (c.defId)}
+							{@const hp = getCastleHpPct(c.defId)}
+							{@const stage = getCastleStageIndex(hp, 100)}
+							<div
+								class="pointer-events-auto absolute -translate-x-1/2 flex items-center gap-1.5 px-2 py-0.5 rounded-lg border border-[#544738]/90 bg-[#0d121d]/95 shadow-lg text-[10px] font-bold"
+								style="left: {c.x}px; top: {c.y + 146}px;"
+								data-testid="castle-hp-slider-wrap-{c.defId}"
+							>
+								<input
+									type="range"
+									min="0"
+									max="100"
+									step="1"
+									value={hp}
+									onpointerdown={(e) => e.stopPropagation()}
+									oninput={(e) =>
+										setCastleHpPct(c.defId, Number((e.currentTarget as HTMLInputElement).value))}
+									aria-label="HP для {c.title}"
+									data-testid="castle-hp-slider-{c.defId}"
+									class="w-24 accent-amber-400 cursor-pointer h-3"
+								/>
+								<span
+									class="font-mono w-12 text-right whitespace-nowrap {hp > 50
+										? 'text-emerald-300'
+										: hp > 25
+											? 'text-amber-300'
+											: 'text-rose-400'}"
+								>
+									{hp}%·С{stage}
+								</span>
+							</div>
+						{/each}
+					</div>
+				{/if}
+
+				{#if viewMode === 'map'}
+					<!-- Bottom-Left Edge-Docked Camera HUD -->
+					<div
+						class="fixed bottom-0 left-0 z-50 flex items-center gap-1.5 rounded-tr-xl border-t border-r border-b-0 border-l-0 border-[#544738] bg-[#131722]/95 backdrop-blur-md px-3 py-1.5 text-xs shadow-2xl"
+					>
 						<button
 							type="button"
-							onclick={() => (selectedItem = null)}
-							class="text-slate-400 hover:text-white cursor-pointer px-1"
-							title="Закрити"
+							onclick={() => {
+								const step = camZoom <= 0.3 ? 0.04 : 0.12;
+								camZoom = Math.max(0.08, +(camZoom - step).toFixed(2));
+							}}
+							class="px-2 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-amber-500/70 text-slate-200 font-bold cursor-pointer transition"
+							title="Віддалити"
 						>
-							×
+							-
 						</button>
-					{/if}
-				</div>
-				{#if selectedItem}
-					<div>
-						<div class="text-base font-black text-amber-200">{selectedItem.title}</div>
-						<div class="text-xs text-slate-400">{selectedItem.subtitle}</div>
-						<div class="flex items-center justify-between gap-2 mt-1.5">
-							<span class="text-[11px] font-mono text-cyan-300 truncate">
-								ID: {selectedItem.defId}
-							</span>
+						<button
+							type="button"
+							onclick={() => (camZoom = 1)}
+							class="font-mono text-[11px] text-amber-200 hover:text-amber-100 cursor-pointer px-1.5 py-0.5 rounded-md hover:bg-[#242c3d] transition"
+							title="Скинути масштаб до 100% (1:1)"
+						>
+							{Math.round(camZoom * 100)}%
+						</button>
+						<button
+							type="button"
+							onclick={() => {
+								const step = camZoom < 0.28 ? 0.04 : 0.12;
+								camZoom = Math.min(2.2, +(camZoom + step).toFixed(2));
+							}}
+							class="px-2 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-amber-500/70 text-slate-200 font-bold cursor-pointer transition"
+							title="Наблизити"
+						>
+							+
+						</button>
+						<button
+							type="button"
+							onclick={fitWholeMap}
+							class="px-2.5 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-amber-500/70 text-amber-300 font-bold cursor-pointer transition"
+						>
+							Вся карта
+						</button>
+						<button
+							type="button"
+							onclick={() => focusWorldPoint(680, 460, 0.9)}
+							class="px-2.5 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-emerald-500/60 text-emerald-300 font-semibold cursor-pointer transition"
+							title="Перейти до рас, будівель та їхніх покращень (Основний острів)"
+						>
+							Раси й апгрейди
+						</button>
+						<button
+							type="button"
+							onclick={() => {
+								if (graphicsTab === 'hd-webp') {
+									focusWorldPoint(2760, 340, 0.9);
+								} else {
+									const { bottomIsland } = computeRaceRowsLayout();
+									focusWorldPoint(bottomIsland.x + 560, bottomIsland.y + 380, 0.9);
+								}
+							}}
+							class="px-2.5 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-cyan-500/60 text-cyan-300 font-semibold cursor-pointer transition"
+							title="Перейти до замків та декорацій (Нижній острів)"
+						>
+							Замки й декор
+						</button>
+						<span
+							class="hidden md:inline text-[11px] text-slate-400 border-l border-[#3b3226] pl-2"
+						>
+							Миша / WASD — рух · Колесо — зум · Клік — деталі
+						</span>
+					</div>
+
+					<!-- Right-Edge Vertical Minimap -->
+					<ShowcaseMinimap
+						mapW={showcaseLayout.mapW}
+						mapH={showcaseLayout.mapH}
+						westIslandW={showcaseLayout.westIslandW}
+						eastIslandX={showcaseLayout.eastIslandX}
+						bottomIsland={showcaseLayout.bottomIsland}
+						rows={showcaseLayout.rows}
+						graphicsTab={graphicsTab === 'silhouettes' ? '2.5d' : graphicsTab}
+						{camX}
+						{camY}
+						{camZoom}
+						{hostW}
+						{hostH}
+						selectedPoint={selectedItem ? { x: selectedItem.x, y: selectedItem.y } : null}
+						onNavigate={(wx, wy) => focusWorldPoint(wx, wy, camZoom)}
+						onFitWholeMap={fitWholeMap}
+					/>
+				{/if}
+			</div>
+
+			{#if viewMode === 'menu' || selectedItem}
+				<aside
+					class={viewMode === 'map'
+						? 'fixed bottom-0 right-0 z-50 w-72 rounded-tl-xl border-t border-l border-b-0 border-r-0 border-[#544738] bg-[#131722]/95 backdrop-blur-md p-3.5 flex flex-col gap-2.5 shadow-2xl'
+						: 'rounded-xl border border-[#544738] bg-[#131722] p-4 flex flex-col gap-3 h-fit sticky top-24'}
+					data-testid="assets-showcase-inspector"
+				>
+					<div
+						class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-slate-800 pb-1.5"
+					>
+						<span>Інспектор асету</span>
+						{#if viewMode === 'map' && selectedItem}
 							<button
 								type="button"
-								onclick={() => selectedItem && void copyAssetInfo(selectedItem)}
-								class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 cursor-pointer shrink-0 transition"
-								title="Скопіювати ID та назву в буфер обміну"
+								onclick={() => (selectedItem = null)}
+								class="text-slate-400 hover:text-white cursor-pointer px-1"
+								title="Закрити"
 							>
-								{copiedLabel === `${selectedItem.defId} — ${selectedItem.title}`
-									? 'Скопійовано ✓'
-									: 'Копіювати'}
+								×
 							</button>
-						</div>
-						<div class="text-[11px] text-emerald-300 mt-1">Раса: {selectedItem.race}</div>
-						{#if selectedItem.stats}
-							<div class="text-[11px] font-mono text-slate-300 mt-1">{selectedItem.stats}</div>
 						{/if}
 					</div>
-					{#if selectedItem.kind === 'unit' || selectedItem.kind === 'worker'}
-						{@const voiceCount =
-							selectedItem.kind === 'worker' ? WORKER_VOICE_VARIANTS : UNIT_VOICE_VARIANTS}
-						<div
-							class="bg-[#0c1017] rounded-lg border border-sky-900/60 p-2.5 text-[11px] space-y-2"
-							data-testid="assets-showcase-voice-panel"
-						>
-							<div class="flex items-center justify-between gap-2">
-								<span class="font-bold text-sky-300">Репліки ({voiceCount})</span>
+					{#if selectedItem}
+						<div>
+							<div class="text-base font-black text-amber-200">{selectedItem.title}</div>
+							<div class="text-xs text-slate-400">{selectedItem.subtitle}</div>
+							<div class="flex items-center justify-between gap-2 mt-1.5">
+								<span class="text-[11px] font-mono text-cyan-300 truncate">
+									ID: {selectedItem.defId}
+								</span>
 								<button
 									type="button"
-									onclick={() => {
-										if (isPlayingVoiceSequence) {
-											stopShowcaseVoices();
-										} else if (selectedItem) {
-											void playVoiceSequenceForItem(selectedItem);
-										}
-									}}
-									data-testid="assets-showcase-play-all-voices-btn"
-									class="px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer {isPlayingVoiceSequence
-										? 'bg-rose-950 hover:bg-rose-900 border border-rose-500/60 text-rose-200'
-										: 'bg-sky-600 hover:bg-sky-500 text-white'}"
+									onclick={() => selectedItem && void copyAssetInfo(selectedItem)}
+									class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 cursor-pointer shrink-0 transition"
+									title="Скопіювати ID та назву в буфер обміну"
 								>
-									{isPlayingVoiceSequence ? 'Зупинити' : 'Слухати всі підряд'}
+									{copiedLabel === `${selectedItem.defId} — ${selectedItem.title}`
+										? 'Скопійовано ✓'
+										: 'Копіювати'}
 								</button>
 							</div>
-							<div class="flex flex-wrap gap-1.5">
-								{#each Array.from({ length: voiceCount }, (_, i) => i + 1) as v}
+							<div class="text-[11px] text-emerald-300 mt-1">Раса: {selectedItem.race}</div>
+							{#if selectedItem.stats}
+								<div class="text-[11px] font-mono text-slate-300 mt-1">{selectedItem.stats}</div>
+							{/if}
+						</div>
+						{#if selectedItem.kind === 'unit' || selectedItem.kind === 'worker'}
+							{@const voiceCount =
+								selectedItem.kind === 'worker' ? WORKER_VOICE_VARIANTS : UNIT_VOICE_VARIANTS}
+							<div
+								class="bg-[#0c1017] rounded-lg border border-sky-900/60 p-2.5 text-[11px] space-y-2"
+								data-testid="assets-showcase-voice-panel"
+							>
+								<div class="flex items-center justify-between gap-2">
+									<span class="font-bold text-sky-300">Репліки ({voiceCount})</span>
 									<button
 										type="button"
-										onclick={() => selectedItem && void playSingleVoiceVariant(selectedItem, v)}
-										class="px-2 py-1 rounded border text-[11px] font-mono font-bold cursor-pointer transition {activeVoiceVariant ===
-										v
-											? 'bg-sky-500 text-slate-950 border-sky-300'
-											: 'bg-slate-900 border-slate-700 text-sky-300 hover:bg-slate-800'}"
+										onclick={() => {
+											if (isPlayingVoiceSequence) {
+												stopShowcaseVoices();
+											} else if (selectedItem) {
+												void playVoiceSequenceForItem(selectedItem);
+											}
+										}}
+										data-testid="assets-showcase-play-all-voices-btn"
+										class="px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer {isPlayingVoiceSequence
+											? 'bg-rose-950 hover:bg-rose-900 border border-rose-500/60 text-rose-200'
+											: 'bg-sky-600 hover:bg-sky-500 text-white'}"
 									>
-										#{v}
+										{isPlayingVoiceSequence ? 'Зупинити' : 'Слухати всі підряд'}
 									</button>
-								{/each}
+								</div>
+								<div class="flex flex-wrap gap-1.5">
+									{#each Array.from({ length: voiceCount }, (_, i) => i + 1) as v}
+										<button
+											type="button"
+											onclick={() => selectedItem && void playSingleVoiceVariant(selectedItem, v)}
+											class="px-2 py-1 rounded border text-[11px] font-mono font-bold cursor-pointer transition {activeVoiceVariant ===
+											v
+												? 'bg-sky-500 text-slate-950 border-sky-300'
+												: 'bg-slate-900 border-slate-700 text-sky-300 hover:bg-slate-800'}"
+										>
+											#{v}
+										</button>
+									{/each}
+								</div>
 							</div>
-						</div>
+						{/if}
+						{#if selectedItem.unitSpec}
+							<div
+								class="bg-[#0c1017] rounded-lg border border-slate-800 p-2.5 text-[11px] space-y-1 font-mono"
+							>
+								<div>
+									Архетип: <span class="text-amber-300">{selectedItem.unitSpec.archetype}</span>
+								</div>
+								<div>Зброя: <span class="text-cyan-300">{selectedItem.unitSpec.weapon}</span></div>
+								<div>
+									Шолом: <span class="text-emerald-300">{selectedItem.unitSpec.headgear}</span>
+								</div>
+								<div>
+									Спина: <span class="text-purple-300">{selectedItem.unitSpec.backgear}</span>
+								</div>
+								<div>Щит: <span class="text-sky-300">{selectedItem.unitSpec.shield}</span></div>
+							</div>
+						{/if}
+					{:else}
+						<p class="text-xs text-slate-400 leading-relaxed">
+							Натисніть на будь-якого робітника, будівлю чи юніта на карті ліворуч, щоб переглянути
+							його унікальні параметри моделі та характеристики.
+						</p>
 					{/if}
-					{#if selectedItem.unitSpec}
-						<div
-							class="bg-[#0c1017] rounded-lg border border-slate-800 p-2.5 text-[11px] space-y-1 font-mono"
-						>
-							<div>
-								Архетип: <span class="text-amber-300">{selectedItem.unitSpec.archetype}</span>
-							</div>
-							<div>Зброя: <span class="text-cyan-300">{selectedItem.unitSpec.weapon}</span></div>
-							<div>
-								Шолом: <span class="text-emerald-300">{selectedItem.unitSpec.headgear}</span>
-							</div>
-							<div>
-								Спина: <span class="text-purple-300">{selectedItem.unitSpec.backgear}</span>
-							</div>
-							<div>Щит: <span class="text-sky-300">{selectedItem.unitSpec.shield}</span></div>
-						</div>
-					{/if}
-				{:else}
-					<p class="text-xs text-slate-400 leading-relaxed">
-						Натисніть на будь-якого робітника, будівлю чи юніта на карті ліворуч, щоб переглянути
-						його унікальні параметри моделі та характеристики.
-					</p>
-				{/if}
-			</aside>
-		{/if}
-	</div>
+				</aside>
+			{/if}
+		</div>
+	{/if}
 </div>

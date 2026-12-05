@@ -18,6 +18,8 @@
 	import { sound } from '$lib/services/audio';
 	import { t } from '$lib/i18n';
 	import GameSelect from '$lib/components/ui/GameSelect.svelte';
+	import UnitSilhouette from '$lib/components/ui/UnitSilhouette.svelte';
+	import { getUnit } from '$lib/engine/gameData';
 
 	let {
 		isOpen = false,
@@ -29,6 +31,7 @@
 
 	type Tab = 'audio' | 'language' | 'interface';
 	let activeTab = $state<Tab>('audio');
+	const graphicsPreviewUnit = getUnit('n00Z');
 
 	let volumePercent = $derived(Math.round(settings.volume * 100));
 	let musicVolumePercent = $derived(Math.round(settings.musicVolume * 100));
@@ -456,14 +459,22 @@
 													? 'bg-amber-500/30 text-amber-300'
 													: 'bg-slate-800/80 text-slate-400'}"
 											>
-												{styleId === '2.5d' ? '2.5D' : 'HD'}
+												{#if styleId === '2.5d' && graphicsPreviewUnit}
+													<UnitSilhouette
+														unit={graphicsPreviewUnit}
+														accentColor="#fbbf24"
+														size={25}
+													/>
+												{:else}
+													{styleId === '2.5d' ? '2.5D' : 'HD'}
+												{/if}
 											</div>
 											<div>
 												<div class="text-xs font-bold text-slate-200">
 													{t(`settings.graphicsStyle.${styleId}`)}
 												</div>
 												<div class="text-[10px] text-slate-400">
-													{styleId === '2.5d' ? 'Векторна класика' : 'Деталізовані моделі'}
+													{t(`settings.graphicsStyle.${styleId}.preview`)}
 												</div>
 											</div>
 										</div>

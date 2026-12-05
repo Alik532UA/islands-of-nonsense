@@ -1,6 +1,7 @@
 import type { Graphics } from 'pixi.js';
 import unitsJson from '../data/units.json';
 import type { Unit } from '../engine/types';
+import { getUnitVisualProfile, type SilhouetteKind } from '../engine/unitVisuals';
 import { rc, rr, ci, el, pg, ln } from './gfx';
 
 export type UnitArchetype =
@@ -47,6 +48,101 @@ interface RawUnitEntry {
 	range?: number;
 	flying?: boolean;
 	ability_type?: string;
+}
+
+const SILHOUETTE_ARCHETYPES: Partial<Record<SilhouetteKind, UnitArchetype>> = {
+	flyer: 'flyer',
+	aircraft: 'flyer',
+	glider: 'flyer',
+	helicopter: 'flyer',
+	dragon: 'flyer',
+	seaDragon: 'flyer',
+	magmaDragon: 'flyer',
+	faerieDragon: 'flyer',
+	wyvernRider: 'flyer',
+	hawkHunter: 'flyer',
+	griffin: 'flyer',
+	royalGriffin: 'flyer',
+	wingedSerpent: 'flyer',
+	siege: 'siege',
+	catapult: 'siege',
+	tank: 'siege',
+	lightTank: 'siege',
+	heavyTank: 'siege',
+	assaultTank: 'siege',
+	mortar: 'siege',
+	heavyMortar: 'siege',
+	destroyer: 'siege',
+	defiledDestroyer: 'siege',
+	crusher: 'siege',
+	caster: 'caster',
+	sorceress: 'caster',
+	wizard: 'caster',
+	warlock: 'caster',
+	supremeWarlock: 'caster',
+	necromancer: 'caster',
+	druid: 'caster',
+	lich: 'caster',
+	trollWarlock: 'caster',
+	seaWitch: 'caster',
+	snowQueen: 'caster',
+	stormLord: 'caster',
+	elemental: 'caster',
+	vengeanceAvatar: 'caster',
+	vengeanceSpirit: 'caster',
+	ghost: 'caster',
+	siren: 'caster',
+	banshee: 'caster',
+	elderBanshee: 'caster',
+	ranger: 'ranger',
+	gunner: 'ranger',
+	antiAirGun: 'ranger',
+	rangefinder: 'ranger',
+	heavyGunner: 'ranger',
+	ancientArcher: 'ranger',
+	trapper: 'ranger',
+	marksman: 'ranger',
+	flamethrower: 'ranger',
+	sergeantFlamethrower: 'ranger',
+	elfArcher: 'ranger',
+	huntress: 'ranger',
+	eliteHuntress: 'ranger',
+	amazon: 'ranger',
+	scout: 'ranger',
+	trollHunter: 'ranger',
+	elderTrollHunter: 'ranger',
+	assaultTrooper: 'ranger',
+	starThrower: 'ranger',
+	dragonTurtle: 'beast',
+	beast: 'beast',
+	armadillo: 'beast',
+	wolf: 'beast',
+	furiousWolf: 'beast',
+	turtle: 'beast',
+	kodo: 'beast',
+	kodoDestroyer: 'beast',
+	kodoCaster: 'beast',
+	wendigo: 'beast',
+	ancientWendigo: 'beast',
+	hydra: 'beast',
+	magnataur: 'colossus',
+	colossus: 'colossus',
+	golem: 'colossus',
+	fleshGolem: 'colossus',
+	ironGolem: 'colossus',
+	adamantGolem: 'colossus',
+	crystalGolem: 'colossus',
+	titan: 'colossus',
+	boneGolem: 'colossus',
+	infernal: 'colossus',
+	tauren: 'colossus',
+	armoredKnight: 'colossus'
+};
+
+function silhouetteArchetype(raw: RawUnitEntry): UnitArchetype {
+	if (!raw.id) return 'warrior';
+	const kind = getUnitVisualProfile({ ...raw, id: raw.id }).silhouette;
+	return SILHOUETTE_ARCHETYPES[kind] ?? 'warrior';
 }
 
 const ACCENT_PALETTE = [
@@ -104,101 +200,283 @@ const BACKGEARS: readonly BackgearKind[] = [
 const SHIELDS: readonly ShieldKind[] = ['kite', 'round', 'tower', 'buckler', 'energy', 'none'];
 
 function resolveBaseArchetype(raw: RawUnitEntry): UnitArchetype {
-	const ab = String(raw.ability_type ?? '');
-	const range = Number(raw.range ?? 0);
-	const hp = Number(raw.hp ?? 0);
-	const name = String(raw.name ?? '');
-	if (raw.flying) return 'flyer';
-	if (/машина|танк|катапульт|гармат|баліст|мортир|паров|віз|каменекидач|зорекидач/i.test(name)) {
-		return 'siege';
-	}
-	if (/голем|магнатор|аватар|броненосець|панцерник|^інфернал$/i.test(name)) {
-		return 'colossus';
-	}
-	if (raw.attack_type === 'siege') return 'siege';
-	if (
-		raw.attack_type === 'magic' ||
-		ab.includes('heal') ||
-		ab.includes('slow') ||
-		/друїд|шаман|заклинач|маг|жрец|чарод|некромант|чорнокниж|оракул|архімаг|королев|відьм|сирен|банші|елементаль|хвиль/i.test(
-			name
-		)
-	) {
-		return 'caster';
-	}
-	if (
-		/вовк|лев|гонча|ведм|пантер|тигр|вандіго|вендіго|кодо|павук|скорпіон|звір|гідр|черепах|пес|дракон/i.test(
-			name
-		)
-	) {
-		return 'beast';
-	}
-	if (/вогнеметник|стрілець|лучник|рейнджер|зенітник|далекомір|навідник|мисливиця/i.test(name)) {
-		return 'ranger';
-	}
-	if (range > 180 || (raw.attack_type === 'pierce' && range > 120)) return 'ranger';
-	if (raw.armor_type === 'fort' || raw.armor_type === 'large' || hp >= 800) return 'colossus';
-	return 'warrior';
+	return silhouetteArchetype(raw);
 }
 
 function pickPreferredWeapon(
-	name: string,
+	kind: SilhouetteKind,
 	archetype: UnitArchetype,
 	weapons: readonly string[],
 	idx: number
 ): string {
-	const n = name.toLowerCase();
 	if (archetype === 'flyer') {
-		if (/гірокоптер|ротор|планер|штурмовик/i.test(n)) return 'gyro_blades';
-		if (/дракон/i.test(n)) return idx % 2 === 0 ? 'dragon_fire' : 'phoenix_crest';
-		if (/лучник|яструб/i.test(n)) return 'hawk_beak';
-		if (/дух|вісп|фея/i.test(n)) return 'wisp_orbit';
+		if (['aircraft', 'glider', 'helicopter', 'hawkHunter'].includes(kind)) return 'gyro_blades';
+		if (['dragon', 'seaDragon', 'magmaDragon'].includes(kind)) {
+			return idx % 2 === 0 ? 'dragon_fire' : 'phoenix_crest';
+		}
+		if (kind === 'faerieDragon' || kind === 'vengeanceSpirit') return 'wisp_orbit';
 	}
 	if (archetype === 'ranger') {
-		if (/вогнеметник|стрілець|навідник|далекомір|зенітник/i.test(n)) {
+		if (
+			['gunner', 'antiAirGun', 'rangefinder', 'marksman', 'heavyGunner', 'assaultTrooper'].includes(
+				kind
+			)
+		) {
 			return idx % 2 === 0 ? 'rifle' : 'crossbow';
 		}
-		if (/лучник|рейнджер|амазонка/i.test(n)) {
+		if (
+			['ancientArcher', 'trollHunter', 'elderTrollHunter', 'elfArcher', 'huntress'].includes(kind)
+		) {
+			return 'longbow';
+		}
+		if (['eliteHuntress', 'amazon', 'scout', 'ranger', 'trapper'].includes(kind)) {
 			return idx % 2 === 0 ? 'longbow' : 'arcane_bow';
 		}
-		if (/мисливиця|убивц|капкан/i.test(n)) return 'twin_daggers';
+		if (kind === 'trapper' || kind === 'assassin') return 'twin_daggers';
 	}
 	if (archetype === 'siege') {
-		if (/мортир/i.test(n)) return 'mortar';
-		if (/танк|машина/i.test(n)) return idx % 2 === 0 ? 'steam_tank' : 'cannon';
-		if (/каменекидач|катапульт/i.test(n)) return 'catapult';
-		if (/баліст|зорекидач|лучниця/i.test(n)) return 'ballista';
+		if (kind === 'mortar' || kind === 'heavyMortar') return 'mortar';
+		if (['tank', 'lightTank', 'heavyTank', 'assaultTank'].includes(kind)) {
+			return idx % 2 === 0 ? 'steam_tank' : 'cannon';
+		}
+		if (kind === 'catapult') return 'catapult';
 	}
 	if (archetype === 'caster') {
-		if (/водн|хвиль|криж|сніг|льод|сирен/i.test(n)) return 'crystal_spire';
-		if (/некромант|лич|банші|чум/i.test(n)) return 'skull_wand';
-		if (/друїд|місяц/i.test(n)) return 'moon_crescent';
+		if (['siren', 'seaWitch', 'snowQueen', 'stormLord', 'elemental'].includes(kind)) {
+			return 'crystal_spire';
+		}
+		if (['necromancer', 'lich', 'banshee', 'elderBanshee'].includes(kind)) return 'skull_wand';
+		if (kind === 'druid') return 'moon_crescent';
 	}
 	if (archetype === 'beast') {
-		if (/вовк|пес|гонч/i.test(n)) return 'wolf';
-		if (/ведм|вандіго/i.test(n)) return 'bear';
-		if (/гідр/i.test(n)) return 'hydra';
-		if (/кодо|магнатор|черепах/i.test(n)) return 'boar';
+		if (kind === 'wolf' || kind === 'furiousWolf') return 'wolf';
+		if (kind === 'wendigo' || kind === 'ancientWendigo') return 'bear';
+		if (kind === 'hydra') return 'hydra';
+		if (['kodo', 'kodoDestroyer', 'kodoCaster', 'turtle', 'dragonTurtle'].includes(kind)) {
+			return 'boar';
+		}
 	}
+	if (archetype === 'warrior' && kind === 'trollBerserker') return 'twin_axe';
 	return weapons[idx % weapons.length];
 }
 
-function pickPreferredHeadgear(name: string, idx: number, weaponsLen: number): HeadgearKind {
-	const n = name.toLowerCase();
-	if (/голем/i.test(n)) {
+function pickPreferredHeadgear(
+	kind: SilhouetteKind,
+	idx: number,
+	weaponsLen: number
+): HeadgearKind {
+	if (
+		['trollHunter', 'elderTrollHunter', 'trollWarlock', 'trollBerserker', 'tauren'].includes(kind)
+	) {
+		return 'horned';
+	}
+	if (
+		[
+			'skeleton',
+			'banshee',
+			'elderBanshee',
+			'necromancer',
+			'lich',
+			'vampire',
+			'ghoul',
+			'fleshGolem'
+		].includes(kind)
+	) {
+		return 'skull';
+	}
+	if (
+		['infernal', 'bloodDemon', 'demonPrince', 'chaosWarrior', 'chaosChampion', 'succubus'].includes(
+			kind
+		)
+	) {
+		return 'horned';
+	}
+	if (
+		[
+			'dragon',
+			'seaDragon',
+			'magmaDragon',
+			'griffin',
+			'royalGriffin',
+			'wyvernRider',
+			'wingedSerpent'
+		].includes(kind)
+	) {
+		return 'crest';
+	}
+	if (['elfArcher', 'huntress', 'eliteHuntress', 'amazon', 'scout', 'druid'].includes(kind)) {
+		return 'antlers';
+	}
+	if (
+		[
+			'tank',
+			'lightTank',
+			'heavyTank',
+			'assaultTank',
+			'mortar',
+			'heavyMortar',
+			'helicopter'
+		].includes(kind)
+	) {
+		return 'visor';
+	}
+	if (
+		[
+			'golem',
+			'fleshGolem',
+			'ironGolem',
+			'adamantGolem',
+			'crystalGolem',
+			'boneGolem',
+			'titan'
+		].includes(kind)
+	) {
 		const golemHats: readonly HeadgearKind[] = ['visor', 'crest', 'knight', 'horned'];
 		return golemHats[idx % golemHats.length];
 	}
-	if (/водн|хвиль|сирен|морськ/i.test(n)) {
+	if (
+		[
+			'seaDragon',
+			'seaWitch',
+			'siren',
+			'murloc',
+			'murlocGuard',
+			'murlocAssassin',
+			'murlocChampion'
+		].includes(kind)
+	) {
 		const waterHats: readonly HeadgearKind[] = ['crown', 'crest', 'hood', 'visor'];
 		return waterHats[idx % waterHats.length];
 	}
-	if (/лиц|паладин|світл|ангел/i.test(n)) {
+	if (kind === 'lightKnight' || kind === 'vengeanceAvatar') {
 		const holyHats: readonly HeadgearKind[] = ['halo', 'crown', 'knight', 'crest'];
 		return holyHats[idx % holyHats.length];
 	}
-	if (/королев|король/i.test(n)) return 'crown';
+	if (['snowQueen', 'lich', 'demonPrince', 'murlocChampion'].includes(kind)) return 'crown';
 	return HEADGEARS[(idx + Math.floor(idx / weaponsLen)) % HEADGEARS.length];
+}
+
+function resolveIdentityColors(kind: SilhouetteKind, fallbackAccent: number, fallbackTrim: number) {
+	if (
+		[
+			'skeleton',
+			'banshee',
+			'elderBanshee',
+			'necromancer',
+			'lich',
+			'vampire',
+			'ghoul',
+			'fleshGolem',
+			'plagueCarrier',
+			'vengeanceSpirit'
+		].includes(kind)
+	) {
+		return { accentHex: 0xcbd5e1, trimHex: 0xf1f5f9 };
+	}
+	if (
+		['trollHunter', 'elderTrollHunter', 'trollWarlock', 'trollBerserker', 'tauren'].includes(kind)
+	) {
+		return { accentHex: 0x84cc16, trimHex: 0xf97316 };
+	}
+	if (
+		[
+			'infernal',
+			'bloodDemon',
+			'demonPrince',
+			'chaosWarrior',
+			'chaosChampion',
+			'succubus',
+			'magmaDragon'
+		].includes(kind)
+	) {
+		return { accentHex: 0xef4444, trimHex: 0xfbbf24 };
+	}
+	if (
+		[
+			'dragon',
+			'seaDragon',
+			'griffin',
+			'royalGriffin',
+			'wyvernRider',
+			'wingedSerpent',
+			'hawkHunter'
+		].includes(kind)
+	) {
+		return { accentHex: 0xf97316, trimHex: 0xfef08a };
+	}
+	if (
+		[
+			'wolf',
+			'furiousWolf',
+			'wendigo',
+			'ancientWendigo',
+			'hydra',
+			'kodo',
+			'kodoDestroyer',
+			'kodoCaster',
+			'turtle',
+			'dragonTurtle',
+			'beast'
+		].includes(kind)
+	) {
+		return { accentHex: 0x92400e, trimHex: 0xfde68a };
+	}
+	if (
+		[
+			'elemental',
+			'siren',
+			'seaWitch',
+			'murloc',
+			'murlocGuard',
+			'murlocAssassin',
+			'murlocChampion'
+		].includes(kind)
+	) {
+		return { accentHex: 0x22d3ee, trimHex: 0xa5f3fc };
+	}
+	if (
+		[
+			'golem',
+			'fleshGolem',
+			'ironGolem',
+			'adamantGolem',
+			'crystalGolem',
+			'boneGolem',
+			'titan',
+			'magnataur',
+			'armadillo',
+			'armoredKnight'
+		].includes(kind)
+	) {
+		return { accentHex: 0x94a3b8, trimHex: 0x67e8f9 };
+	}
+	if (
+		[
+			'tank',
+			'lightTank',
+			'heavyTank',
+			'assaultTank',
+			'mortar',
+			'heavyMortar',
+			'helicopter',
+			'scavenger',
+			'crusher',
+			'catapult',
+			'glider'
+		].includes(kind)
+	) {
+		return { accentHex: 0xf59e0b, trimHex: 0xe2e8f0 };
+	}
+	if (['elfArcher', 'huntress', 'eliteHuntress', 'amazon', 'scout', 'druid'].includes(kind)) {
+		return { accentHex: 0x22c55e, trimHex: 0xd9f99d };
+	}
+	if (['lightKnight', 'vengeanceAvatar', 'vengeanceSpirit', 'starThrower'].includes(kind)) {
+		return { accentHex: 0xfbbf24, trimHex: 0xffffff };
+	}
+	if (['snowQueen', 'stormLord', 'elemental', 'seaDragon', 'siren', 'seaWitch'].includes(kind)) {
+		return { accentHex: 0x38bdf8, trimHex: 0xe0f2fe };
+	}
+	return { accentHex: fallbackAccent, trimHex: fallbackTrim };
 }
 
 function buildAllUnitVisualSpecs(): Record<string, UnitVisualSpec> {
@@ -216,8 +494,8 @@ function buildAllUnitVisualSpecs(): Record<string, UnitVisualSpec> {
 	for (let i = 0; i < sortedIds.length; i++) {
 		const defId = sortedIds[i];
 		const raw = rawMap[defId] ?? {};
-		const name = String(raw.name ?? '');
 		const archetype = resolveBaseArchetype(raw);
+		const kind = getUnitVisualProfile({ ...raw, id: raw.id ?? defId }).silhouette;
 		const weapons = ARCHETYPE_WEAPONS[archetype];
 
 		let offset = 0;
@@ -227,13 +505,18 @@ function buildAllUnitVisualSpecs(): Record<string, UnitVisualSpec> {
 			const isHumanoid = archetype !== 'flyer' && archetype !== 'siege' && archetype !== 'beast';
 			const weapon =
 				offset < 3
-					? pickPreferredWeapon(name, archetype, weapons, idx)
+					? pickPreferredWeapon(kind, archetype, weapons, idx)
 					: weapons[idx % weapons.length];
-			const headgear = isHumanoid ? pickPreferredHeadgear(name, idx, weapons.length) : 'none';
+			const headgear = isHumanoid ? pickPreferredHeadgear(kind, idx, weapons.length) : 'none';
 			const backgear = isHumanoid ? BACKGEARS[(idx * 3 + offset) % BACKGEARS.length] : 'none';
 			const shield = isHumanoid ? SHIELDS[(idx * 5 + offset) % SHIELDS.length] : 'none';
-			const accentHex = ACCENT_PALETTE[(idx * 7 + offset) % ACCENT_PALETTE.length];
-			const trimHex = TRIM_PALETTE[(idx * 3 + offset) % TRIM_PALETTE.length];
+			const colors = resolveIdentityColors(
+				kind,
+				ACCENT_PALETTE[(idx * 7 + offset) % ACCENT_PALETTE.length],
+				TRIM_PALETTE[(idx * 3 + offset) % TRIM_PALETTE.length]
+			);
+			const accentHex = colors.accentHex;
+			const trimHex = colors.trimHex;
 			const bodyScale = +(0.94 + ((idx + offset) % 5) * 0.045).toFixed(3);
 			const signature = `${archetype}:${weapon}:${headgear}:${backgear}:${shield}:0x${accentHex.toString(16)}:0x${trimHex.toString(16)}:${bodyScale}`;
 			if (!usedSignatures.has(signature)) {
@@ -272,15 +555,26 @@ export function getUnitVisualSpec(
 ): UnitVisualSpec {
 	const found = UNIT_VISUAL_SPECS[u.defId];
 	if (found) return found;
-	const archetype = resolveBaseArchetype({
-		name: u.name,
+	const kind = getUnitVisualProfile({
+		id: u.defId,
 		flying: u.flying,
 		attack_type: u.attackType,
 		armor_type: u.armorType,
 		hp: u.maxHp,
-		range: u.range,
-		ability_type: u.abilityType
-	});
+		range: u.range
+	}).silhouette;
+	const archetype =
+		SILHOUETTE_ARCHETYPES[kind] ??
+		resolveBaseArchetype({
+			id: u.defId,
+			name: u.name,
+			flying: u.flying,
+			attack_type: u.attackType,
+			armor_type: u.armorType,
+			hp: u.maxHp,
+			range: u.range,
+			ability_type: u.abilityType
+		});
 	return {
 		defId: u.defId,
 		archetype,
@@ -288,8 +582,7 @@ export function getUnitVisualSpec(
 		headgear: 'knight',
 		backgear: 'cloak',
 		shield: 'kite',
-		accentHex: 0xfbbf24,
-		trimHex: 0xe2e8f0,
+		...resolveIdentityColors(kind, 0xfbbf24, 0xe2e8f0),
 		bodyScale: 1,
 		signature: `fallback:${u.defId}:${archetype}`
 	};
@@ -625,6 +918,347 @@ function drawHumanoidBase(
 	ci(g, eyeX + dir * 0.5, headY + 0.2, 0.8, spec.trimHex);
 }
 
+function drawUnitIdentity(
+	g: Graphics,
+	u: Unit,
+	x: number,
+	y: number,
+	r: number,
+	dir: number,
+	spec: UnitVisualSpec
+): void {
+	const kind = getUnitVisualProfile({
+		id: u.defId,
+		flying: u.flying,
+		attack_type: u.attackType,
+		armor_type: u.armorType,
+		hp: u.maxHp,
+		range: u.range
+	}).silhouette;
+	const matches = (...kinds: SilhouetteKind[]) => kinds.includes(kind);
+	const hx = x + dir * r * 0.42;
+	const hy = y - r * 0.52;
+	const isUndead = matches(
+		'skeleton',
+		'banshee',
+		'elderBanshee',
+		'necromancer',
+		'lich',
+		'ghoul',
+		'vampire',
+		'fleshGolem',
+		'plagueCarrier',
+		'butcher',
+		'boneGolem'
+	);
+
+	if (isUndead) {
+		ci(g, hx, hy, r * 0.4, 0xe2e8f0, { color: 0x0f172a, width: 1.4 });
+		ci(g, hx + dir * r * 0.13, hy - 1, r * 0.09, 0x0f172a);
+		ci(g, hx - dir * r * 0.12, hy - 1, r * 0.09, 0x0f172a);
+		ln(g, [hx - r * 0.16, hy + r * 0.2, hx + r * 0.16, hy + r * 0.2], 0x64748b, 1.5);
+		for (const ribY of [0.05, 0.23, 0.41]) {
+			ln(g, [x - r * 0.34, y + r * ribY, x + r * 0.34, y + r * ribY], 0xe2e8f0, 1.8);
+		}
+		ln(g, [x, y + r * 0.03, x, y + r * 0.55], 0xe2e8f0, 2);
+	}
+
+	if (
+		matches(
+			'trollHunter',
+			'elderTrollHunter',
+			'trollWarlock',
+			'trollBerserker',
+			'tauren',
+			'tuskarr'
+		)
+	) {
+		for (const side of [-1, 1]) {
+			pg(
+				g,
+				[
+					hx + side * r * 0.28,
+					hy,
+					hx + side * r * 0.62,
+					hy - r * 0.08,
+					hx + side * r * 0.29,
+					hy + r * 0.2
+				],
+				spec.accentHex,
+				{ color: 0x0f172a, width: 1 }
+			);
+			pg(
+				g,
+				[
+					hx + side * r * 0.1,
+					hy + r * 0.18,
+					hx + side * r * 0.2,
+					hy + r * 0.48,
+					hx + side * r * 0.28,
+					hy + r * 0.16
+				],
+				0xfef3c7,
+				{ color: 0x78350f, width: 0.8 }
+			);
+		}
+		pg(
+			g,
+			[hx - r * 0.28, hy - r * 0.25, hx, hy - r * 0.7, hx + r * 0.28, hy - r * 0.25],
+			spec.trimHex
+		);
+	}
+
+	if (
+		matches('infernal', 'bloodDemon', 'demonPrince', 'chaosWarrior', 'chaosChampion', 'succubus')
+	) {
+		for (const side of [-1, 1]) {
+			pg(
+				g,
+				[
+					hx + side * r * 0.2,
+					hy - r * 0.15,
+					hx + side * r * 0.72,
+					hy - r * 0.82,
+					hx + side * r * 0.43,
+					hy + r * 0.02
+				],
+				0x7f1d1d,
+				{ color: spec.trimHex, width: 1.1 }
+			);
+			pg(
+				g,
+				[
+					x + side * r * 0.3,
+					y - r * 0.1,
+					x + side * r * 0.95,
+					y - r * 0.45,
+					x + side * r * 0.47,
+					y + r * 0.35
+				],
+				spec.accentHex,
+				{ color: 0x7f1d1d, width: 1 }
+			);
+		}
+	}
+
+	if (
+		matches(
+			'dragon',
+			'seaDragon',
+			'magmaDragon',
+			'faerieDragon',
+			'griffin',
+			'royalGriffin',
+			'wyvernRider',
+			'wingedSerpent',
+			'hawkHunter'
+		)
+	) {
+		pg(
+			g,
+			[hx, hy - r * 0.1, hx + dir * r * 0.65, hy, hx + dir * r * 0.28, hy + r * 0.2],
+			spec.trimHex
+		);
+		for (const side of [-1, 1]) {
+			pg(
+				g,
+				[
+					hx - side * r * 0.12,
+					hy - r * 0.25,
+					hx - side * r * 0.36,
+					hy - r * 0.72,
+					hx + side * r * 0.02,
+					hy - r * 0.3
+				],
+				spec.accentHex
+			);
+		}
+		ln(
+			g,
+			[x - dir * r * 0.55, y + r * 0.25, x - dir * r * 1.05, y + r * 0.62],
+			spec.accentHex,
+			2.4
+		);
+	}
+
+	if (
+		matches(
+			'wolf',
+			'furiousWolf',
+			'wendigo',
+			'ancientWendigo',
+			'hydra',
+			'kodo',
+			'kodoDestroyer',
+			'kodoCaster',
+			'turtle',
+			'dragonTurtle'
+		)
+	) {
+		pg(
+			g,
+			[
+				hx + dir * r * 0.16,
+				hy + r * 0.08,
+				hx + dir * r * 0.58,
+				hy + r * 0.2,
+				hx + dir * r * 0.16,
+				hy + r * 0.34
+			],
+			spec.trimHex,
+			{ color: 0x0f172a, width: 1 }
+		);
+		for (const side of [-1, 1]) {
+			pg(
+				g,
+				[
+					hx + side * r * 0.2,
+					hy - r * 0.18,
+					hx + side * r * 0.35,
+					hy - r * 0.65,
+					hx + side * r * 0.48,
+					hy - r * 0.1
+				],
+				spec.accentHex
+			);
+		}
+	}
+
+	if (
+		matches(
+			'golem',
+			'fleshGolem',
+			'ironGolem',
+			'adamantGolem',
+			'crystalGolem',
+			'boneGolem',
+			'titan',
+			'magnataur',
+			'armadillo',
+			'armoredKnight'
+		)
+	) {
+		rr(g, x - r * 0.52, y - r * 0.26, r * 0.36, r * 0.54, 2, 0x64748b, {
+			color: spec.trimHex,
+			width: 1.4
+		});
+		rr(g, x + r * 0.16, y - r * 0.26, r * 0.36, r * 0.54, 2, 0x64748b, {
+			color: spec.trimHex,
+			width: 1.4
+		});
+		ln(g, [x - r * 0.12, y - r * 0.22, x + r * 0.08, y + r * 0.18], spec.accentHex, 2);
+		ln(g, [x + r * 0.08, y + r * 0.18, x - r * 0.1, y + r * 0.48], spec.accentHex, 2);
+	}
+
+	if (
+		matches(
+			'elemental',
+			'seaWitch',
+			'siren',
+			'snowQueen',
+			'stormLord',
+			'crystalGolem',
+			'magmaDragon'
+		)
+	) {
+		ci(g, x, y, r * 1.18, undefined, { color: spec.accentHex, width: 2, alpha: 0.75 });
+		pg(
+			g,
+			[x, y - r * 1.25, x + r * 0.22, y - r * 0.7, x, y - r * 0.48, x - r * 0.22, y - r * 0.7],
+			spec.trimHex,
+			{ color: spec.accentHex, width: 1 }
+		);
+	}
+
+	if (
+		matches(
+			'murloc',
+			'murlocGuard',
+			'murlocAssassin',
+			'murlocChampion',
+			'siren',
+			'seaWitch',
+			'turtle',
+			'dragonTurtle'
+		)
+	) {
+		for (const side of [-1, 1]) {
+			pg(
+				g,
+				[
+					x + side * r * 0.35,
+					y - r * 0.24,
+					x + side * r * 0.92,
+					y - r * 0.55,
+					x + side * r * 0.72,
+					y + r * 0.12
+				],
+				spec.accentHex,
+				{ color: spec.trimHex, width: 1.2 }
+			);
+			ln(
+				g,
+				[x + side * r * 0.3, y + r * 0.03, x + side * r * 0.55, y + r * 0.14],
+				spec.trimHex,
+				1.2
+			);
+		}
+	}
+
+	if (matches('elfArcher', 'huntress', 'eliteHuntress', 'amazon', 'scout', 'druid')) {
+		for (const side of [-1, 1]) {
+			pg(
+				g,
+				[
+					hx + side * r * 0.22,
+					hy,
+					hx + side * r * 0.65,
+					hy - r * 0.24,
+					hx + side * r * 0.3,
+					hy + r * 0.2
+				],
+				spec.trimHex
+			);
+		}
+	}
+
+	if (
+		matches(
+			'tank',
+			'lightTank',
+			'heavyTank',
+			'assaultTank',
+			'mortar',
+			'heavyMortar',
+			'helicopter',
+			'scavenger',
+			'crusher',
+			'catapult',
+			'glider'
+		)
+	) {
+		for (const side of [-1, 1]) {
+			ci(g, x + side * r * 0.52, y + r * 0.58, r * 0.16, 0x1e293b, {
+				color: spec.trimHex,
+				width: 1.2
+			});
+		}
+		rr(g, x - r * 0.2, y - r * 0.24, r * 0.4, r * 0.28, 2, 0x475569, {
+			color: spec.trimHex,
+			width: 1.2
+		});
+	}
+
+	if (matches('lightKnight', 'vengeanceAvatar', 'vengeanceSpirit', 'starThrower')) {
+		el(g, hx, hy - r * 0.62, r * 0.56, r * 0.18, undefined, {
+			color: spec.trimHex,
+			width: 2
+		});
+		ln(g, [x, y - r * 0.05, x, y + r * 0.42], spec.trimHex, 1.6);
+		ln(g, [x - r * 0.2, y + r * 0.1, x + r * 0.2, y + r * 0.1], spec.trimHex, 1.6);
+	}
+}
+
 export function renderUniqueUnitModel(
 	g: Graphics,
 	u: Unit,
@@ -932,6 +1566,8 @@ export function renderUniqueUnitModel(
 			ln(g, [ux + dir * 2 - 2, renderY + 2, ux + dir * 2 + 4, renderY - 3], spec.accentHex, 3.4);
 		}
 	}
+
+	drawUnitIdentity(g, u, ux, renderY, r, dir, spec);
 
 	if (u.team === 'neutral') {
 		const cy = renderY - r - 5;

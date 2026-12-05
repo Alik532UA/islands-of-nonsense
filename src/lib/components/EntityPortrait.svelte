@@ -7,6 +7,8 @@
 		EAST_CASTLE_STAGE_URLS
 	} from '$lib/renderer/castleAssets';
 	import { settings } from '$lib/services/settings.svelte';
+	import { UNITS_MAP } from '$lib/engine/gameData';
+	import UnitSilhouette from '$lib/components/ui/UnitSilhouette.svelte';
 
 	let {
 		entityType,
@@ -362,6 +364,7 @@
 		</div>
 	</div>
 {:else if entityType === 'unit' && selectedUnit}
+	{@const unitDefinition = UNITS_MAP.get(selectedUnit.defId) ?? null}
 	{@const arch = resolveUnitArchetype(selectedUnit)}
 	{@const h = hashId(selectedUnit.defId || selectedUnit.name)}
 	{@const hue = h % 360}
@@ -371,216 +374,230 @@
 		class="w-full h-full flex flex-col items-center justify-center relative"
 		style="background: radial-gradient(circle at 50% 42%, hsla({hue}, 75%, 45%, 0.34), #090d16 78%);"
 	>
-		<svg viewBox="0 0 80 80" class="w-14 h-14 portrait-float drop-shadow-md">
-			<ellipse cx="40" cy="66" rx="22" ry="4.5" fill="#000" opacity="0.45" />
-			{#if arch === 'dragon'}
-				<!-- Wings + Horned Dragon Head -->
-				<path
-					d="M10 38 L28 24 L26 48 Z"
-					fill="hsl({hue}, 70%, 38%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<path
-					d="M70 38 L52 24 L54 48 Z"
-					fill="hsl({hue}, 70%, 38%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<path
-					d="M28 58 L33 34 L47 34 L52 58 Z"
-					fill="hsl({hue}, 65%, 32%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<polygon points="30,22 23,10 35,18" fill="#fef08a" stroke="#0f172a" stroke-width="1.5" />
-				<polygon points="50,22 57,10 45,18" fill="#fef08a" stroke="#0f172a" stroke-width="1.5" />
-				<circle
-					cx="40"
-					cy="27"
-					r="11"
-					fill="hsl({hue}, 75%, 48%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<circle cx="36" cy="26" r="2" fill="#fef08a" />
-				<circle cx="44" cy="26" r="2" fill="#fef08a" />
-			{:else if arch === 'golem'}
-				<!-- Heavy Angular Stone/Crystal Golem -->
-				<rect
-					x="20"
-					y="28"
-					width="40"
-					height="32"
-					rx="4"
-					fill="hsl({hue}, 30%, 42%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<rect
-					x="29"
-					y="14"
-					width="22"
-					height="16"
-					rx="3"
-					fill="hsl({hue}, 35%, 52%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<rect x="33" y="20" width="5" height="3" fill="#67e8f9" />
-				<rect x="42" y="20" width="5" height="3" fill="#67e8f9" />
-				<polygon points="40,34 46,42 40,50 34,42" fill="#38bdf8" />
-			{:else if arch === 'mech'}
-				<!-- Armored Mech / Siege Engine -->
-				<rect
-					x="18"
-					y="34"
-					width="44"
-					height="24"
-					rx="4"
-					fill="#64748b"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<rect
-					x="24"
-					y="22"
-					width="28"
-					height="14"
-					rx="2"
-					fill="hsl({hue}, 55%, 45%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<rect
-					x="48"
-					y="25"
-					width="20"
-					height="6"
-					rx="1"
-					fill="#94a3b8"
-					stroke="#0f172a"
-					stroke-width="1.5"
-				/>
-				<circle cx="26" cy="58" r="6" fill="#1e293b" stroke="#fbbf24" stroke-width="2" />
-				<circle cx="54" cy="58" r="6" fill="#1e293b" stroke="#fbbf24" stroke-width="2" />
-			{:else if arch === 'mage' || arch === 'undead'}
-				<!-- Hooded Caster / Undead with Glowing Orb -->
-				<path
-					d="M23 62 L29 34 L51 34 L57 62 Z"
-					fill={arch === 'undead' ? '#3b0764' : `hsl(${hue}, 60%, 38%)`}
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<path
-					d="M26 28 Q40 8 54 28 L51 36 H29 Z"
-					fill={arch === 'undead' ? '#1e1b4b' : `hsl(${hue}, 55%, 28%)`}
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<circle cx="36" cy="27" r="2" fill={arch === 'undead' ? '#4ade80' : '#67e8f9'} />
-				<circle cx="44" cy="27" r="2" fill={arch === 'undead' ? '#4ade80' : '#67e8f9'} />
-				<circle
-					cx="60"
-					cy="32"
-					r="5"
-					fill={arch === 'undead' ? '#4ade80' : '#38bdf8'}
-					stroke="#0f172a"
-					stroke-width="1.5"
-				/>
-			{:else if arch === 'demon'}
-				<!-- Horned Demon -->
-				<path d="M24 62 L29 34 L51 34 L56 62 Z" fill="#7f1d1d" stroke="#0f172a" stroke-width="2" />
-				<path
-					d="M28 18 Q20 8 24 4"
-					fill="none"
-					stroke="#1e293b"
-					stroke-width="3.5"
-					stroke-linecap="round"
-				/>
-				<path
-					d="M52 18 Q60 8 56 4"
-					fill="none"
-					stroke="#1e293b"
-					stroke-width="3.5"
-					stroke-linecap="round"
-				/>
-				<circle cx="40" cy="24" r="10" fill="#dc2626" stroke="#0f172a" stroke-width="2" />
-				<circle cx="36" cy="23" r="2" fill="#facc15" />
-				<circle cx="44" cy="23" r="2" fill="#facc15" />
-			{:else if arch === 'beast'}
-				<!-- Predator Beast / Wolf -->
-				<polygon
-					points="27,22 23,8 34,16"
-					fill="hsl({hue}, 50%, 42%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<polygon
-					points="53,22 57,8 46,16"
-					fill="hsl({hue}, 50%, 42%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<path
-					d="M24 62 L30 34 L50 34 L56 62 Z"
-					fill="hsl({hue}, 45%, 35%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<circle
-					cx="40"
-					cy="26"
-					r="11"
-					fill="hsl({hue}, 55%, 48%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<circle cx="35.5" cy="24" r="2" fill="#fef08a" />
-				<circle cx="44.5" cy="24" r="2" fill="#fef08a" />
-				<polygon points="37,31 40,35 43,31" fill="#f8fafc" />
-			{:else if arch === 'naga'}
-				<!-- Sea Naga / Murloc -->
-				<polygon points="28,16 40,6 52,16" fill="#2dd4bf" stroke="#0f172a" stroke-width="2" />
-				<path d="M25 62 L30 35 L50 35 L55 62 Z" fill="#0e7490" stroke="#0f172a" stroke-width="2" />
-				<circle cx="40" cy="25" r="10" fill="#14b8a6" stroke="#0f172a" stroke-width="2" />
-				<circle cx="36" cy="24" r="2.2" fill="#fef08a" />
-				<circle cx="44" cy="24" r="2.2" fill="#fef08a" />
-				<line x1="60" y1="60" x2="60" y2="18" stroke="#fb7185" stroke-width="2.5" />
-			{:else if arch === 'archer'}
-				<!-- Hooded Archer with Bow -->
-				<path
-					d="M25 62 L30 35 L50 35 L55 62 Z"
-					fill="hsl({hue}, 55%, 36%)"
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<circle cx="40" cy="25" r="9.5" fill="#fde68a" stroke="#0f172a" stroke-width="2" />
-				<path d="M29 22 Q40 10 51 22" fill="#065f46" stroke="#0f172a" stroke-width="2" />
-				<path d="M58 18 Q68 38 58 58" fill="none" stroke="#d97706" stroke-width="2.5" />
-				<line x1="58" y1="18" x2="58" y2="58" stroke="#e2e8f0" stroke-width="1" />
-			{:else}
-				<!-- Armored Knight / Warrior -->
-				<path
-					d="M23 62 L28 34 L52 34 L57 62 Z"
-					fill={teamColor}
-					stroke="#0f172a"
-					stroke-width="2"
-				/>
-				<circle cx="40" cy="24" r="10" fill="#cbd5e1" stroke="#0f172a" stroke-width="2" />
-				<rect x="33" y="21" width="14" height="4" rx="1" fill="#0f172a" />
-				<polygon points="36,14 40,6 44,14" fill="#fbbf24" />
-				<line
-					x1="60"
-					y1="56"
-					x2="60"
-					y2="20"
-					stroke="#e2e8f0"
-					stroke-width="3"
-					stroke-linecap="round"
-				/>
-			{/if}
-		</svg>
+		{#if unitDefinition}
+			<UnitSilhouette unit={unitDefinition} accentColor={teamColor} size={62} />
+		{:else}
+			<svg viewBox="0 0 80 80" class="w-14 h-14 portrait-float" aria-hidden="true">
+				<ellipse cx="40" cy="66" rx="22" ry="4.5" fill="#000" opacity="0.45" />
+				{#if arch === 'dragon'}
+					<!-- Wings + Horned Dragon Head -->
+					<path
+						d="M10 38 L28 24 L26 48 Z"
+						fill="hsl({hue}, 70%, 38%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<path
+						d="M70 38 L52 24 L54 48 Z"
+						fill="hsl({hue}, 70%, 38%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<path
+						d="M28 58 L33 34 L47 34 L52 58 Z"
+						fill="hsl({hue}, 65%, 32%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<polygon points="30,22 23,10 35,18" fill="#fef08a" stroke="#0f172a" stroke-width="1.5" />
+					<polygon points="50,22 57,10 45,18" fill="#fef08a" stroke="#0f172a" stroke-width="1.5" />
+					<circle
+						cx="40"
+						cy="27"
+						r="11"
+						fill="hsl({hue}, 75%, 48%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<circle cx="36" cy="26" r="2" fill="#fef08a" />
+					<circle cx="44" cy="26" r="2" fill="#fef08a" />
+				{:else if arch === 'golem'}
+					<!-- Heavy Angular Stone/Crystal Golem -->
+					<rect
+						x="20"
+						y="28"
+						width="40"
+						height="32"
+						rx="4"
+						fill="hsl({hue}, 30%, 42%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<rect
+						x="29"
+						y="14"
+						width="22"
+						height="16"
+						rx="3"
+						fill="hsl({hue}, 35%, 52%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<rect x="33" y="20" width="5" height="3" fill="#67e8f9" />
+					<rect x="42" y="20" width="5" height="3" fill="#67e8f9" />
+					<polygon points="40,34 46,42 40,50 34,42" fill="#38bdf8" />
+				{:else if arch === 'mech'}
+					<!-- Armored Mech / Siege Engine -->
+					<rect
+						x="18"
+						y="34"
+						width="44"
+						height="24"
+						rx="4"
+						fill="#64748b"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<rect
+						x="24"
+						y="22"
+						width="28"
+						height="14"
+						rx="2"
+						fill="hsl({hue}, 55%, 45%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<rect
+						x="48"
+						y="25"
+						width="20"
+						height="6"
+						rx="1"
+						fill="#94a3b8"
+						stroke="#0f172a"
+						stroke-width="1.5"
+					/>
+					<circle cx="26" cy="58" r="6" fill="#1e293b" stroke="#fbbf24" stroke-width="2" />
+					<circle cx="54" cy="58" r="6" fill="#1e293b" stroke="#fbbf24" stroke-width="2" />
+				{:else if arch === 'mage' || arch === 'undead'}
+					<!-- Hooded Caster / Undead with Glowing Orb -->
+					<path
+						d="M23 62 L29 34 L51 34 L57 62 Z"
+						fill={arch === 'undead' ? '#3b0764' : `hsl(${hue}, 60%, 38%)`}
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<path
+						d="M26 28 Q40 8 54 28 L51 36 H29 Z"
+						fill={arch === 'undead' ? '#1e1b4b' : `hsl(${hue}, 55%, 28%)`}
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<circle cx="36" cy="27" r="2" fill={arch === 'undead' ? '#4ade80' : '#67e8f9'} />
+					<circle cx="44" cy="27" r="2" fill={arch === 'undead' ? '#4ade80' : '#67e8f9'} />
+					<circle
+						cx="60"
+						cy="32"
+						r="5"
+						fill={arch === 'undead' ? '#4ade80' : '#38bdf8'}
+						stroke="#0f172a"
+						stroke-width="1.5"
+					/>
+				{:else if arch === 'demon'}
+					<!-- Horned Demon -->
+					<path
+						d="M24 62 L29 34 L51 34 L56 62 Z"
+						fill="#7f1d1d"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<path
+						d="M28 18 Q20 8 24 4"
+						fill="none"
+						stroke="#1e293b"
+						stroke-width="3.5"
+						stroke-linecap="round"
+					/>
+					<path
+						d="M52 18 Q60 8 56 4"
+						fill="none"
+						stroke="#1e293b"
+						stroke-width="3.5"
+						stroke-linecap="round"
+					/>
+					<circle cx="40" cy="24" r="10" fill="#dc2626" stroke="#0f172a" stroke-width="2" />
+					<circle cx="36" cy="23" r="2" fill="#facc15" />
+					<circle cx="44" cy="23" r="2" fill="#facc15" />
+				{:else if arch === 'beast'}
+					<!-- Predator Beast / Wolf -->
+					<polygon
+						points="27,22 23,8 34,16"
+						fill="hsl({hue}, 50%, 42%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<polygon
+						points="53,22 57,8 46,16"
+						fill="hsl({hue}, 50%, 42%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<path
+						d="M24 62 L30 34 L50 34 L56 62 Z"
+						fill="hsl({hue}, 45%, 35%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<circle
+						cx="40"
+						cy="26"
+						r="11"
+						fill="hsl({hue}, 55%, 48%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<circle cx="35.5" cy="24" r="2" fill="#fef08a" />
+					<circle cx="44.5" cy="24" r="2" fill="#fef08a" />
+					<polygon points="37,31 40,35 43,31" fill="#f8fafc" />
+				{:else if arch === 'naga'}
+					<!-- Sea Naga / Murloc -->
+					<polygon points="28,16 40,6 52,16" fill="#2dd4bf" stroke="#0f172a" stroke-width="2" />
+					<path
+						d="M25 62 L30 35 L50 35 L55 62 Z"
+						fill="#0e7490"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<circle cx="40" cy="25" r="10" fill="#14b8a6" stroke="#0f172a" stroke-width="2" />
+					<circle cx="36" cy="24" r="2.2" fill="#fef08a" />
+					<circle cx="44" cy="24" r="2.2" fill="#fef08a" />
+					<line x1="60" y1="60" x2="60" y2="18" stroke="#fb7185" stroke-width="2.5" />
+				{:else if arch === 'archer'}
+					<!-- Hooded Archer with Bow -->
+					<path
+						d="M25 62 L30 35 L50 35 L55 62 Z"
+						fill="hsl({hue}, 55%, 36%)"
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<circle cx="40" cy="25" r="9.5" fill="#fde68a" stroke="#0f172a" stroke-width="2" />
+					<path d="M29 22 Q40 10 51 22" fill="#065f46" stroke="#0f172a" stroke-width="2" />
+					<path d="M58 18 Q68 38 58 58" fill="none" stroke="#d97706" stroke-width="2.5" />
+					<line x1="58" y1="18" x2="58" y2="58" stroke="#e2e8f0" stroke-width="1" />
+				{:else}
+					<!-- Armored Knight / Warrior -->
+					<path
+						d="M23 62 L28 34 L52 34 L57 62 Z"
+						fill={teamColor}
+						stroke="#0f172a"
+						stroke-width="2"
+					/>
+					<circle cx="40" cy="24" r="10" fill="#cbd5e1" stroke="#0f172a" stroke-width="2" />
+					<rect x="33" y="21" width="14" height="4" rx="1" fill="#0f172a" />
+					<polygon points="36,14 40,6 44,14" fill="#fbbf24" />
+					<line
+						x1="60"
+						y1="56"
+						x2="60"
+						y2="20"
+						stroke="#e2e8f0"
+						stroke-width="3"
+						stroke-linecap="round"
+					/>
+				{/if}
+			</svg>
+		{/if}
 		<span class="text-[8.5px] font-bold uppercase truncate max-w-[104px] text-slate-300 -mt-1">
 			{selectedUnit.team === 'neutral' ? 'Бос' : selectedUnit.attackType}
 		</span>

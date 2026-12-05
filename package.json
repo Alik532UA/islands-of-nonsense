@@ -1,6 +1,6 @@
 {
 	"name": "islands-of-nonsense",
-	"version": "0.1.319",
+	"version": "0.1.320",
 	"private": true,
 	"type": "module",
 	"engines": {
@@ -23,6 +23,7 @@
 		"test:e2e": "playwright test",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
+		"review:silhouettes": "node scripts/review-silhouettes.mjs",
 		"check:i18n": "node scripts/check-i18n.mjs",
 		"check:tests": "node scripts/check-test-discovery.mjs",
 		"rules:stamp": "node scripts/rules-stamp.mjs",

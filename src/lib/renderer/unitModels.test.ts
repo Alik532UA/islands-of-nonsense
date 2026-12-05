@@ -47,4 +47,28 @@ describe('UNIT-MODELS-UNIQUENESS: Every unit has a unique 2.5D visual model with
 		});
 		expect(sampleA.signature).not.toBe(sampleB.signature);
 	});
+
+	it('uses name-specific silhouettes for the visually ambiguous examples', () => {
+		const byName = (name: string) => {
+			const definition = unitsJson.find((unit) => unit.name === name);
+			expect(definition).toBeDefined();
+			return definition ? UNIT_VISUAL_SPECS[definition.id] : undefined;
+		};
+
+		const skeleton = byName('Скелет-воїн');
+		expect(skeleton?.headgear).toBe('skull');
+		expect(skeleton?.accentHex).toBe(0xcbd5e1);
+
+		const trollHunter = byName('Троль-мисливець');
+		expect(trollHunter?.archetype).toBe('ranger');
+		expect(trollHunter?.weapon).toBe('longbow');
+
+		const trollBerserker = byName('Троль-Берсерк');
+		expect(trollBerserker?.archetype).toBe('warrior');
+		expect(trollBerserker?.weapon).toBe('twin_axe');
+
+		const infernal = byName('Інфернал');
+		expect(infernal?.archetype).toBe('colossus');
+		expect(infernal?.accentHex).toBe(0xef4444);
+	});
 });

@@ -19,6 +19,13 @@ describe('Assets Showcase Route (/assets-showcase)', () => {
 		expect(src).toContain('drawRaceWorkerModel');
 		expect(src).toContain('drawIndividualBuildingModel');
 		expect(src).toContain('renderUniqueUnitModel');
+		expect(src).toContain("import UnitSilhouette from '$lib/components/ui/UnitSilhouette.svelte';");
+		expect(src).toContain('assets-showcase-tab-silhouettes');
+		expect(src).toContain('<UnitSilhouette');
+		expect(src).toContain("type ShowcaseGraphicsTab = '2.5d' | 'hd-webp' | 'silhouettes'");
+		expect(src).toContain("graphicsTab = 'silhouettes'");
+		expect(src).toContain("if (graphicsTab === 'silhouettes') graphicsTab = '2.5d'");
+		expect(src).not.toMatch(/showSilhouettes\s*=\s*(true|false)/);
 		expect(src).toContain('WEST_CASTLE_STAGE_URLS');
 		expect(src).toContain('EAST_CASTLE_STAGE_URLS');
 		expect(src).toContain('data-testid="assets-showcase-autoplay-voices-btn"');

@@ -5,9 +5,11 @@ import path from 'node:path';
 describe('RadialMenu & UnitSilhouette Visual Architecture', () => {
 	const radialMenuPath = path.resolve('src/lib/components/RadialMenu.svelte');
 	const silhouettePath = path.resolve('src/lib/components/ui/UnitSilhouette.svelte');
+	const registryPath = path.resolve('src/lib/engine/unitVisuals.ts');
 
 	const radialMenuSrc = readFileSync(radialMenuPath, 'utf8');
 	const silhouetteSrc = readFileSync(silhouettePath, 'utf8');
+	const registrySrc = readFileSync(registryPath, 'utf8');
 
 	it('implements all 7 unit archetypes and 6 structure silhouettes in UnitSilhouette', () => {
 		const unitKinds = ['flyer', 'siege', 'caster', 'ranger', 'colossus', 'beast', 'warrior'];
@@ -15,30 +17,29 @@ describe('RadialMenu & UnitSilhouette Visual Architecture', () => {
 
 		for (const kind of [...unitKinds, ...buildingKinds]) {
 			expect(
-				silhouetteSrc.includes(`'${kind}'`),
+				silhouetteSrc.includes(`'${kind}'`) || registrySrc.includes(`| '${kind}'`),
 				`UnitSilhouette must declare kind '${kind}'`
 			).toBe(true);
 		}
 
 		// Archetype classification branches matching unitRenderer.ts
-		expect(silhouetteSrc).toContain("if (unit.flying) return 'flyer'");
-		expect(silhouetteSrc).toContain("if (unit.attack_type === 'siege') return 'siege'");
-		expect(silhouetteSrc).toContain("unit.attack_type === 'magic' || hasCasterSpell");
-		expect(silhouetteSrc).toContain("unit.attack_type === 'pierce' || (unit.range ?? 0) > 200");
-		expect(silhouetteSrc).toContain(
-			"unit.armor_type === 'fort' || unit.armor_type === 'large' || unit.hp >= 800"
+		expect(registrySrc).toContain("if (unit.flying) return 'flyer'");
+		expect(registrySrc).toContain("if (unit.attack_type === 'siege') return 'siege'");
+		expect(registrySrc).toContain("if (unit.attack_type === 'magic') return 'caster'");
+		expect(registrySrc).toContain(
+			"if (unit.attack_type === 'pierce' || (unit.range ?? 0) > 200) return 'ranger'"
 		);
-		expect(silhouetteSrc).toContain("return 'beast'");
-		expect(silhouetteSrc).toContain("return 'warrior'");
+		expect(registrySrc).toContain("return 'colossus'");
+		expect(registrySrc).toContain("return 'warrior'");
 
 		// Special structure branches
-		expect(silhouetteSrc).toContain("building?.specialType === 'shop'");
-		expect(silhouetteSrc).toContain("building?.specialType === 'forge'");
-		expect(silhouetteSrc).toContain("building?.specialType === 'commander'");
-		expect(silhouetteSrc).toContain(
+		expect(registrySrc).toContain("building?.specialType === 'shop'");
+		expect(registrySrc).toContain("building?.specialType === 'forge'");
+		expect(registrySrc).toContain("building?.specialType === 'commander'");
+		expect(registrySrc).toContain(
 			"building?.id === 'h008' || building?.specialType === 'treasure'"
 		);
-		expect(silhouetteSrc).toContain("building?.specialType === 'tower'");
+		expect(registrySrc).toContain("building?.specialType === 'tower'");
 	});
 
 	it('renders UnitSilhouette previews and Coins/TreePine resource badges inside RadialMenu', () => {
