@@ -98,12 +98,12 @@ describe('Point 10: Authentic WC3 Ambient Audio Cues and Voice Alerts', () => {
 				createBiquadFilter = createFilterSpy;
 			}
 
-			// Provide mock to window
-			const originalWindow = global.window;
-			// eslint-disable-next-line @typescript-eslint/no-explicit-any
-			(global as any).window = {
-				AudioContext: MockAudioContext
-			};
+			const originalWindow = globalThis.window;
+			Object.defineProperty(globalThis, 'window', {
+				value: { AudioContext: MockAudioContext },
+				configurable: true,
+				writable: true
+			});
 
 			try {
 				const svc = new SoundService();
