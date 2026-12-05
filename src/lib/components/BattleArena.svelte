@@ -2923,7 +2923,7 @@
 	{#snippet touchControls()}
 		<!-- Viewport & Help Controls under minimap (WCAG 44px touch target) -->
 		<div
-			class="flex items-center gap-1 select-none touch-manipulation min-w-[44px] min-h-[44px]"
+			class="flex items-center gap-1.5 select-none touch-manipulation"
 			data-testid="arena-touch-controls"
 		>
 			<button
@@ -2932,12 +2932,12 @@
 					const nz = Math.min(1.5, zoom + 0.15);
 					renderer?.setCamera(cameraX, cameraY, nz);
 				}}
-				class="w-6 h-6 rounded bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
+				class="min-w-[44px] min-h-[44px] rounded-lg bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
 				title={t('arena.zoomInTitle')}
 				aria-label={t('arena.zoomInAria')}
 				data-testid="arena-zoom-in"
 			>
-				<UiIcon name="zoomIn" class="w-3.5 h-3.5" />
+				<UiIcon name="zoomIn" class="w-4 h-4" />
 			</button>
 			<button
 				type="button"
@@ -2945,12 +2945,12 @@
 					const nz = Math.max(0.4, zoom - 0.15);
 					renderer?.setCamera(cameraX, cameraY, nz);
 				}}
-				class="w-6 h-6 rounded bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
+				class="min-w-[44px] min-h-[44px] rounded-lg bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
 				title={t('arena.zoomOutTitle')}
 				aria-label={t('arena.zoomOutAria')}
 				data-testid="arena-zoom-out"
 			>
-				<UiIcon name="zoomOut" class="w-3.5 h-3.5" />
+				<UiIcon name="zoomOut" class="w-4 h-4" />
 			</button>
 			<button
 				type="button"
@@ -2958,22 +2958,22 @@
 					const activeCastle = sim.castles[controlledPlayer.team];
 					renderer?.setCamera(activeCastle.x, activeCastle.y);
 				}}
-				class="w-6 h-6 rounded bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
+				class="min-w-[44px] min-h-[44px] rounded-lg bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
 				title={t('arena.centerCastle')}
 				aria-label={t('arena.centerCastle')}
 				data-testid="arena-center-base"
 			>
-				<UiIcon name="compass" class="w-3.5 h-3.5" />
+				<UiIcon name="compass" class="w-4 h-4" />
 			</button>
 			<button
 				type="button"
 				onclick={() => (isHelpOpen = true)}
-				class="w-6 h-6 rounded bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
+				class="min-w-[44px] min-h-[44px] rounded-lg bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
 				title={t('arena.hotkeysTitle')}
 				aria-label={t('arena.hotkeysAria')}
 				data-testid="arena-help-btn"
 			>
-				<UiIcon name="helpCircle" class="w-3.5 h-3.5" />
+				<UiIcon name="helpCircle" class="w-4 h-4" />
 			</button>
 		</div>
 	{/snippet}

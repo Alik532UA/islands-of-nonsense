@@ -227,6 +227,7 @@
 		let stopBeat = () => {};
 		let stopWatchRoom = () => {};
 		let stopChat = () => {};
+		let initChatTimer: ReturnType<typeof setTimeout> | null = null;
 		let active = true;
 
 		void identity.load(settings.locale);
@@ -369,7 +370,7 @@
 						}, 2600);
 					}
 				});
-				setTimeout(() => {
+				initChatTimer = setTimeout(() => {
 					initialChatLoaded = true;
 				}, 600);
 			} catch (err) {
@@ -381,6 +382,14 @@
 
 		return () => {
 			active = false;
+			if (initChatTimer) {
+				clearTimeout(initChatTimer);
+				initChatTimer = null;
+			}
+			if (emoteTimer) {
+				clearTimeout(emoteTimer);
+				emoteTimer = null;
+			}
 			stopChat();
 			stopWatchRoom();
 			stopBeat();
