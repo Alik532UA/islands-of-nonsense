@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
-import type { Graphics } from 'pixi.js';
+import { describe, it, expect } from 'vitest';
+import { Graphics } from 'pixi.js';
 import unitsJson from '../data/units.json';
 import type { Unit } from '../engine/types';
 import { UNIT_VISUAL_SPECS, getUnitVisualSpec, renderUniqueUnitModel } from './unitModels';
@@ -75,8 +75,7 @@ describe('UNIT-MODELS-UNIQUENESS: Every unit has a unique 2.5D visual model with
 	});
 
 	it('renders the identity silhouette in the Pixi battlefield path when DOM is available', () => {
-		const svg = vi.fn();
-		const graphics = { svg } as unknown as Graphics;
+		const graphics = new Graphics();
 		const unit = {
 			instanceId: 'u-n017',
 			defId: 'n017',
@@ -109,14 +108,10 @@ describe('UNIT-MODELS-UNIQUENESS: Every unit has a unique 2.5D visual model with
 			buffs: []
 		} satisfies Unit;
 
-		vi.stubGlobal('document', {});
-		try {
-			renderUniqueUnitModel(graphics, unit, 0x2563eb, false, 100, 1, 0, 1, (hex) => hex);
-		} finally {
-			vi.unstubAllGlobals();
-		}
-
-		expect(svg).toHaveBeenCalledOnce();
-		expect(svg.mock.calls[0][0]).toContain('translate(100 100)');
+		renderUniqueUnitModel(graphics, unit, 0x2563eb, false, 100, 1, 0, 1, (hex) => hex);
+		expect(graphics.context.instructions.length).toBeGreaterThan(10);
+		expect(graphics.context.instructions.some((instruction) => instruction.action === 'fill')).toBe(
+			true
+		);
 	});
 });

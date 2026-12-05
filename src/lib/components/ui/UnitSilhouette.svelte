@@ -9,11 +9,32 @@
 
 	// Compact vector specs ('@' resolves to accentColor) to minimize compiled Svelte template size
 	// Shape tuple: [kind, args..., fill, stroke, strokeWidth, fillOpacity]
-	type PathSpec = ['p', string, string?, string?, number?, number?];
-	type CircleSpec = ['c', number, number, number, string?, string?, number?, number?];
-	type EllipseSpec = ['e', number, number, number, number, string?, string?, number?, number?];
-	type RectSpec = ['r', number, number, number, number, number, string?, string?, number?, number?];
-	type ShapeSpec = PathSpec | CircleSpec | EllipseSpec | RectSpec;
+	export type PathSpec = ['p', string, string?, string?, number?, number?];
+	export type CircleSpec = ['c', number, number, number, string?, string?, number?, number?];
+	export type EllipseSpec = [
+		'e',
+		number,
+		number,
+		number,
+		number,
+		string?,
+		string?,
+		number?,
+		number?
+	];
+	export type RectSpec = [
+		'r',
+		number,
+		number,
+		number,
+		number,
+		number,
+		string?,
+		string?,
+		number?,
+		number?
+	];
+	export type ShapeSpec = PathSpec | CircleSpec | EllipseSpec | RectSpec;
 
 	const D = '#090d16';
 	const SILHOUETTES: Record<SilhouetteKind, ReadonlyArray<ShapeSpec>> = {
@@ -1080,7 +1101,7 @@
 			['p', 'M27 13C35 18 36 28 31 34M31 23L34 25M32 28L34 30', undefined, '#e0f2fe', 1.4]
 		],
 		tauren: [
-			['p', 'M10 18L18 13L28 18L31 33H9Z', '#78350f', D, 1.5],
+			['p', 'M10 18L18 13L28 18L31 33H9Z', '@', D, 1.5],
 			['p', 'M12 13L5 10L6 20L14 18ZM28 13L35 10L34 20L26 18Z', '#fef3c7', D, 1.2],
 			['p', 'M14 12C14 5 27 5 27 12L24 18H16Z', '#b45309', D, 1.2],
 			['p', 'M17 15H23L21 20H19Z', '#f1d3bb', D, 0.9],
@@ -1345,6 +1366,10 @@
 			['c', 20, 18, 2.7, '#38bdf8', '#ffffff', 0.9]
 		]
 	};
+
+	export function getUnitSilhouetteShapes(kind: SilhouetteKind): ReadonlyArray<ShapeSpec> {
+		return SILHOUETTES[kind];
+	}
 
 	function shapeSvg(shape: ShapeSpec, accentColor: string): string {
 		const color = (value?: string) => (value === '@' ? accentColor : (value ?? 'none'));

@@ -2,8 +2,179 @@ import type { Graphics } from 'pixi.js';
 import unitsJson from '../data/units.json';
 import type { Unit } from '../engine/types';
 import { getUnitVisualProfile, type SilhouetteKind } from '../engine/unitVisuals';
-import { buildUnitSilhouetteSvg } from '../components/ui/UnitSilhouette.svelte';
+import { getUnitSilhouetteShapes, type ShapeSpec } from '../components/ui/UnitSilhouette.svelte';
 import { rc, rr, ci, el, pg, ln } from './gfx';
+
+function silhouetteColor(value: string | undefined, accentHex: number): number | undefined {
+	if (!value || value === 'none') return undefined;
+	return parseInt(
+		(value === '@' ? `#${accentHex.toString(16).padStart(6, '0')}` : value).slice(1),
+		16
+	);
+}
+
+function drawSilhouettePath(
+	g: Graphics,
+	path: string,
+	x: number,
+	y: number,
+	scale: number,
+	direction: number
+): void {
+	const pointX = (value: number) => x + direction * scale * (value - 20);
+	const pointY = (value: number) => y + scale * (value - 31);
+	let currentX = 0;
+	let currentY = 0;
+	let startX = 0;
+	let startY = 0;
+
+	g.beginPath();
+	for (const match of path.matchAll(/([MLHVQCAZ])([^MLHVQCAZ]*)/g)) {
+		const command = match[1];
+		const values = (match[2].match(/-?\d*\.?\d+/g) ?? []).map(Number);
+		if (command === 'Z') {
+			g.lineTo(pointX(startX), pointY(startY));
+			currentX = startX;
+			currentY = startY;
+			continue;
+		}
+
+		const step =
+			command === 'C'
+				? 6
+				: command === 'A'
+					? 7
+					: command === 'Q'
+						? 4
+						: command === 'M' || command === 'L'
+							? 2
+							: 1;
+		for (let index = 0; index < values.length; index += step) {
+			if (command === 'M' || command === 'L') {
+				currentX = values[index];
+				currentY = values[index + 1];
+				if (command === 'M' && index === 0) {
+					g.moveTo(pointX(currentX), pointY(currentY));
+					startX = currentX;
+					startY = currentY;
+				} else {
+					g.lineTo(pointX(currentX), pointY(currentY));
+				}
+			} else if (command === 'H') {
+				currentX = values[index];
+				g.lineTo(pointX(currentX), pointY(currentY));
+			} else if (command === 'V') {
+				currentY = values[index];
+				g.lineTo(pointX(currentX), pointY(currentY));
+			} else if (command === 'Q') {
+				const endX = pointX(values[index + 2]);
+				const endY = pointY(values[index + 3]);
+				if (typeof g.quadraticCurveTo === 'function') {
+					g.quadraticCurveTo(pointX(values[index]), pointY(values[index + 1]), endX, endY);
+				} else {
+					g.lineTo(endX, endY);
+				}
+				currentX = values[index + 2];
+				currentY = values[index + 3];
+			} else if (command === 'C') {
+				const endX = pointX(values[index + 4]);
+				const endY = pointY(values[index + 5]);
+				if (typeof g.bezierCurveTo === 'function') {
+					g.bezierCurveTo(
+						pointX(values[index]),
+						pointY(values[index + 1]),
+						pointX(values[index + 2]),
+						pointY(values[index + 3]),
+						endX,
+						endY
+					);
+				} else {
+					g.lineTo(endX, endY);
+				}
+				currentX = values[index + 4];
+				currentY = values[index + 5];
+			} else if (command === 'A') {
+				const sweepFlag = direction < 0 ? 1 - values[index + 4] : values[index + 4];
+				const endX = pointX(values[index + 5]);
+				const endY = pointY(values[index + 6]);
+				if (typeof g.arcToSvg === 'function') {
+					g.arcToSvg(
+						Math.abs(values[index]) * scale,
+						Math.abs(values[index + 1]) * scale,
+						values[index + 2] * direction,
+						values[index + 3],
+						sweepFlag,
+						endX,
+						endY
+					);
+				} else {
+					g.lineTo(endX, endY);
+				}
+				currentX = values[index + 5];
+				currentY = values[index + 6];
+			}
+		}
+	}
+}
+
+function drawUnitSilhouette(
+	g: Graphics,
+	kind: SilhouetteKind,
+	accentHex: number,
+	x: number,
+	y: number,
+	scale: number,
+	direction: number
+): void {
+	const pointX = (value: number) => x + direction * scale * (value - 20);
+	const pointY = (value: number) => y + scale * (value - 31);
+	const stroke = (
+		shape: ShapeSpec,
+		colorIndex: number,
+		widthIndex: number,
+		opacityIndex?: number
+	) => {
+		const color = silhouetteColor(shape[colorIndex] as string | undefined, accentHex);
+		const width = Number(shape[widthIndex] ?? 0);
+		if (color !== undefined && width > 0) {
+			g.stroke({
+				color,
+				width: width * scale,
+				alpha: opacityIndex === undefined ? 1 : Number(shape[opacityIndex] ?? 1)
+			});
+		}
+	};
+	const fill = (shape: ShapeSpec, colorIndex: number, opacityIndex: number) => {
+		const color = silhouetteColor(shape[colorIndex] as string | undefined, accentHex);
+		if (color !== undefined) {
+			g.fill({ color, alpha: Number(shape[opacityIndex] ?? 1) });
+		}
+	};
+
+	ci(g, x, y + scale * 3.5, scale * 11, 0x000000, undefined, 0.45);
+	for (const shape of getUnitSilhouetteShapes(kind)) {
+		if (shape[0] === 'p') {
+			drawSilhouettePath(g, shape[1], x, y, scale, direction);
+			fill(shape, 2, 5);
+			stroke(shape, 3, 4, 5);
+		} else if (shape[0] === 'c') {
+			g.circle(pointX(shape[1]), pointY(shape[2]), shape[3] * scale);
+			fill(shape, 4, 7);
+			stroke(shape, 5, 6, 7);
+		} else if (shape[0] === 'e') {
+			g.ellipse(pointX(shape[1]), pointY(shape[2]), shape[3] * scale, shape[4] * scale);
+			fill(shape, 5, 8);
+			stroke(shape, 6, 7, 8);
+		} else {
+			const width = shape[3] * scale;
+			const height = shape[4] * scale;
+			const left = direction > 0 ? pointX(shape[1]) : pointX(shape[1] + shape[3]);
+			g.roundRect(left, pointY(shape[2]), width, height, shape[5] * scale);
+			fill(shape, 6, 9);
+			stroke(shape, 7, 8, 9);
+		}
+	}
+}
 
 export type UnitArchetype =
 	'flyer' | 'siege' | 'caster' | 'ranger' | 'colossus' | 'beast' | 'warrior';
@@ -1287,18 +1458,29 @@ export function renderUniqueUnitModel(
 		hp: u.maxHp,
 		range: u.range
 	});
-	const silhouetteAccent =
-		silhouette.identityAccent ?? `#${unitColor.toString(16).padStart(6, '0')}`;
-	if (useIdentitySilhouette && typeof document !== 'undefined') {
-		g.svg(
-			buildUnitSilhouetteSvg(
-				silhouette.silhouette,
-				silhouetteAccent,
-				ux,
-				renderY,
-				(r * 2.35) / 40,
-				dir
-			)
+	const silhouetteAccentHex = silhouette.identityAccent
+		? parseInt(silhouette.identityAccent.slice(1), 16)
+		: unitColor;
+	if (useIdentitySilhouette) {
+		if (spec.archetype === 'ranger') {
+			const bowX = ux + dir * r * 0.35;
+			const bowRadius = r * 0.78;
+			const spread = Math.PI / 2.4;
+			const start = dir > 0 ? -spread : Math.PI - spread;
+			const end = dir > 0 ? spread : Math.PI + spread;
+			g.beginPath();
+			g.arc(bowX, renderY, bowRadius, start, end, false);
+			g.stroke({ color: spec.accentHex, width: 1.8 });
+			ln(g, [ux - dir * r * 0.15, renderY, ux + dir * r * 1.05, renderY], spec.trimHex, 1.4);
+		}
+		drawUnitSilhouette(
+			g,
+			silhouette.silhouette,
+			silhouetteAccentHex,
+			ux,
+			renderY,
+			(r * 2.35) / 40,
+			dir
 		);
 		return;
 	}
