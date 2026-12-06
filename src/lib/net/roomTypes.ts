@@ -190,6 +190,7 @@ export interface RoomTransport {
 		onGone?: (why: GoneReason) => void
 	): () => void;
 	append(move: Move): Promise<boolean>;
+	paceOutbound?: () => Promise<void>;
 	fetchMoves?: () => Promise<Move[]>;
 	setStatus(status: RoomStatus, roster?: RosterEntry[], config?: RoomConfig): Promise<void>;
 	touch(): Promise<void>;

@@ -65,6 +65,7 @@ function splitReplaySegments(moves: readonly Move[]): ReplaySegment[] {
 
 export async function replayMovesAsync(options: AsyncReplayOptions): Promise<boolean> {
 	const segments = splitReplaySegments(options.moves);
+	const initialTick = options.sim.tick;
 	let completedEstimate = 0;
 	const progressTarget = Math.max(
 		1,
@@ -73,7 +74,9 @@ export async function replayMovesAsync(options: AsyncReplayOptions): Promise<boo
 				index === segments.length - 1 && options.minFinalTargetTick > 0
 					? options.minFinalTargetTick
 					: segment.targetTick;
-			return total + Math.min(target, MAX_CATCHUP_TICKS);
+			const clamped = Math.min(target, MAX_CATCHUP_TICKS);
+			const segmentStart = index === 0 ? Math.min(initialTick, clamped) : 0;
+			return total + Math.max(0, clamped - segmentStart);
 		}, 0)
 	);
 	options.onProgress(0);

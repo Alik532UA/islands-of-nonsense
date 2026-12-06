@@ -66,7 +66,7 @@ export class SpatialHashGrid {
 	}
 
 	/**
-	 * Finds closest enemy unit in radius.
+	 * Finds closest enemy unit in radius using a zero-allocation cell scan.
 	 * IMPORTANT: If myLane is provided, units on other lanes are STRICTLY IGNORED!
 	 */
 	public findClosestEnemy(
@@ -77,26 +77,36 @@ export class SpatialHashGrid {
 		myLane?: Lane,
 		canHitAir = false
 	): Unit | null {
-		const candidates = this.queryRadius(x, y, radius, (u) => {
-			if (u.team === myTeam) return false;
-			if (myLane && u.lane !== myLane) return false; // Strictly separate lanes
-			if (u.flying && !canHitAir) return false;
-			return true;
-		});
-
-		if (candidates.length === 0) return null;
+		const r2 = radius * radius;
+		const minX = Math.floor((x - radius) / this.cellSize) + 1000;
+		const maxX = Math.floor((x + radius) / this.cellSize) + 1000;
+		const minY = Math.floor((y - radius) / this.cellSize) + 1000;
+		const maxY = Math.floor((y + radius) / this.cellSize) + 1000;
 
 		let closest: Unit | null = null;
 		let closestDistSq = Infinity;
 
-		for (let i = 0; i < candidates.length; i++) {
-			const u = candidates[i];
-			const dx = u.x - x;
-			const dy = u.y - y;
-			const distSq = dx * dx + dy * dy;
-			if (distSq < closestDistSq) {
-				closestDistSq = distSq;
-				closest = u;
+		for (let cx = minX; cx <= maxX; cx++) {
+			for (let cy = minY; cy <= maxY; cy++) {
+				const key = (cy << 14) | (cx & 0x3fff);
+				const cell = this.cells.get(key);
+				if (!cell) continue;
+
+				for (let i = 0; i < cell.length; i++) {
+					const u = cell[i];
+					if (u.state === 'DYING' || u.state === 'DEAD') continue;
+					if (u.team === myTeam) continue;
+					if (myLane && u.lane !== myLane) continue;
+					if (u.flying && !canHitAir) continue;
+
+					const dx = u.x - x;
+					const dy = u.y - y;
+					const distSq = dx * dx + dy * dy;
+					if (distSq <= r2 && distSq < closestDistSq) {
+						closestDistSq = distSq;
+						closest = u;
+					}
+				}
 			}
 		}
 

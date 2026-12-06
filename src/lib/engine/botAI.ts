@@ -102,6 +102,16 @@ export class BotAI {
 		return { team: this.team, slot: this.player?.slot, decisionTimer: this.decisionTimer };
 	}
 
+	/**
+	 * Restores BotAI internal timer and rebinds its PlayerState reference after a snapshot restore.
+	 */
+	public restoreSnapshotState(decisionTimer: number, player?: PlayerState): void {
+		this.decisionTimer = decisionTimer;
+		if (player) {
+			this.player = player;
+		}
+	}
+
 	public update(dt: number): void {
 		if (this.sim.winner) return;
 		this.decisionTimer -= dt;

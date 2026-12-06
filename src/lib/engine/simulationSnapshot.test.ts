@@ -1,0 +1,105 @@
+import { describe, it, expect } from 'vitest';
+import { Simulation } from './simulation';
+import { computeSimStateChecksum } from '$lib/net/simulationChecksum';
+
+describe('Simulation Snapshot & SpatialHashGrid Parity', () => {
+	it('restores mid-battle simulation state with bit-identical determinism over subsequent ticks', () => {
+		const continuous = new Simulation({
+			botDifficulty: 30,
+			startGold: 1200,
+			seed: 4242,
+			teamSize: 2,
+			autoStepBots: true,
+			isRunning: true
+		});
+		const restored = new Simulation({
+			botDifficulty: 30,
+			startGold: 1200,
+			seed: 4242,
+			teamSize: 2,
+			autoStepBots: true,
+			isRunning: true
+		});
+
+		continuous.build('west', 'h000', 25, 20, undefined, continuous.players.west);
+		continuous.build('east', 'h029', 25, 20, undefined, continuous.players.east);
+
+		for (let i = 0; i < 1800; i++) {
+			continuous.step(1 / 60);
+		}
+		expect(continuous.tick).toBe(1800);
+		expect(continuous.units.length).toBeGreaterThan(0);
+
+		const snap = continuous.exportSnapshot();
+		restored.restoreSnapshot(snap);
+		expect(computeSimStateChecksum(restored)).toBe(computeSimStateChecksum(continuous));
+
+		// Mutate continuous further; snapshot must stay isolated and deterministic from tick 1800
+		continuous.upgradeForge('west', 'attack', continuous.players.west);
+		restored.upgradeForge('west', 'attack', restored.players.west);
+		continuous.fireCastleCannon('west', 'long', continuous.players.west);
+		restored.fireCastleCannon('west', 'long', restored.players.west);
+
+		for (let i = 0; i < 600; i++) {
+			continuous.step(1 / 60);
+			restored.step(1 / 60);
+		}
+
+		expect(restored.tick).toBe(2400);
+		expect(computeSimStateChecksum(restored)).toBe(computeSimStateChecksum(continuous));
+	});
+
+	it('respects lane isolation, air filtering, and nearest-distance tie-breaking in SpatialHashGrid.findClosestEnemy', () => {
+		const sim = new Simulation({
+			botDifficulty: 0,
+			startGold: 500,
+			seed: 777,
+			isRunning: true
+		});
+		const grid = sim.spatialGrid;
+		grid.clear();
+
+		const mkUnit = (
+			id: string,
+			team: 'west' | 'east',
+			lane: 'top' | 'mid' | 'bottom',
+			x: number,
+			y: number,
+			flying = false
+		) =>
+			({
+				instanceId: id,
+				defId: 'hfoo',
+				name: id,
+				team,
+				lane,
+				x,
+				y,
+				hp: 100,
+				maxHp: 100,
+				armor: 0,
+				armorType: 'heavy',
+				damage: 10,
+				attackType: 'normal',
+				attackSpeed: 1,
+				attackCooldown: 0,
+				range: 50,
+				moveSpeed: 200,
+				state: 'MOVING',
+				flying,
+				targetId: null
+			}) as unknown as import('./types').Unit;
+
+		grid.insert(mkUnit('same_team', 'west', 'top', 1010, 600));
+		grid.insert(mkUnit('other_lane', 'east', 'bottom', 1005, 600));
+		grid.insert(mkUnit('air_unit', 'east', 'top', 1020, 600, true));
+		grid.insert(mkUnit('ground_far', 'east', 'top', 1120, 600, false));
+		grid.insert(mkUnit('ground_near', 'east', 'top', 1060, 600, false));
+
+		expect(grid.findClosestEnemy(1000, 600, 300, 'west', 'top', false)?.instanceId).toBe(
+			'ground_near'
+		);
+		expect(grid.findClosestEnemy(1000, 600, 300, 'west', 'top', true)?.instanceId).toBe('air_unit');
+		expect(grid.findClosestEnemy(1000, 600, 300, 'west', 'mid', true)).toBeNull();
+	});
+});

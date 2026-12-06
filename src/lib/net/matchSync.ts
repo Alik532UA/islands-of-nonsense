@@ -1,5 +1,4 @@
-import type { Simulation } from '$lib/engine/simulation';
-import type { PlayerState } from '$lib/engine/types';
+import type { Simulation, SimulationSnapshot } from '$lib/engine/simulation';
 import type { Move, MovePayload, RoomTransport } from './roomTypes';
 import { validatePlayerMove } from './actionValidation';
 import { computeSimStateChecksum, computeSimStateSignature } from './simulationChecksum';
@@ -8,6 +7,7 @@ import { ChecksumTracker } from './checksumTracker';
 import { buildForensicLog, buildHistoryDigest } from './syncDiagnostics';
 import { MAX_CATCHUP_TICKS, replayMoves, replayMovesAsync } from './syncReplay';
 import { DesyncRecoveryController, type DesyncRecoveryStatus } from './desyncRecovery';
+import { applySimulationMove } from './moveApplier';
 export { computeSimStateChecksum, computeSimStateSignature } from './simulationChecksum';
 export type { DesyncRecoveryStatus } from './desyncRecovery';
 
@@ -19,6 +19,9 @@ export interface MatchSyncOptions {
 	localSlot?: number;
 	uidToSlot?: Record<string, number>;
 	commandLeadTicks?: number;
+	adaptiveLead?: boolean;
+	minCommandLeadTicks?: number;
+	maxCommandLeadTicks?: number;
 	getTargetTick?: () => number | null;
 	getRecoveryCoordinatorUid?: () => string | null;
 	createResyncSimulation?: () => Simulation | null;
@@ -33,6 +36,17 @@ export interface MatchSyncOptions {
 }
 
 const TELEMETRY_SEQ_SOFT_LIMIT = 900_000;
+const SNAPSHOT_INTERVAL_TICKS = 900;
+const MAX_RECOVERY_SNAPSHOTS = 3;
+const FRAME_MS = 1000 / 60;
+
+interface RecoverySnapshotEntry {
+	round: number;
+	tick: number;
+	maxCapturedSeq: number;
+	appliedSeqs: Set<number>;
+	snapshot: SimulationSnapshot;
+}
 
 const IMMEDIATE_MOVE_TYPES = new Set([
 	'HEARTBEAT',
@@ -75,6 +89,10 @@ export class MatchSync {
 	public localSlot: number;
 
 	private commandLeadTicks: number;
+	private adaptiveLead: boolean;
+	private minCommandLeadTicks: number;
+	private maxCommandLeadTicks: number;
+	private lateResyncLeadBoost = 0;
 	private getTargetTick?: () => number | null;
 	private getRecoveryCoordinatorUid?: () => string | null;
 	private createResyncSimulation?: () => Simulation | null;
@@ -94,6 +112,7 @@ export class MatchSync {
 	private checksums = new ChecksumTracker();
 	private pendingMoves: Move[] = [];
 	private appliedHistory: Move[] = [];
+	private recoverySnapshots: RecoverySnapshotEntry[] = [];
 	private syncLog: string[] = [];
 	private lastDispatchMs = 0;
 	private outboundInFlight = 0;
@@ -108,6 +127,15 @@ export class MatchSync {
 		this.localTeam = options.localTeam;
 		this.localSlot = options.localSlot ?? (options.localTeam === 'east' ? 2 : 1);
 		this.commandLeadTicks = Math.max(0, Math.floor(options.commandLeadTicks ?? 0));
+		this.adaptiveLead = Boolean(options.adaptiveLead);
+		this.minCommandLeadTicks = Math.max(
+			0,
+			Math.floor(options.minCommandLeadTicks ?? Math.min(20, this.commandLeadTicks))
+		);
+		this.maxCommandLeadTicks = Math.max(
+			this.minCommandLeadTicks,
+			Math.floor(options.maxCommandLeadTicks ?? Math.max(42, this.commandLeadTicks))
+		);
 		this.getTargetTick = options.getTargetTick;
 		this.getRecoveryCoordinatorUid = options.getRecoveryCoordinatorUid;
 		this.createResyncSimulation = options.createResyncSimulation;
@@ -154,6 +182,7 @@ export class MatchSync {
 					this.processedSeqs.clear();
 					this.pendingMoves = [];
 					this.appliedHistory = [];
+					this.recoverySnapshots = [];
 					this.checksums.reset();
 					this.recovery.resetCooldownState();
 				}
@@ -219,6 +248,7 @@ export class MatchSync {
 		this.processedSeqs.clear();
 		this.pendingMoves = [];
 		this.appliedHistory = [];
+		this.recoverySnapshots = [];
 		this.checksums.reset();
 		this.recovery.resetCooldownState();
 		this.logSyncEvent('SET_SIM', { raw: computeSimStateSignature(sim).raw });
@@ -288,6 +318,97 @@ export class MatchSync {
 	}
 
 	/**
+	 * Returns the current command scheduling lead in ticks.
+	 * When `adaptiveLead` is enabled, scales dynamically with observed peer RTT,
+	 * active roster size, outbound queue depth, and recent late-resync pressure.
+	 */
+	public getEffectiveCommandLeadTicks(): number {
+		if (!this.adaptiveLead) return this.commandLeadTicks;
+		let baseLead = this.commandLeadTicks;
+		if (this.peerRtt.size > 0) {
+			let maxRtt = 0;
+			for (const rtt of this.peerRtt.values()) {
+				if (rtt > maxRtt) maxRtt = rtt;
+			}
+			baseLead = Math.ceil((maxRtt * 0.65 + 140) / FRAME_MS);
+		}
+		const participantMargin = Math.min(12, Math.round(Math.max(0, this.uidToSlot.size - 2) * 1.5));
+		const queueMargin = this.outboundInFlight > 1 ? 3 : 0;
+		const total = baseLead + participantMargin + queueMargin + this.lateResyncLeadBoost;
+		return Math.max(this.minCommandLeadTicks, Math.min(this.maxCommandLeadTicks, total));
+	}
+
+	private captureRecoverySnapshot(tick: number): void {
+		if (
+			!this.createResyncSimulation ||
+			!this.sim.isRunning ||
+			this.resyncInProgress ||
+			this.isPausedForDesync
+		) {
+			return;
+		}
+		const pendingSeqs = new Set(this.pendingMoves.map((m) => m.seq));
+		const appliedSeqs = new Set<number>();
+		let maxCapturedSeq = 0;
+		for (const move of this.appliedHistory) {
+			if (!pendingSeqs.has(move.seq)) {
+				appliedSeqs.add(move.seq);
+				if (move.seq > maxCapturedSeq) maxCapturedSeq = move.seq;
+			}
+		}
+		const entry: RecoverySnapshotEntry = {
+			round: this.sim.round,
+			tick,
+			maxCapturedSeq,
+			appliedSeqs,
+			snapshot: this.sim.exportSnapshot()
+		};
+		const existingIdx = this.recoverySnapshots.findIndex(
+			(s) => s.round === entry.round && s.tick === entry.tick
+		);
+		if (existingIdx >= 0) {
+			this.recoverySnapshots[existingIdx] = entry;
+		} else {
+			this.recoverySnapshots.push(entry);
+			if (this.recoverySnapshots.length > MAX_RECOVERY_SNAPSHOTS) {
+				this.recoverySnapshots.shift();
+			}
+		}
+	}
+
+	private selectRecoverySnapshot(targetTick: number): RecoverySnapshotEntry | null {
+		for (let i = this.recoverySnapshots.length - 1; i >= 0; i--) {
+			const entry = this.recoverySnapshots[i];
+			if (entry.tick > targetTick) continue;
+			let valid = true;
+			for (const move of this.appliedHistory) {
+				if (entry.appliedSeqs.has(move.seq)) continue;
+				if (
+					move.type === 'NEXT_ROUND' ||
+					move.type === 'RESTART_MATCH' ||
+					move.type === 'PAUSE' ||
+					move.type === 'RESUME' ||
+					move.type === 'RESYNC_RESUME'
+				) {
+					valid = false;
+					break;
+				}
+				if (move.seq < entry.maxCapturedSeq) {
+					valid = false;
+					break;
+				}
+				const moveTick = move.payload?.tick;
+				if (typeof moveTick !== 'number' || moveTick <= entry.tick) {
+					valid = false;
+					break;
+				}
+			}
+			if (valid) return entry;
+		}
+		return null;
+	}
+
+	/**
 	 * Records the simulation checksum for the current tick and verifies any buffered
 	 * remote checksums waiting for this exact tick.
 	 */
@@ -297,9 +418,19 @@ export class MatchSync {
 		this.checksums.recordVote(tick, this.localUid, sum);
 		this.checksums.recordCheckpoint(tick, sum, raw);
 
+		let hadMismatch = false;
 		for (const entry of this.checksums.takePending(tick)) {
 			if (entry.checksum !== sum) {
+				hadMismatch = true;
 				this.recovery.handleChecksumMismatch(tick, sum, entry.checksum, entry.peerUid);
+			}
+		}
+		if (!hadMismatch) {
+			if (this.lateResyncLeadBoost > 0) {
+				this.lateResyncLeadBoost = Math.max(0, this.lateResyncLeadBoost - 1);
+			}
+			if (tick > 0 && tick % SNAPSHOT_INTERVAL_TICKS === 0) {
+				this.captureRecoverySnapshot(tick);
 			}
 		}
 		return sum;
@@ -315,6 +446,7 @@ export class MatchSync {
 	}
 
 	async broadcastChecksum(tick = this.sim.tick): Promise<boolean> {
+		if (this.outboundInFlight > 0) return false;
 		const checksum =
 			tick === this.sim.tick ? this.recordCheckpointChecksum() : this.checksums.getCheckpoint(tick);
 		if (!checksum) {
@@ -362,6 +494,9 @@ export class MatchSync {
 		}
 
 		const sendMove = async (): Promise<boolean> => {
+			if (this.transport.paceOutbound) {
+				await this.transport.paceOutbound();
+			}
 			if (this.disposed) return false;
 			if (this.isPausedForDesync && !TELEMETRY_MOVE_TYPES.has(type)) {
 				this.logSyncEvent('MOVE_BLOCKED_DURING_RECOVERY', { type });
@@ -375,7 +510,7 @@ export class MatchSync {
 				: this.sim.tick;
 			const scheduledTick = IMMEDIATE_MOVE_TYPES.has(type)
 				? this.sim.tick
-				: baseTick + (this.sim.isRunning ? this.commandLeadTicks : 0);
+				: baseTick + (this.sim.isRunning ? this.getEffectiveCommandLeadTicks() : 0);
 			const move: Move = {
 				seq,
 				by: this.localUid,
@@ -483,6 +618,9 @@ export class MatchSync {
 		}
 
 		if (needsLateResync) {
+			if (this.adaptiveLead) {
+				this.lateResyncLeadBoost = Math.min(12, this.lateResyncLeadBoost + 6);
+			}
 			this.logSyncEvent('LATE_RESYNC', { targetTick: resyncTargetTick });
 			this.recovery.clearOffenders();
 			this.recovery.requestRecovery(this.sim.tick);
@@ -561,11 +699,25 @@ export class MatchSync {
 
 		this.resyncInProgress = true;
 		try {
+			const snapEntry = this.selectRecoverySnapshot(targetTick);
+			let movesToReplay: Move[];
+			if (snapEntry) {
+				freshSim.restoreSnapshot(snapEntry.snapshot);
+				movesToReplay = this.appliedHistory.filter((m) => !snapEntry.appliedSeqs.has(m.seq));
+				this.logSyncEvent('RESYNC_FROM_SNAPSHOT', {
+					snapshotTick: snapEntry.tick,
+					targetTick,
+					tailMoves: movesToReplay.length
+				});
+			} else {
+				movesToReplay = [...this.appliedHistory];
+			}
+
 			this.sim = freshSim;
 			this.pendingMoves = [];
 			this.checksums.reset();
 			const completed = await this.replayMovesThroughCurrentSimAsync(
-				[...this.appliedHistory],
+				movesToReplay,
 				targetTick,
 				false,
 				onProgress,
@@ -635,276 +787,58 @@ export class MatchSync {
 		});
 	}
 
-	private resolvePlayerForMove(move: Move): PlayerState {
-		const p = move.payload ?? {};
-		const mappedSlot = this.uidToSlot.get(move.by);
-		// Countdown auto-finalization lets coordinator assign 'random' to pending AFK players;
-		// all gameplay commands must strictly act on the sender's authoritative assigned slot.
-		const isOwnSlot = mappedSlot !== undefined && p.playerSlot === mappedSlot;
-		const coordinatorUid = this.getRecoveryCoordinatorUid?.();
-		const isCoordinator = typeof coordinatorUid === 'string' && move.by === coordinatorUid;
-		const allowCoordinatorSetRace =
-			move.type === 'SET_RACE' &&
-			p.race === 'random' &&
-			typeof p.playerSlot === 'number' &&
-			(isOwnSlot || isCoordinator);
-		const explicitSlot = allowCoordinatorSetRace
-			? p.playerSlot
-			: (mappedSlot ?? (typeof p.playerSlot === 'number' ? p.playerSlot : undefined));
-		if (explicitSlot !== undefined && this.sim.allPlayers?.length) {
-			const matched = this.sim.allPlayers.find((pl) => pl.slot === explicitSlot);
-			if (matched) return matched;
-		}
-		const team = p.team === 'west' || p.team === 'east' ? p.team : this.localTeam;
-		return this.sim.players[team];
-	}
-
 	private applyMoveToSimulation(move: Move) {
-		const p = move.payload ?? {};
-		const player = this.resolvePlayerForMove(move);
-		const mappedSlot = this.uidToSlot.get(move.by);
-		const isOwnSlot = mappedSlot !== undefined && p.playerSlot === mappedSlot;
-		const coordinatorUid = this.getRecoveryCoordinatorUid?.();
-		const isCoordinator = typeof coordinatorUid === 'string' && move.by === coordinatorUid;
-		const allowCoordinatorSetRace =
-			move.type === 'SET_RACE' &&
-			p.race === 'random' &&
-			typeof p.playerSlot === 'number' &&
-			(isOwnSlot || isCoordinator);
-		const team =
-			mappedSlot !== undefined && !allowCoordinatorSetRace
-				? player.team
-				: allowCoordinatorSetRace && !isOwnSlot
-					? player.team
-					: p.team === 'west' || p.team === 'east'
-						? p.team
-						: player.team;
-
-		switch (move.type) {
-			case 'BUILD':
-				if (
-					typeof p.buildingType === 'string' &&
-					typeof p.x === 'number' &&
-					typeof p.y === 'number'
-				) {
-					this.sim.build(team, p.buildingType, p.x, p.y, undefined, player, Boolean(p.shiftKey));
-				}
-				break;
-
-			case 'UPGRADE':
-				if (typeof p.targetId === 'string' && typeof p.buildingType === 'string') {
-					this.sim.upgradeBuilding(team, p.targetId, p.buildingType, player);
-				}
-				break;
-
-			case 'SELL':
-				if (typeof p.targetId === 'string') {
-					this.sim.sellBuilding(team, p.targetId, player);
-				}
-				break;
-
-			case 'REPAIR':
-				if (typeof p.targetId === 'string') {
-					this.sim.repairBuilding(team, p.targetId, player);
-				}
-				break;
-
-			case 'CONTINUE_BUILD':
-				if (typeof p.targetId === 'string') {
-					this.sim.continueConstruction(team, p.targetId, player);
-				}
-				break;
-
-			case 'MOVE_WORKER':
-				if (typeof p.worldX === 'number' && typeof p.worldY === 'number') {
-					this.sim.moveWorker(team, p.worldX, p.worldY, player);
-				}
-				break;
-
-			case 'ORDER_WORKER_MOVE':
-				if (typeof p.worldX === 'number' && typeof p.worldY === 'number') {
-					if (p.targetId === 'blink') {
-						this.sim.teleportWorker(team, p.worldX, p.worldY, player);
-					} else {
-						this.sim.orderWorkerMove(team, p.worldX, p.worldY, player);
-					}
-				}
-				break;
-
-			case 'USE_ABILITY':
-				this.sim.useRaceSkill(team, player);
-				break;
-
-			case 'BUY_ITEM':
-				if (typeof p.itemId === 'string') {
-					this.sim.buyCastleItem(team, p.itemId, player);
-				}
-				break;
-
-			case 'DROP_ITEM':
-				if (
-					typeof p.slotIdx === 'number' &&
-					typeof p.worldX === 'number' &&
-					typeof p.worldY === 'number'
-				) {
-					this.sim.dropWorkerItem(team, p.slotIdx, p.worldX, p.worldY, player);
-				}
-				break;
-
-			case 'PICKUP_ITEM':
-				if (typeof p.targetId === 'string') {
-					this.sim.pickupGroundItem(team, p.targetId, player);
-				}
-				break;
-
-			case 'TRANSFER_ITEM':
-				if (typeof p.slotIdx === 'number' && typeof p.targetPlayerSlot === 'number') {
-					this.sim.transferWorkerItem(team, p.slotIdx, p.targetPlayerSlot, player);
-				}
-				break;
-
-			case 'SWAP_ITEM':
-				if (typeof p.slotIdx === 'number' && typeof p.toSlotIdx === 'number') {
-					this.sim.swapWorkerInventorySlots(team, p.slotIdx, p.toSlotIdx, player);
-				}
-				break;
-
-			case 'USE_ITEM':
-				if (typeof p.slotIdx === 'number') {
-					this.sim.useWorkerItem(team, p.slotIdx, player);
-				}
-				break;
-
-			case 'UPGRADE_FORGE':
-				if (p.forgeType === 'attack' || p.forgeType === 'armor' || p.forgeType === 'econ') {
-					this.sim.upgradeForge(team, p.forgeType, player);
-				}
-				break;
-
-			case 'SELECT_COMMANDER':
-				if (
-					p.commanderId === 'random' ||
-					(typeof p.commanderId === 'number' && p.commanderId >= 1 && p.commanderId <= 6)
-				) {
-					this.sim.selectPlayerCommander(team, p.commanderId, player);
-				}
-				break;
-
-			case 'SET_RACE':
-				if (typeof p.race === 'string' && p.race.length > 0) {
-					this.sim.setPlayerRace(team, p.race, player);
-				}
-				break;
-
-			case 'BRIDGE_REPAIR':
-				this.sim.orderBridgeRepair(team, player);
-				break;
-
-			case 'RESCUE_STRIKE':
-				this.sim.triggerRescueStrike(
-					team,
-					player,
-					typeof p.worldX === 'number' ? p.worldX : undefined,
-					typeof p.worldY === 'number' ? p.worldY : undefined
-				);
-				break;
-
-			case 'CASTLE_SHOT':
-				if (p.targetId === 'short' || p.targetId === 'long') {
-					this.sim.fireCastleCannon(team, p.targetId, player);
-				} else if (p.targetId === 'auto_short') {
-					this.sim.setCastleCannonAutoMode(team, 'short', player);
-				} else if (p.targetId === 'auto_long') {
-					this.sim.setCastleCannonAutoMode(team, 'long', player);
-				} else if (p.targetId === 'auto_off') {
-					this.sim.setCastleCannonAutoMode(team, null, player);
-				}
-				break;
-
-			case 'UPGRADE_CASTLE_CANNON':
-				this.sim.upgradeCastleCannon(team, player);
-				break;
-
-			case 'SURRENDER':
-				this.sim.forfeitTeam(team);
-				break;
-
-			case 'PAUSE':
-				this.sim.isRunning = false;
-				break;
-
-			case 'RESUME':
-			case 'RESYNC_RESUME':
-				this.sim.isRunning = true;
-				break;
-
-			case 'NEXT_ROUND':
-				if (typeof p.round !== 'number' || p.round === this.sim.round) {
-					this.pendingMoves = [];
-					this.checksums.reset();
-					this.recovery.resetCooldownState();
-					if (this.sim.matchWinner) {
-						this.sim.startNewMatch();
-					} else {
-						this.sim.round++;
-						this.sim.resetRound();
-					}
-					this.sim.isRunning = true;
-				}
-				break;
-
-			case 'RESTART_MATCH':
+		applySimulationMove(move, {
+			sim: this.sim,
+			localTeam: this.localTeam,
+			uidToSlot: this.uidToSlot,
+			getRecoveryCoordinatorUid: this.getRecoveryCoordinatorUid,
+			onRoundOrMatchReset: () => {
 				this.pendingMoves = [];
+				this.recoverySnapshots = [];
 				this.checksums.reset();
 				this.recovery.resetCooldownState();
-				this.sim.startNewMatch();
-				this.sim.isRunning = true;
-				break;
-
-			case 'HEARTBEAT':
-				if (typeof p.clientTime === 'number' && move.by !== this.localUid) {
-					const rtt = Math.max(0, Math.round(this.transport.now() - p.clientTime));
-					this.peerRtt.set(move.by, rtt);
-					this.onPeerPing?.({ peerUid: move.by, rtt });
+			},
+			onHeartbeat: (hbMove) => {
+				const clientTime = hbMove.payload?.clientTime;
+				if (typeof clientTime === 'number' && hbMove.by !== this.localUid) {
+					const rtt = Math.max(0, Math.round(this.transport.now() - clientTime));
+					this.peerRtt.set(hbMove.by, rtt);
+					this.onPeerPing?.({ peerUid: hbMove.by, rtt });
 				}
-				break;
-
-			case 'CHECKSUM':
+			},
+			onChecksum: (csMove) => {
+				const p = csMove.payload;
 				if (
+					p &&
 					typeof p.checksum === 'string' &&
 					typeof p.tick === 'number' &&
-					move.by !== this.localUid
+					csMove.by !== this.localUid
 				) {
-					this.checksums.recordVote(p.tick, move.by, p.checksum);
+					this.checksums.recordVote(p.tick, csMove.by, p.checksum);
 					if (p.tick === this.sim.tick) {
 						const localChecksum = this.recordCheckpointChecksum();
 						if (localChecksum !== p.checksum) {
-							this.recovery.handleChecksumMismatch(p.tick, localChecksum, p.checksum, move.by);
+							this.recovery.handleChecksumMismatch(p.tick, localChecksum, p.checksum, csMove.by);
 						}
 					} else if (p.tick < this.sim.tick) {
 						const historical = this.checksums.getCheckpoint(p.tick);
 						if (historical && historical !== p.checksum) {
-							this.recovery.handleChecksumMismatch(p.tick, historical, p.checksum, move.by);
+							this.recovery.handleChecksumMismatch(p.tick, historical, p.checksum, csMove.by);
 						}
 					} else {
 						// Remote peer is slightly ahead; verify when local sim reaches `p.tick`
 						this.checksums.queuePending(p.tick, {
-							peerUid: move.by,
+							peerUid: csMove.by,
 							checksum: p.checksum
 						});
 					}
 				}
-				break;
-
-			case 'RESYNC_REQUEST':
-				this.recovery.handleRecoveryRequest(move);
-				break;
-
-			case 'CHAT':
-			default:
-				// Metadata/keepalive moves that don't alter simulation physics
-				break;
-		}
+			},
+			onResyncRequest: (reqMove) => {
+				this.recovery.handleRecoveryRequest(reqMove);
+			}
+		});
 	}
 
 	dispose() {
@@ -917,6 +851,7 @@ export class MatchSync {
 		this.processedSeqs.clear();
 		this.pendingMoves = [];
 		this.appliedHistory = [];
+		this.recoverySnapshots = [];
 		this.checksums.reset();
 	}
 }

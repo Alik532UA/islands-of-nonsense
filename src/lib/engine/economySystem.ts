@@ -69,6 +69,17 @@ export class EconomySystem {
 
 	constructor(private sim: Simulation) {}
 
+	public exportCarryState(): [string, number][] {
+		return [...this.incomeCarry.entries()];
+	}
+
+	public restoreCarryState(entries: readonly [string, number][]): void {
+		this.incomeCarry.clear();
+		for (const [key, value] of entries) {
+			this.incomeCarry.set(key, value);
+		}
+	}
+
 	public calculateExactIncome(team: MatchTeam, playerInput?: PlayerState): number {
 		let cfM = 0.65;
 		if (this.sim.gameTime >= 1500) {

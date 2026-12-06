@@ -102,9 +102,14 @@ describe('Project-Wide Menu Stacking & Safe-Zone Regression Guards', () => {
 			path.resolve(process.cwd(), 'src/lib/components/BattleArena.svelte'),
 			'utf-8'
 		);
+		const banners = fs.readFileSync(
+			path.resolve(process.cwd(), 'src/lib/components/ArenaStatusBanners.svelte'),
+			'utf-8'
+		);
 
-		expect(arena).toContain('data-testid="spectator-bot-switcher"');
-		expect(arena).toContain('z-20');
+		expect(arena).toContain('<ArenaStatusBanners');
+		expect(banners).toContain('data-testid="spectator-bot-switcher"');
+		expect(banners).toContain('z-20');
 
 		// TopBar header baseline z-30 beats z-20 spectator bar, plus dynamic speedMenu.zIndex when open
 		expect(topBar).toContain('z-30 pointer-events-none');

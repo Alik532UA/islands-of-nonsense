@@ -46,6 +46,12 @@ import {
 	exportMatchAnalyticsCSV,
 	type MatchAnalyticsReport
 } from './matchStats';
+import {
+	exportSimulationSnapshot,
+	restoreSimulationSnapshot,
+	type SimulationSnapshot
+} from './simulationSnapshot';
+export type { SimulationSnapshot } from './simulationSnapshot';
 
 import {
 	ARENA_WIDTH,
@@ -422,6 +428,30 @@ export class Simulation {
 			nextGroundItemSeq: this.nextGroundItemSeq,
 			lastCastleHpSnapshot: this.lastCastleHpSnapshot
 		};
+	}
+
+	/**
+	 * Exports a deterministic deep snapshot of the simulation for O(1) resync checkpoints.
+	 */
+	public exportSnapshot(): SimulationSnapshot {
+		return exportSimulationSnapshot(this, {
+			rngState: this.rngState,
+			lastCastleHpSnapshot: this.lastCastleHpSnapshot,
+			nextCombatVfxId: this.nextCombatVfxId,
+			nextGroundItemSeq: this.nextGroundItemSeq
+		});
+	}
+
+	/**
+	 * Restores a deterministic snapshot exported by `exportSnapshot()`.
+	 */
+	public restoreSnapshot(snapshot: SimulationSnapshot): void {
+		restoreSimulationSnapshot(this, snapshot, (privateState) => {
+			this.rngState = privateState.rngState;
+			this.lastCastleHpSnapshot = privateState.lastCastleHpSnapshot;
+			this.nextCombatVfxId = privateState.nextCombatVfxId;
+			this.nextGroundItemSeq = privateState.nextGroundItemSeq;
+		});
 	}
 
 	constructor(config: SimulationConfig = { botDifficulty: 0, startGold: 500 }) {

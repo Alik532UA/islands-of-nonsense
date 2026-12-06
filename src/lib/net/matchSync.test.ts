@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { MatchSync } from './matchSync';
 import { LocalRoom } from './localRoom';
 import { Simulation } from '$lib/engine/simulation';
@@ -551,4 +551,174 @@ describe('MatchSync', () => {
 
 		syncA.dispose();
 	});
+
+	it('awaits transport paceOutbound before locking targetTick and skips checksum broadcast while outbound is in flight', async () => {
+		const liveSim = new Simulation({
+			botDifficulty: 0,
+			startGold: 1000,
+			seed: 1234,
+			isRunning: true
+		});
+		const baseTransport = room.transport({ as: 'player_a' });
+		const appendedMoves: import('./roomTypes').Move[] = [];
+		let releasePace: () => void = () => {};
+
+		const pacedTransport: import('./roomTypes').RoomTransport = {
+			...baseTransport,
+			async paceOutbound() {
+				await new Promise<void>((resolve) => {
+					releasePace = resolve;
+				});
+			},
+			async append(move) {
+				appendedMoves.push(move);
+				return baseTransport.append(move);
+			}
+		};
+
+		const sync = new MatchSync({
+			sim: liveSim,
+			transport: pacedTransport,
+			localUid: 'player_a',
+			localTeam: 'west',
+			commandLeadTicks: 24
+		});
+
+		const dispatchPromise = sync.dispatch('MOVE_WORKER', { worldX: 1200, worldY: 1100 });
+		expect(await sync.broadcastChecksum()).toBe(false);
+
+		for (let i = 0; i < 15; i++) liveSim.step(1 / 60);
+		releasePace();
+		expect(await dispatchPromise).toBe(true);
+		expect(appendedMoves[0].payload?.tick).toBe(39);
+
+		sync.dispose();
+	});
+
+	it('adapts commandLeadTicks with peer RTT and roster size', async () => {
+		const liveSim = new Simulation({
+			botDifficulty: 0,
+			startGold: 1000,
+			seed: 1234,
+			isRunning: true
+		});
+		const sync = new MatchSync({
+			sim: liveSim,
+			transport: room.transport({ as: 'player_a' }),
+			localUid: 'player_a',
+			localTeam: 'west',
+			uidToSlot: { player_a: 1, player_b: 2 },
+			commandLeadTicks: 24,
+			adaptiveLead: true,
+			minCommandLeadTicks: 20,
+			maxCommandLeadTicks: 42
+		});
+
+		expect(sync.getEffectiveCommandLeadTicks()).toBe(24);
+		liveSim.step(1 / 60);
+
+		const transportB = room.transport({ as: 'player_b' });
+		const t0 = transportB.now();
+
+		// Simulate low-RTT heartbeat (60 ms): ceil((60*0.65 + 140) / 16.667) = 11 -> clamped to min 20
+		room.tick(60);
+		await transportB.append({
+			seq: 1,
+			by: 'player_b',
+			type: 'HEARTBEAT',
+			payload: { clientTime: t0, tick: 1 }
+		});
+		expect(sync.getEffectiveCommandLeadTicks()).toBe(20);
+
+		// Simulate high-RTT heartbeat (380 ms) + larger roster (8 players):
+		// ceil((380*0.65 + 140) / 16.667) = 24 + 9 (roster margin) = 33
+		sync.setRosterSlots({
+			player_a: 1,
+			player_b: 2,
+			p3: 3,
+			p4: 4,
+			p5: 5,
+			p6: 6,
+			p7: 7,
+			p8: 8
+		});
+		room.tick(320);
+		await transportB.append({
+			seq: 2,
+			by: 'player_b',
+			type: 'HEARTBEAT',
+			payload: { clientTime: t0, tick: 1 }
+		});
+		expect(sync.getEffectiveCommandLeadTicks()).toBe(33);
+
+		sync.dispose();
+	});
+
+	it('recovers from rolling snapshot at tick >= 900 without replaying from tick 0', async () => {
+		const makeSim = () =>
+			new Simulation({
+				botDifficulty: 0,
+				startGold: 1200,
+				seed: 777,
+				teamSize: 1,
+				isRunning: true
+			});
+
+		const simA = makeSim();
+		const simB = makeSim();
+		const syncA = new MatchSync({
+			sim: simA,
+			transport: room.transport({ as: 'player_a' }),
+			localUid: 'player_a',
+			localTeam: 'west',
+			localSlot: 1,
+			uidToSlot: { player_a: 1, player_b: 2 },
+			commandLeadTicks: 6,
+			createResyncSimulation: makeSim
+		});
+		const syncB = new MatchSync({
+			sim: simB,
+			transport: room.transport({ as: 'player_b' }),
+			localUid: 'player_b',
+			localTeam: 'east',
+			localSlot: 2,
+			uidToSlot: { player_a: 1, player_b: 2 },
+			commandLeadTicks: 6,
+			createResyncSimulation: makeSim
+		});
+
+		await syncA.dispatch('BUILD', { buildingType: 'h000', x: 25, y: 20 });
+
+		for (let t = 0; t < 960; t++) {
+			syncA.flushTick();
+			syncB.flushTick();
+			simA.step(1 / 60);
+			simB.step(1 / 60);
+			if (simA.tick === 900) {
+				syncA.recordCheckpointChecksum();
+				syncB.recordCheckpointChecksum();
+			}
+			if (simA.tick === 920) {
+				await syncB.dispatch('BUILD', { buildingType: 'h029', x: 25, y: 20 });
+			}
+		}
+
+		expect(simA.tick).toBe(960);
+		await syncA.dispatch('RESYNC_BEGIN', { tick: 960 });
+
+		await vi.waitFor(
+			() => {
+				expect(syncA.isPausedForDesync).toBe(false);
+				expect(syncB.isPausedForDesync).toBe(false);
+			},
+			{ timeout: 5000 }
+		);
+
+		expect(syncA.getForensicLog()).toContain('RESYNC_FROM_SNAPSHOT');
+		expect(syncA.getSimChecksum()).toBe(syncB.getSimChecksum());
+		expect(syncA.sim.buildings).toHaveLength(2);
+
+		syncA.dispose();
+		syncB.dispose();
+	}, 7000);
 });

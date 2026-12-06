@@ -691,14 +691,18 @@ export async function roomTransport(code: string): Promise<RoomTransport> {
 	let outboundWriteChain: Promise<void> = Promise.resolve();
 	let lastOutboundAttemptAt = 0;
 
+	const paceOutbound = async (): Promise<void> => {
+		const elapsed = Date.now() - lastOutboundAttemptAt;
+		if (elapsed < MIN_OUTBOUND_MOVE_SPACING_MS) {
+			await new Promise<void>((resolve) =>
+				setTimeout(resolve, MIN_OUTBOUND_MOVE_SPACING_MS - elapsed)
+			);
+		}
+	};
+
 	const enqueueOutboundWrite = <T>(fn: () => Promise<T>): Promise<T> => {
 		const run = outboundWriteChain.then(async () => {
-			const elapsed = Date.now() - lastOutboundAttemptAt;
-			if (elapsed < MIN_OUTBOUND_MOVE_SPACING_MS) {
-				await new Promise<void>((resolve) =>
-					setTimeout(resolve, MIN_OUTBOUND_MOVE_SPACING_MS - elapsed)
-				);
-			}
+			await paceOutbound();
 			try {
 				return await fn();
 			} finally {
@@ -715,6 +719,8 @@ export async function roomTransport(code: string): Promise<RoomTransport> {
 	return {
 		code,
 		now: serverNow,
+
+		paceOutbound,
 
 		watch(onSnapshot, onGone) {
 			return channel.subscribe({ onSnapshot, onGone });

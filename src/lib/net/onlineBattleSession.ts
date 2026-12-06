@@ -232,7 +232,10 @@ export async function startOnlineBattleSession(
 			localTeam,
 			localSlot,
 			uidToSlot: onlineInit?.uidToSlot,
-			commandLeadTicks: 36,
+			commandLeadTicks: 24,
+			adaptiveLead: true,
+			minCommandLeadTicks: 20,
+			maxCommandLeadTicks: 42,
 			getTargetTick: getTargetTickInternal,
 			getRecoveryCoordinatorUid: () => latestRoomInfo?.hostUid ?? null,
 			createResyncSimulation: () =>
