@@ -494,4 +494,61 @@ describe('MatchSync', () => {
 		syncA.dispose();
 		syncB.dispose();
 	});
+
+	it('computes fresh targetTick for queued dispatches and skips heartbeat while outbound write is in flight', async () => {
+		const liveSimA = new Simulation({
+			botDifficulty: 0,
+			startGold: 1000,
+			seed: 1234,
+			isRunning: true
+		});
+		const baseTransport = room.transport({ as: 'player_a' });
+		const appendedMoves: import('./roomTypes').Move[] = [];
+		let releaseFirstWrite: () => void = () => {};
+		let writeCount = 0;
+
+		const slowTransport: import('./roomTypes').RoomTransport = {
+			...baseTransport,
+			async append(move) {
+				writeCount++;
+				if (writeCount === 1) {
+					await new Promise<void>((resolve) => {
+						releaseFirstWrite = resolve;
+					});
+				}
+				appendedMoves.push(move);
+				return baseTransport.append(move);
+			}
+		};
+
+		const syncA = new MatchSync({
+			sim: liveSimA,
+			transport: slowTransport,
+			localUid: 'player_a',
+			localTeam: 'west',
+			commandLeadTicks: 36
+		});
+
+		const firstDispatch = syncA.dispatch('MOVE_WORKER', { worldX: 1200, worldY: 1100 });
+		const secondDispatch = syncA.dispatch('MOVE_WORKER', { worldX: 1300, worldY: 1150 });
+
+		// Heartbeat must skip cleanly rather than queuing behind active outbound writes
+		expect(await syncA.sendHeartbeat()).toBe(false);
+
+		// Simulation advances 20 ticks while the first write is still in flight
+		for (let i = 0; i < 20; i++) {
+			liveSimA.step(1 / 60);
+		}
+		releaseFirstWrite();
+
+		expect(await firstDispatch).toBe(true);
+		expect(await secondDispatch).toBe(true);
+
+		expect(appendedMoves).toHaveLength(2);
+		expect(appendedMoves[0].payload?.tick).toBe(36);
+		expect(appendedMoves[1].payload?.tick).toBe(56);
+		expect(appendedMoves[1].seq).toBeGreaterThan(appendedMoves[0].seq);
+
+		syncA.dispose();
+	});
 });

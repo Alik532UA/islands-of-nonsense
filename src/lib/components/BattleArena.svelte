@@ -1362,7 +1362,7 @@
 			const isNearLive = serverTargetTick === null || serverTargetTick - sim.tick <= 30;
 			const slotOffset = (Math.max(1, matchSync.localSlot) - 1) * 30;
 			const checkpointTick = sim.tick - slotOffset;
-			if (!isOnlineSpectator && checkpointTick > 0 && checkpointTick % 450 === 0 && isNearLive) {
+			if (!isOnlineSpectator && checkpointTick > 0 && checkpointTick % 900 === 0 && isNearLive) {
 				void matchSync.broadcastChecksum(checkpointTick);
 			}
 		}

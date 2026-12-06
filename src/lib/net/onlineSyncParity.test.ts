@@ -746,7 +746,7 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 		sync.dispose();
 	}, 7000);
 
-	it('buffers commands arriving between replay chunks and retries from the complete history', async () => {
+	it('automatically re-replays commands arriving between replay chunks without failing', async () => {
 		const room = new LocalRoom(baseInfo, members);
 		const slots = { u_west_1: 1, u_east_1: 2 };
 		const syncs = Object.keys(slots).map((uid) => {
@@ -770,14 +770,63 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 			type: 'BUILD',
 			payload: { tick: 10, buildingType: 'cg11_forge', x: -18, y: 20 }
 		});
-		expect(syncs.every((sync) => sync.sim.buildings.length === 0)).toBe(true);
-		await vi.waitFor(() => expect(syncs.every((sync) => sync.desyncRecoveryFailed)).toBe(true));
+		await vi.waitFor(() => expect(syncs.every((sync) => !sync.isPausedForDesync)).toBe(true), {
+			timeout: 5000
+		});
+		expect(syncs.every((sync) => !sync.desyncRecoveryFailed)).toBe(true);
+		expect(syncs.every((sync) => sync.sim.buildings.length === 1)).toBe(true);
+		expect(syncs[0].getSimChecksum()).toBe(syncs[1].getSimChecksum());
+		syncs.forEach((sync) => sync.dispose());
+	}, 7000);
+
+	it('fails closed after repeated mid-replay history mutations and recovers on manual retry', async () => {
+		const room = new LocalRoom(baseInfo, members);
+		const slots = { u_west_1: 1, u_east_1: 2 };
+		let replayCountWest = 0;
+		const syncs = Object.keys(slots).map((uid) => {
+			const init = createOnlineSimulation(baseInfo, members, uid);
+			for (let tick = 0; tick < 600; tick++) init.sim.step(1 / 60);
+			return new MatchSync({
+				sim: init.sim,
+				transport: room.transport({ as: uid }),
+				localUid: uid,
+				localTeam: init.localTeam,
+				localSlot: init.localSlot,
+				uidToSlot: slots,
+				createResyncSimulation: () => {
+					const fresh = createOnlineSimulation(baseInfo, members, uid).sim;
+					if (uid === 'u_west_1') {
+						replayCountWest++;
+						const currentPass = replayCountWest;
+						if (currentPass <= 4) {
+							const origStep = fresh.step.bind(fresh);
+							let injected = false;
+							fresh.step = (dt: number) => {
+								origStep(dt);
+								if (!injected && fresh.tick === 490) {
+									injected = true;
+									const nextSeq = Math.max(...syncs.map((s) => s.getAppliedSeq())) + 1;
+									void room.transport({ as: 'u_east_1' }).append({
+										seq: nextSeq,
+										by: 'u_east_1',
+										type: 'MOVE_WORKER',
+										payload: { tick: 10 + currentPass, worldX: 5200 + currentPass, worldY: 1100 }
+									});
+								}
+							};
+						}
+					}
+					return fresh;
+				}
+			});
+		});
+		await syncs[0].dispatch('RESYNC_BEGIN', { tick: 600 });
+		await vi.waitFor(() => expect(syncs[0].desyncRecoveryFailed).toBe(true), { timeout: 5000 });
 		room.tick(5001);
 		syncs[0].retryDesyncRecovery();
 		await vi.waitFor(() => expect(syncs.every((sync) => !sync.isPausedForDesync)).toBe(true), {
 			timeout: 5000
 		});
-		expect(syncs.every((sync) => sync.sim.buildings.length === 1)).toBe(true);
 		expect(syncs[0].getSimChecksum()).toBe(syncs[1].getSimChecksum());
 		syncs.forEach((sync) => sync.dispose());
 	}, 7000);

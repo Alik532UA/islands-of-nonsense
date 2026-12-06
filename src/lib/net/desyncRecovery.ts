@@ -50,6 +50,7 @@ const RESYNC_PROGRESS_TIMEOUT_MS = 30_000;
 const MAX_RECOVERY_TICK_DRIFT = 600;
 const RECOVERY_OFFLINE_GRACE_MS = 5000;
 const RECOVERY_REQUEST_COOLDOWN_MS = 5000;
+const MAX_HISTORY_CHANGE_REPLAYS = 3;
 
 /**
  * Coordinates deterministic lockstep desync recovery across participants:
@@ -563,14 +564,18 @@ export class DesyncRecoveryController {
 			});
 	}
 
-	private async performRecovery(generation: number, targetTick: number): Promise<void> {
-		try {
-			const transport = this.ctx.getTransport();
+	private async replayUntilHistoryStable(
+		generation: number,
+		targetTick: number,
+		isActive: () => boolean
+	): Promise<'ok' | 'stale' | 'failed'> {
+		const transport = this.ctx.getTransport();
+		for (let attempt = 0; attempt <= MAX_HISTORY_CHANGE_REPLAYS; attempt++) {
 			if (transport.fetchMoves) {
 				const serverMoves = await transport.fetchMoves();
 				this.ctx.processMoves(serverMoves);
 			}
-			if (generation !== this.generation || !this.isPaused) return;
+			if (generation !== this.generation || !isActive()) return 'stale';
 			this.historyChanged = false;
 			const recovered = await this.ctx.resyncToTick(
 				targetTick,
@@ -583,8 +588,32 @@ export class DesyncRecoveryController {
 					}
 				}
 			);
-			if (generation !== this.generation) return;
-			if (!recovered || this.ctx.getSim().tick !== targetTick || this.historyChanged) {
+			if (generation !== this.generation) return 'stale';
+			if (!recovered || this.ctx.getSim().tick !== targetTick) {
+				return 'failed';
+			}
+			if (!this.historyChanged) {
+				return 'ok';
+			}
+			if (attempt < MAX_HISTORY_CHANGE_REPLAYS) {
+				this.ctx.logSyncEvent('RESYNC_HISTORY_CHANGED_RETRY', {
+					attempt: attempt + 1,
+					targetTick
+				});
+			}
+		}
+		return 'failed';
+	}
+
+	private async performRecovery(generation: number, targetTick: number): Promise<void> {
+		try {
+			const status = await this.replayUntilHistoryStable(
+				generation,
+				targetTick,
+				() => this.isPaused
+			);
+			if (status === 'stale') return;
+			if (status === 'failed') {
 				this.fail('replay incomplete or history changed');
 				return;
 			}
@@ -604,25 +633,13 @@ export class DesyncRecoveryController {
 	private async performSpectatorRecovery(generation: number, targetTick: number): Promise<void> {
 		try {
 			if (targetTick > MAX_CATCHUP_TICKS) throw new Error('recovery target exceeds replay limit');
-			const transport = this.ctx.getTransport();
-			if (transport.fetchMoves) {
-				this.ctx.processMoves(await transport.fetchMoves());
-			}
-			if (generation !== this.generation || !this.isSpectatorRecovery) return;
-			this.historyChanged = false;
-			const recovered = await this.ctx.resyncToTick(
-				targetTick,
-				targetTick,
+			const status = await this.replayUntilHistoryStable(
 				generation,
-				(progress) => {
-					if (generation === this.generation) {
-						this.armRecoveryTimer();
-						this.emitStatus('replaying', progress, null, targetTick);
-					}
-				}
+				targetTick,
+				() => this.isSpectatorRecovery
 			);
-			if (generation !== this.generation) return;
-			if (!recovered || this.ctx.getSim().tick !== targetTick || this.historyChanged) {
+			if (status === 'stale') return;
+			if (status === 'failed') {
 				this.fail('spectator replay incomplete or history changed');
 				return;
 			}

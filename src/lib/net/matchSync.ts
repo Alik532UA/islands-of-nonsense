@@ -96,6 +96,9 @@ export class MatchSync {
 	private appliedHistory: Move[] = [];
 	private syncLog: string[] = [];
 	private lastDispatchMs = 0;
+	private outboundInFlight = 0;
+	private outboundQueue: Promise<void> = Promise.resolve();
+	private disposed = false;
 	private recovery: DesyncRecoveryController;
 
 	constructor(options: MatchSyncOptions) {
@@ -304,7 +307,7 @@ export class MatchSync {
 
 	async sendHeartbeat(): Promise<boolean> {
 		if (this.nextSeq > TELEMETRY_SEQ_SOFT_LIMIT) return false;
-		if (Date.now() - this.lastDispatchMs < 150) return false;
+		if (this.outboundInFlight > 0 || Date.now() - this.lastDispatchMs < 500) return false;
 		return this.dispatch('HEARTBEAT', {
 			clientTime: Math.floor(this.transport.now()),
 			tick: this.sim.tick
@@ -348,40 +351,61 @@ export class MatchSync {
 
 	/**
 	 * Dispatches a player command to the room transport.
+	 * Serializes outbound writes so each queued command computes its sequence number and
+	 * target tick right before hitting the wire, avoiding stale ticks after queue/cooldown waits.
 	 */
 	async dispatch(type: string, payload: Partial<MovePayload> = {}): Promise<boolean> {
+		if (this.disposed) return false;
 		if (this.isPausedForDesync && !TELEMETRY_MOVE_TYPES.has(type)) {
 			this.logSyncEvent('MOVE_BLOCKED_DURING_RECOVERY', { type });
 			return false;
 		}
-		this.lastDispatchMs = Date.now();
-		const seq = this.nextSeq++;
-		const clockTick = this.getTargetTick?.();
-		const baseTick = this.sim.isRunning
-			? Math.max(this.sim.tick, typeof clockTick === 'number' ? clockTick : 0)
-			: this.sim.tick;
-		const scheduledTick = IMMEDIATE_MOVE_TYPES.has(type)
-			? this.sim.tick
-			: baseTick + (this.sim.isRunning ? this.commandLeadTicks : 0);
-		const move: Move = {
-			seq,
-			by: this.localUid,
-			type,
-			payload: {
-				tick: scheduledTick,
-				team: this.localTeam,
-				playerSlot: this.localSlot,
-				...payload
-			}
-		};
 
-		const success = await this.transport.append(move);
-		if (!success) {
-			if (this.nextSeq === seq + 1) {
+		const sendMove = async (): Promise<boolean> => {
+			if (this.disposed) return false;
+			if (this.isPausedForDesync && !TELEMETRY_MOVE_TYPES.has(type)) {
+				this.logSyncEvent('MOVE_BLOCKED_DURING_RECOVERY', { type });
+				return false;
+			}
+			this.lastDispatchMs = Date.now();
+			const seq = this.nextSeq++;
+			const clockTick = this.getTargetTick?.();
+			const baseTick = this.sim.isRunning
+				? Math.max(this.sim.tick, typeof clockTick === 'number' ? clockTick : 0)
+				: this.sim.tick;
+			const scheduledTick = IMMEDIATE_MOVE_TYPES.has(type)
+				? this.sim.tick
+				: baseTick + (this.sim.isRunning ? this.commandLeadTicks : 0);
+			const move: Move = {
+				seq,
+				by: this.localUid,
+				type,
+				payload: {
+					tick: scheduledTick,
+					team: this.localTeam,
+					playerSlot: this.localSlot,
+					...payload
+				}
+			};
+
+			const success = await this.transport.append(move);
+			if (!success && this.nextSeq === seq + 1) {
 				this.nextSeq = seq;
 			}
-		}
-		return success;
+			return success;
+		};
+
+		const shouldQueue = this.outboundInFlight > 0;
+		this.outboundInFlight++;
+		const previousTail = this.outboundQueue;
+		const run = (shouldQueue ? previousTail.then(() => sendMove()) : sendMove()).finally(() => {
+			this.outboundInFlight--;
+		});
+		this.outboundQueue = run.then(
+			() => undefined,
+			() => undefined
+		);
+		return run;
 	}
 
 	private processMoves(moves: Move[]) {
@@ -884,6 +908,7 @@ export class MatchSync {
 	}
 
 	dispose() {
+		this.disposed = true;
 		this.recovery.dispose();
 		if (this.unwatch) {
 			this.unwatch();

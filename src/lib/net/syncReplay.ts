@@ -4,8 +4,8 @@ import type { Move } from './roomTypes';
 export const MAX_CATCHUP_TICKS = 216_000;
 
 const FIXED_STEP = 1 / 60;
-const RESYNC_CHUNK_TICKS = 240;
-const RESYNC_CHUNK_BUDGET_MS = 8;
+const RESYNC_CHUNK_TICKS = 480;
+const RESYNC_CHUNK_BUDGET_MS = 12;
 
 interface ReplaySegment {
 	moves: Move[];

@@ -232,7 +232,7 @@ export async function startOnlineBattleSession(
 			localTeam,
 			localSlot,
 			uidToSlot: onlineInit?.uidToSlot,
-			commandLeadTicks: 24,
+			commandLeadTicks: 36,
 			getTargetTick: getTargetTickInternal,
 			getRecoveryCoordinatorUid: () => latestRoomInfo?.hostUid ?? null,
 			createResyncSimulation: () =>
@@ -415,7 +415,7 @@ export async function startOnlineBattleSession(
 		// Stagger heartbeat phase across slots + per-client jitter so peers/tabs never phase-lock on identical seqs
 		const scheduleNextHeartbeat = () => {
 			if (disposed) return;
-			const nextDelayMs = 11_500 + Math.floor(Math.random() * 1_500);
+			const nextDelayMs = 20_000 + Math.floor(Math.random() * 3_000);
 			heartbeatTimer = setTimeout(() => {
 				sendBeatIfActive();
 				scheduleNextHeartbeat();
