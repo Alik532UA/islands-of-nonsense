@@ -33,8 +33,13 @@ describe('LeaveGameModal & Custom Exit Warning Flow', () => {
 	});
 
 	it('BattleArena does not use native browser confirm() and mounts LeaveGameModal', () => {
+		const modalsContent = fs.readFileSync(
+			path.resolve(process.cwd(), 'src/lib/components/ArenaModals.svelte'),
+			'utf-8'
+		);
 		expect(arenaContent).not.toContain("confirm('");
-		expect(arenaContent).toContain('LeaveGameModal');
+		expect(arenaContent).toContain('<ArenaModals');
+		expect(modalsContent).toContain('LeaveGameModal');
 		expect(arenaContent).toContain('handleRequestLeave');
 		expect(arenaContent).toContain('handleConfirmLeave');
 		expect(arenaContent).toContain('handleCancelLeave');

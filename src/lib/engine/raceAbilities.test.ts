@@ -258,9 +258,11 @@ describe('Castle Fight - 12 Canonical Race Abilities System (Z)', () => {
 
 	it('wires Z race ability tooltip with name, description, and readiness timer in BattleArena', () => {
 		const arenaSrc = readFileSync(resolve('src/lib/components/BattleArena.svelte'), 'utf8');
-		const btnIdx = arenaSrc.indexOf('data-testid="hud-race-ability-btn"');
+		const docksSrc = readFileSync(resolve('src/lib/components/ArenaQuickDocks.svelte'), 'utf8');
+		expect(arenaSrc).toContain('<ArenaQuickDocks');
+		const btnIdx = docksSrc.indexOf('data-testid="hud-race-ability-btn"');
 		expect(btnIdx).toBeGreaterThan(-1);
-		const block = arenaSrc.slice(btnIdx, btnIdx + 2200);
+		const block = docksSrc.slice(btnIdx, btnIdx + 2200);
 		const tooltipIdx = block.indexOf('class="{sideTipClass}');
 		expect(tooltipIdx).toBeGreaterThan(-1);
 		const tooltipBlock = block.slice(tooltipIdx);

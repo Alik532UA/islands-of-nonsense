@@ -5,8 +5,10 @@ import { resolve } from 'node:path';
 describe('ForgeModal Game-Style UI/UX & Direct Build Flow', () => {
 	const forgePath = resolve(process.cwd(), 'src/lib/components/ForgeModal.svelte');
 	const arenaPath = resolve(process.cwd(), 'src/lib/components/BattleArena.svelte');
+	const modalsPath = resolve(process.cwd(), 'src/lib/components/ArenaModals.svelte');
 	const forgeContent = readFileSync(forgePath, 'utf8');
 	const arenaContent = readFileSync(arenaPath, 'utf8');
+	const modalsContent = readFileSync(modalsPath, 'utf8');
 
 	it('uses game HUD palette (#121622, #8c7456) and SVG resource icons without plain g/w text suffixes', () => {
 		expect(forgeContent).toContain('bg-[#121622]');
@@ -24,8 +26,10 @@ describe('ForgeModal Game-Style UI/UX & Direct Build Flow', () => {
 		expect(forgeContent).toContain('onBuildForge');
 		expect(forgeContent).toContain("BUILDINGS_MAP.get('cg11_forge')");
 
-		expect(arenaContent).toContain('onBuildForge={() => {');
-		expect(arenaContent).toContain("selectedBuildingId = 'cg11_forge'");
+		expect(arenaContent).toContain('<ArenaModals');
+		expect(modalsContent).toContain(
+			"onBuildForge={() => onSelectBuildingFromModalOrRadial('cg11_forge'"
+		);
 		expect(arenaContent).toContain('onUpgradeForge=');
 	});
 

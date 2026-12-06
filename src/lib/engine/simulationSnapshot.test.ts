@@ -49,6 +49,62 @@ describe('Simulation Snapshot & SpatialHashGrid Parity', () => {
 		expect(computeSimStateChecksum(restored)).toBe(computeSimStateChecksum(continuous));
 	});
 
+	it('covers every Simulation own property in SimulationSnapshot or explicit non-snapshot allowlist and preserves BotAI cannon cooldown', () => {
+		const sim = new Simulation({
+			botDifficulty: 30,
+			startGold: 1200,
+			seed: 99,
+			autoStepBots: true,
+			isRunning: true
+		});
+		const snap = sim.exportSnapshot();
+		const snapKeys = new Set([
+			...Object.keys(snap),
+			...Object.keys(snap.privateState),
+			'castleCooldowns',
+			'incomeCarry'
+		]);
+		const nonSnapshotAllowlist = new Set([
+			'config',
+			'stateVersion',
+			'arenaWidth',
+			'arenaHeight',
+			'topLaneY',
+			'midLaneY',
+			'bottomLaneY',
+			'players',
+			'teamMembers',
+			'spatialGrid',
+			'workerSystem',
+			'buildingSystem',
+			'combatSystem',
+			'economySystem'
+		]);
+
+		for (const key of Object.keys(sim)) {
+			if (key.startsWith('on')) continue; // event callbacks
+			const covered = snapKeys.has(key) || nonSnapshotAllowlist.has(key);
+			expect(covered, `Missing Simulation property "${key}" in SimulationSnapshot`).toBe(true);
+		}
+
+		// Verify BotAI lastBotCannonFireTime is captured and restored identically
+		const bot = sim.bots[0];
+		expect(bot).toBeDefined();
+		(bot as unknown as { lastBotCannonFireTime: number }).lastBotCannonFireTime = 123.45;
+		const withCannonSnap = sim.exportSnapshot();
+		expect(withCannonSnap.bots[0].lastBotCannonFireTime).toBe(123.45);
+
+		const restored = new Simulation({
+			botDifficulty: 30,
+			startGold: 1200,
+			seed: 99,
+			autoStepBots: true,
+			isRunning: true
+		});
+		restored.restoreSnapshot(withCannonSnap);
+		expect(restored.bots[0].getChecksumState().lastBotCannonFireTime).toBe(123.45);
+	});
+
 	it('respects lane isolation, air filtering, and nearest-distance tie-breaking in SpatialHashGrid.findClosestEnemy', () => {
 		const sim = new Simulation({
 			botDifficulty: 0,

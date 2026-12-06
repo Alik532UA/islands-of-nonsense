@@ -55,17 +55,20 @@ describe('TopBar Layout & Spacing Invariants (UI/UX)', () => {
 			centerSection.indexOf('data-testid="topbar-match-dock"')
 		);
 
-		// Side docks in BattleArena: hud-quick-focus-dock and opposite-side topbar-game-actions-dock
+		// Side docks in BattleArena (via ArenaQuickDocks): hud-quick-focus-dock and opposite-side topbar-game-actions-dock
 		const arenaPath = path.resolve(process.cwd(), 'src/lib/components/BattleArena.svelte');
+		const docksPath = path.resolve(process.cwd(), 'src/lib/components/ArenaQuickDocks.svelte');
 		const arenaContent = fs.readFileSync(arenaPath, 'utf-8');
-		expect(arenaContent).toContain('data-testid="hud-quick-focus-dock"');
-		expect(arenaContent).toContain('data-testid="topbar-game-actions-dock"');
-		expect(arenaContent).toContain('data-testid="hud-commander-btn"');
-		expect(arenaContent).toContain('data-testid="hud-forge-btn"');
-		expect(arenaContent).toContain('data-testid="hud-shop-btn"');
-		expect(arenaContent).toContain('data-testid="hud-race-ability-btn"');
-		expect(arenaContent).toContain('data-testid="hud-rescue-strike-btn"');
-		expect(arenaContent).toContain('data-testid="hud-topbar-cannon-{cfg.mode}-btn"');
+		const docksContent = fs.readFileSync(docksPath, 'utf-8');
+		expect(arenaContent).toContain('<ArenaQuickDocks');
+		expect(docksContent).toContain('data-testid="hud-quick-focus-dock"');
+		expect(docksContent).toContain('data-testid="topbar-game-actions-dock"');
+		expect(docksContent).toContain('data-testid="hud-commander-btn"');
+		expect(docksContent).toContain('data-testid="hud-forge-btn"');
+		expect(docksContent).toContain('data-testid="hud-shop-btn"');
+		expect(docksContent).toContain('data-testid="hud-race-ability-btn"');
+		expect(docksContent).toContain('data-testid="hud-rescue-strike-btn"');
+		expect(docksContent).toContain('data-testid="hud-topbar-cannon-{cfg.mode}-btn"');
 		expect(arenaContent).toContain('sim.useRaceSkill(controlledPlayer.team, controlledPlayer)');
 	});
 
@@ -218,11 +221,14 @@ describe('TopBar Layout & Spacing Invariants (UI/UX)', () => {
 		expect(updatedContent).toContain('role="meter"');
 
 		const arenaPath = path.resolve(process.cwd(), 'src/lib/components/BattleArena.svelte');
+		const docksPath = path.resolve(process.cwd(), 'src/lib/components/ArenaQuickDocks.svelte');
 		const arenaContent = fs.readFileSync(arenaPath, 'utf-8');
-		expect(arenaContent).toContain('aria-keyshortcuts="f"');
-		expect(arenaContent).toContain('aria-keyshortcuts="b"');
-		expect(arenaContent).toContain('aria-keyshortcuts="z"');
-		expect(arenaContent).toContain('aria-keyshortcuts="x"');
+		const docksContent = fs.readFileSync(docksPath, 'utf-8');
+		expect(arenaContent).toContain('<ArenaQuickDocks');
+		expect(docksContent).toContain('aria-keyshortcuts="f"');
+		expect(docksContent).toContain('aria-keyshortcuts="b"');
+		expect(docksContent).toContain('aria-keyshortcuts="z"');
+		expect(docksContent).toContain('aria-keyshortcuts="x"');
 		expect(updatedContent).toContain("aria-label={t('topbar.westCastleAria')}");
 		expect(updatedContent).toContain("aria-label={t('topbar.eastCastleAria')}");
 	});

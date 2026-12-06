@@ -98,15 +98,30 @@ export class BotAI {
 		return this.player || this.sim.players[this.team];
 	}
 
-	public getChecksumState(): { team: MatchTeam; slot: number | undefined; decisionTimer: number } {
-		return { team: this.team, slot: this.player?.slot, decisionTimer: this.decisionTimer };
+	public getChecksumState(): {
+		team: MatchTeam;
+		slot: number | undefined;
+		decisionTimer: number;
+		lastBotCannonFireTime: number;
+	} {
+		return {
+			team: this.team,
+			slot: this.player?.slot,
+			decisionTimer: this.decisionTimer,
+			lastBotCannonFireTime: this.lastBotCannonFireTime
+		};
 	}
 
 	/**
-	 * Restores BotAI internal timer and rebinds its PlayerState reference after a snapshot restore.
+	 * Restores BotAI internal timers and rebinds its PlayerState reference after a snapshot restore.
 	 */
-	public restoreSnapshotState(decisionTimer: number, player?: PlayerState): void {
+	public restoreSnapshotState(
+		decisionTimer: number,
+		player?: PlayerState,
+		lastBotCannonFireTime = -10
+	): void {
 		this.decisionTimer = decisionTimer;
+		this.lastBotCannonFireTime = lastBotCannonFireTime;
 		if (player) {
 			this.player = player;
 		}

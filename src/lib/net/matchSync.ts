@@ -1,4 +1,4 @@
-import type { Simulation, SimulationSnapshot } from '$lib/engine/simulation';
+import type { Simulation } from '$lib/engine/simulation';
 import type { Move, MovePayload, RoomTransport } from './roomTypes';
 import { validatePlayerMove } from './actionValidation';
 import { computeSimStateChecksum, computeSimStateSignature } from './simulationChecksum';
@@ -8,6 +8,7 @@ import { buildForensicLog, buildHistoryDigest } from './syncDiagnostics';
 import { MAX_CATCHUP_TICKS, replayMoves, replayMovesAsync } from './syncReplay';
 import { DesyncRecoveryController, type DesyncRecoveryStatus } from './desyncRecovery';
 import { applySimulationMove } from './moveApplier';
+import { RecoverySnapshotStore, SNAPSHOT_INTERVAL_TICKS } from './recoverySnapshotStore';
 export { computeSimStateChecksum, computeSimStateSignature } from './simulationChecksum';
 export type { DesyncRecoveryStatus } from './desyncRecovery';
 
@@ -36,17 +37,7 @@ export interface MatchSyncOptions {
 }
 
 const TELEMETRY_SEQ_SOFT_LIMIT = 900_000;
-const SNAPSHOT_INTERVAL_TICKS = 900;
-const MAX_RECOVERY_SNAPSHOTS = 3;
 const FRAME_MS = 1000 / 60;
-
-interface RecoverySnapshotEntry {
-	round: number;
-	tick: number;
-	maxCapturedSeq: number;
-	appliedSeqs: Set<number>;
-	snapshot: SimulationSnapshot;
-}
 
 const IMMEDIATE_MOVE_TYPES = new Set([
 	'HEARTBEAT',
@@ -112,7 +103,7 @@ export class MatchSync {
 	private checksums = new ChecksumTracker();
 	private pendingMoves: Move[] = [];
 	private appliedHistory: Move[] = [];
-	private recoverySnapshots: RecoverySnapshotEntry[] = [];
+	private snapshots = new RecoverySnapshotStore();
 	private syncLog: string[] = [];
 	private lastDispatchMs = 0;
 	private outboundInFlight = 0;
@@ -169,8 +160,16 @@ export class MatchSync {
 				this.checksums.queuePending(tick, { peerUid, checksum }),
 			logSyncEvent: (event, data) => this.logSyncEvent(event, data),
 			onCommandApplied: (move) => this.onCommandApplied?.(move),
-			onDesync: (info) => options.onDesync?.(info),
-			onPauseChange: (paused, failed) => options.onDesyncPauseChange?.(paused, failed),
+			onDesync: (info) => {
+				this.snapshots.invalidateFrom(info.tick);
+				options.onDesync?.(info);
+			},
+			onPauseChange: (paused, failed) => {
+				if (failed) {
+					this.snapshots.clear();
+				}
+				options.onDesyncPauseChange?.(paused, failed);
+			},
 			onRecoveryChange: (status) => options.onDesyncRecoveryChange?.(status)
 		});
 
@@ -182,7 +181,7 @@ export class MatchSync {
 					this.processedSeqs.clear();
 					this.pendingMoves = [];
 					this.appliedHistory = [];
-					this.recoverySnapshots = [];
+					this.snapshots.clear();
 					this.checksums.reset();
 					this.recovery.resetCooldownState();
 				}
@@ -248,7 +247,7 @@ export class MatchSync {
 		this.processedSeqs.clear();
 		this.pendingMoves = [];
 		this.appliedHistory = [];
-		this.recoverySnapshots = [];
+		this.snapshots.clear();
 		this.checksums.reset();
 		this.recovery.resetCooldownState();
 		this.logSyncEvent('SET_SIM', { raw: computeSimStateSignature(sim).raw });
@@ -356,56 +355,16 @@ export class MatchSync {
 				if (move.seq > maxCapturedSeq) maxCapturedSeq = move.seq;
 			}
 		}
-		const entry: RecoverySnapshotEntry = {
+		const verified =
+			this.uidToSlot.size <= 1 || this.checksums.hasConsensus(tick, this.uidToSlot.keys());
+		this.snapshots.capture({
 			round: this.sim.round,
 			tick,
 			maxCapturedSeq,
 			appliedSeqs,
-			snapshot: this.sim.exportSnapshot()
-		};
-		const existingIdx = this.recoverySnapshots.findIndex(
-			(s) => s.round === entry.round && s.tick === entry.tick
-		);
-		if (existingIdx >= 0) {
-			this.recoverySnapshots[existingIdx] = entry;
-		} else {
-			this.recoverySnapshots.push(entry);
-			if (this.recoverySnapshots.length > MAX_RECOVERY_SNAPSHOTS) {
-				this.recoverySnapshots.shift();
-			}
-		}
-	}
-
-	private selectRecoverySnapshot(targetTick: number): RecoverySnapshotEntry | null {
-		for (let i = this.recoverySnapshots.length - 1; i >= 0; i--) {
-			const entry = this.recoverySnapshots[i];
-			if (entry.tick > targetTick) continue;
-			let valid = true;
-			for (const move of this.appliedHistory) {
-				if (entry.appliedSeqs.has(move.seq)) continue;
-				if (
-					move.type === 'NEXT_ROUND' ||
-					move.type === 'RESTART_MATCH' ||
-					move.type === 'PAUSE' ||
-					move.type === 'RESUME' ||
-					move.type === 'RESYNC_RESUME'
-				) {
-					valid = false;
-					break;
-				}
-				if (move.seq < entry.maxCapturedSeq) {
-					valid = false;
-					break;
-				}
-				const moveTick = move.payload?.tick;
-				if (typeof moveTick !== 'number' || moveTick <= entry.tick) {
-					valid = false;
-					break;
-				}
-			}
-			if (valid) return entry;
-		}
-		return null;
+			snapshot: this.sim.exportSnapshot(),
+			verified
+		});
 	}
 
 	/**
@@ -422,12 +381,16 @@ export class MatchSync {
 		for (const entry of this.checksums.takePending(tick)) {
 			if (entry.checksum !== sum) {
 				hadMismatch = true;
+				this.snapshots.invalidateFrom(tick);
 				this.recovery.handleChecksumMismatch(tick, sum, entry.checksum, entry.peerUid);
 			}
 		}
 		if (!hadMismatch) {
 			if (this.lateResyncLeadBoost > 0) {
 				this.lateResyncLeadBoost = Math.max(0, this.lateResyncLeadBoost - 1);
+			}
+			if (this.checksums.hasConsensus(tick, this.uidToSlot.keys())) {
+				this.snapshots.markVerified(tick, this.sim.round);
 			}
 			if (tick > 0 && tick % SNAPSHOT_INTERVAL_TICKS === 0) {
 				this.captureRecoverySnapshot(tick);
@@ -699,7 +662,7 @@ export class MatchSync {
 
 		this.resyncInProgress = true;
 		try {
-			const snapEntry = this.selectRecoverySnapshot(targetTick);
+			const snapEntry = this.snapshots.selectForRecovery(targetTick, this.appliedHistory);
 			let movesToReplay: Move[];
 			if (snapEntry) {
 				freshSim.restoreSnapshot(snapEntry.snapshot);
@@ -795,7 +758,7 @@ export class MatchSync {
 			getRecoveryCoordinatorUid: this.getRecoveryCoordinatorUid,
 			onRoundOrMatchReset: () => {
 				this.pendingMoves = [];
-				this.recoverySnapshots = [];
+				this.snapshots.clear();
 				this.checksums.reset();
 				this.recovery.resetCooldownState();
 			},
@@ -819,12 +782,21 @@ export class MatchSync {
 					if (p.tick === this.sim.tick) {
 						const localChecksum = this.recordCheckpointChecksum();
 						if (localChecksum !== p.checksum) {
+							this.snapshots.invalidateFrom(p.tick);
 							this.recovery.handleChecksumMismatch(p.tick, localChecksum, p.checksum, csMove.by);
+						} else if (this.checksums.hasConsensus(p.tick, this.uidToSlot.keys())) {
+							this.snapshots.markVerified(p.tick, this.sim.round);
 						}
 					} else if (p.tick < this.sim.tick) {
 						const historical = this.checksums.getCheckpoint(p.tick);
 						if (historical && historical !== p.checksum) {
+							this.snapshots.invalidateFrom(p.tick);
 							this.recovery.handleChecksumMismatch(p.tick, historical, p.checksum, csMove.by);
+						} else if (
+							historical === p.checksum &&
+							this.checksums.hasConsensus(p.tick, this.uidToSlot.keys())
+						) {
+							this.snapshots.markVerified(p.tick, this.sim.round);
 						}
 					} else {
 						// Remote peer is slightly ahead; verify when local sim reaches `p.tick`
@@ -851,7 +823,7 @@ export class MatchSync {
 		this.processedSeqs.clear();
 		this.pendingMoves = [];
 		this.appliedHistory = [];
-		this.recoverySnapshots = [];
+		this.snapshots.clear();
 		this.checksums.reset();
 	}
 }

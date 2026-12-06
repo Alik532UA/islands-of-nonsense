@@ -30,6 +30,7 @@ export interface SimulationBotSnapshot {
 	team: MatchTeam;
 	slot: number | undefined;
 	decisionTimer: number;
+	lastBotCannonFireTime: number;
 }
 
 export interface SimulationSnapshot {
@@ -271,7 +272,7 @@ export function restoreSimulationSnapshot(
 				? sim.allPlayers.find((p) => p.slot === botSnap.slot)
 				: sim.players[botSnap.team];
 		const bot = new BotAI(sim, botSnap.team, matchedPlayer);
-		bot.restoreSnapshotState(botSnap.decisionTimer, matchedPlayer);
+		bot.restoreSnapshotState(botSnap.decisionTimer, matchedPlayer, botSnap.lastBotCannonFireTime);
 		return bot;
 	});
 

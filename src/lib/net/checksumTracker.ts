@@ -45,6 +45,28 @@ export class ChecksumTracker {
 		return this.rawCheckpoints.get(tick);
 	}
 
+	/**
+	 * Returns true when at least two distinct participants in `expectedUids`
+	 * have recorded an identical checksum vote for `tick`.
+	 */
+	hasConsensus(tick: number, expectedUids: Iterable<string>): boolean {
+		const tickVotes = this.votes.get(tick);
+		if (!tickVotes) return false;
+		const uids = [...expectedUids];
+		if (uids.length < 2) return false;
+		let agreedChecksum: string | null = null;
+		for (const uid of uids) {
+			const vote = tickVotes.get(uid);
+			if (!vote) return false;
+			if (agreedChecksum === null) {
+				agreedChecksum = vote;
+			} else if (vote !== agreedChecksum) {
+				return false;
+			}
+		}
+		return agreedChecksum !== null;
+	}
+
 	takePending(tick: number): PendingRemoteChecksum[] {
 		const pending = this.pending.get(tick) ?? [];
 		this.pending.delete(tick);

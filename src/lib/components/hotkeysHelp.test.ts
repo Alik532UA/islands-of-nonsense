@@ -23,11 +23,13 @@ describe('HotkeysHelpModal & Arena Ergonomics (UI/UX)', () => {
 	it('BattleArena integrates floating touch controls for zoom and help', () => {
 		expect(existsSync(arenaPath)).toBe(true);
 		const content = readFileSync(arenaPath, 'utf8');
+		const modalsContent = readFileSync(resolve(__dirname, './ArenaModals.svelte'), 'utf8');
 
 		expect(content).toContain('data-testid="arena-zoom-in"');
 		expect(content).toContain('data-testid="arena-zoom-out"');
 		expect(content).toContain('data-testid="arena-center-base"');
 		expect(content).toContain('data-testid="arena-help-btn"');
-		expect(content).toContain('HotkeysHelpModal');
+		expect(content).toContain('<ArenaModals');
+		expect(modalsContent).toContain('HotkeysHelpModal');
 	});
 });

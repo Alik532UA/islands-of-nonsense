@@ -224,6 +224,30 @@ export async function startOnlineBattleSession(
 			}
 		});
 
+		const buildSessionDiagnosticLog = (targetSync: MatchSync): string => {
+			const targetTick = getTargetTickInternal();
+			const membersSummary = latestMembers.map((m) => ({
+				uid: m.uid.slice(0, 8),
+				name: m.name,
+				role: m.role,
+				team: m.team ?? null,
+				slot: m.slot ?? null,
+				race: m.race ?? null,
+				order: m.order
+			}));
+			return [
+				`=== ONLINE DESYNC DIAGNOSTIC LOG ===`,
+				`purpose=Forensic log for finding & fixing online lockstep desync (compare both players' logs: historyHash, seqs, workers, buildings, raw)`,
+				`date=${new Date().toISOString()} room=${roomCode} isHostHint=${isHostHint} isSpectator=${isSpectator}`,
+				`seed=${latestRoomInfo?.seed ?? 'none'} status=${latestRoomInfo?.status ?? 'none'} startedAt=${latestRoomInfo?.startedAt ?? 'none'}`,
+				`epochAnchor=${epochAnchorServerMs} pausedAt=${pausedAtServerMs} targetTick=${targetTick} simTick=${activeSim.tick}`,
+				`config=${JSON.stringify(latestRoomInfo?.config ?? null)}`,
+				`roster=${JSON.stringify(latestRoomInfo?.roster ?? null)}`,
+				`members=${JSON.stringify(membersSummary)}`,
+				targetSync.getForensicLog()
+			].join('\n');
+		};
+
 		callbacks.onHostChange(Boolean(roomInfo?.hostUid === uid));
 		sync = new MS({
 			sim: activeSim,
@@ -264,27 +288,7 @@ export async function startOnlineBattleSession(
 					lastUploadedDesyncTick = tick;
 					const digest = sync.getHistoryDigest();
 					const localMember = latestMembers.find((m) => m.uid === uid);
-					const targetTick = getTargetTickInternal();
-					const membersSummary = latestMembers.map((m) => ({
-						uid: m.uid.slice(0, 8),
-						name: m.name,
-						role: m.role,
-						team: m.team ?? null,
-						slot: m.slot ?? null,
-						race: m.race ?? null,
-						order: m.order
-					}));
-					const fullLog = [
-						`=== ONLINE DESYNC DIAGNOSTIC LOG ===`,
-						`purpose=Forensic log for finding & fixing online lockstep desync (compare both players' logs: historyHash, seqs, workers, buildings, raw)`,
-						`date=${new Date().toISOString()} room=${roomCode} isHostHint=${isHostHint} isSpectator=${isSpectator}`,
-						`seed=${latestRoomInfo?.seed ?? 'none'} status=${latestRoomInfo?.status ?? 'none'} startedAt=${latestRoomInfo?.startedAt ?? 'none'}`,
-						`epochAnchor=${epochAnchorServerMs} pausedAt=${pausedAtServerMs} targetTick=${targetTick} simTick=${activeSim.tick}`,
-						`config=${JSON.stringify(latestRoomInfo?.config ?? null)}`,
-						`roster=${JSON.stringify(latestRoomInfo?.roster ?? null)}`,
-						`members=${JSON.stringify(membersSummary)}`,
-						sync.getForensicLog()
-					].join('\n');
+					const fullLog = buildSessionDiagnosticLog(sync);
 					void uploadDesyncLog({
 						roomCode,
 						startedAt: latestRoomInfo?.startedAt ?? null,
@@ -459,27 +463,7 @@ export async function startOnlineBattleSession(
 				return Math.max(0, 15 - elapsedSec);
 			},
 			getSyncDiagnosticLog() {
-				const targetTick = getTargetTickInternal();
-				const membersSummary = latestMembers.map((m) => ({
-					uid: m.uid.slice(0, 8),
-					name: m.name,
-					role: m.role,
-					team: m.team ?? null,
-					slot: m.slot ?? null,
-					race: m.race ?? null,
-					order: m.order
-				}));
-				return [
-					`=== ONLINE DESYNC DIAGNOSTIC LOG ===`,
-					`purpose=Forensic log for finding & fixing online lockstep desync (compare both players' logs: historyHash, seqs, workers, buildings, raw)`,
-					`date=${new Date().toISOString()} room=${roomCode} isHostHint=${isHostHint} isSpectator=${isSpectator}`,
-					`seed=${latestRoomInfo?.seed ?? 'none'} status=${latestRoomInfo?.status ?? 'none'} startedAt=${latestRoomInfo?.startedAt ?? 'none'}`,
-					`epochAnchor=${epochAnchorServerMs} pausedAt=${pausedAtServerMs} targetTick=${targetTick} simTick=${activeSim.tick}`,
-					`config=${JSON.stringify(latestRoomInfo?.config ?? null)}`,
-					`roster=${JSON.stringify(latestRoomInfo?.roster ?? null)}`,
-					`members=${JSON.stringify(membersSummary)}`,
-					createdSync.getForensicLog()
-				].join('\n');
+				return buildSessionDiagnosticLog(createdSync);
 			},
 			dispose() {
 				disposed = true;

@@ -13,10 +13,16 @@ export class SpatialHashGrid {
 		this.cellSize = cellSize;
 	}
 
-	private getKey(x: number, y: number): number {
-		const cx = Math.floor(x / this.cellSize) + 1000;
-		const cy = Math.floor(y / this.cellSize) + 1000;
+	private cellCoord(value: number): number {
+		return Math.floor(value / this.cellSize) + 1000;
+	}
+
+	private cellKey(cx: number, cy: number): number {
 		return (cy << 14) | (cx & 0x3fff);
+	}
+
+	private getKey(x: number, y: number): number {
+		return this.cellKey(this.cellCoord(x), this.cellCoord(y));
 	}
 
 	public clear(): void {
@@ -37,15 +43,14 @@ export class SpatialHashGrid {
 		const results: Unit[] = [];
 		const r2 = radius * radius;
 
-		const minX = Math.floor((x - radius) / this.cellSize) + 1000;
-		const maxX = Math.floor((x + radius) / this.cellSize) + 1000;
-		const minY = Math.floor((y - radius) / this.cellSize) + 1000;
-		const maxY = Math.floor((y + radius) / this.cellSize) + 1000;
+		const minX = this.cellCoord(x - radius);
+		const maxX = this.cellCoord(x + radius);
+		const minY = this.cellCoord(y - radius);
+		const maxY = this.cellCoord(y + radius);
 
 		for (let cx = minX; cx <= maxX; cx++) {
 			for (let cy = minY; cy <= maxY; cy++) {
-				const key = (cy << 14) | (cx & 0x3fff);
-				const cell = this.cells.get(key);
+				const cell = this.cells.get(this.cellKey(cx, cy));
 				if (!cell) continue;
 
 				for (let i = 0; i < cell.length; i++) {
@@ -78,18 +83,17 @@ export class SpatialHashGrid {
 		canHitAir = false
 	): Unit | null {
 		const r2 = radius * radius;
-		const minX = Math.floor((x - radius) / this.cellSize) + 1000;
-		const maxX = Math.floor((x + radius) / this.cellSize) + 1000;
-		const minY = Math.floor((y - radius) / this.cellSize) + 1000;
-		const maxY = Math.floor((y + radius) / this.cellSize) + 1000;
+		const minX = this.cellCoord(x - radius);
+		const maxX = this.cellCoord(x + radius);
+		const minY = this.cellCoord(y - radius);
+		const maxY = this.cellCoord(y + radius);
 
 		let closest: Unit | null = null;
 		let closestDistSq = Infinity;
 
 		for (let cx = minX; cx <= maxX; cx++) {
 			for (let cy = minY; cy <= maxY; cy++) {
-				const key = (cy << 14) | (cx & 0x3fff);
-				const cell = this.cells.get(key);
+				const cell = this.cells.get(this.cellKey(cx, cy));
 				if (!cell) continue;
 
 				for (let i = 0; i < cell.length; i++) {

@@ -721,4 +721,79 @@ describe('MatchSync', () => {
 		syncA.dispose();
 		syncB.dispose();
 	}, 7000);
+
+	it('evicts unverified poisoned snapshots on mismatch and recovers cleanly from tick 0', async () => {
+		const makeSim = () =>
+			new Simulation({
+				botDifficulty: 0,
+				startGold: 1200,
+				seed: 777,
+				teamSize: 1,
+				isRunning: true
+			});
+
+		const simA = makeSim();
+		const simB = makeSim();
+		const syncA = new MatchSync({
+			sim: simA,
+			transport: room.transport({ as: 'player_a' }),
+			localUid: 'player_a',
+			localTeam: 'west',
+			localSlot: 1,
+			uidToSlot: { player_a: 1, player_b: 2 },
+			commandLeadTicks: 6,
+			createResyncSimulation: makeSim
+		});
+		const syncB = new MatchSync({
+			sim: simB,
+			transport: room.transport({ as: 'player_b' }),
+			localUid: 'player_b',
+			localTeam: 'east',
+			localSlot: 2,
+			uidToSlot: { player_a: 1, player_b: 2 },
+			commandLeadTicks: 6,
+			createResyncSimulation: makeSim
+		});
+
+		await syncA.dispatch('BUILD', { buildingType: 'h000', x: 25, y: 20 });
+
+		for (let t = 0; t < 900; t++) {
+			syncA.flushTick();
+			syncB.flushTick();
+			// Inject silent local divergence on A BEFORE tick 900 so the 900 snapshot is poisoned
+			if (t === 500) {
+				simA.players.west.gold += 333;
+			}
+			simA.step(1 / 60);
+			simB.step(1 / 60);
+		}
+
+		// Capture unverified snapshot on A while diverged; no peer checksum for 900 has arrived yet
+		syncA.recordCheckpointChecksum();
+		syncB.recordCheckpointChecksum();
+
+		for (let t = 900; t < 930; t++) {
+			syncA.flushTick();
+			syncB.flushTick();
+			simA.step(1 / 60);
+			simB.step(1 / 60);
+		}
+
+		// B broadcasts its clean tick-900 checksum at tick 930 -> triggers mismatch & must evict A's poisoned 900 snapshot
+		await syncB.broadcastChecksum(900);
+
+		await vi.waitFor(
+			() => {
+				expect(syncA.isPausedForDesync).toBe(false);
+				expect(syncB.isPausedForDesync).toBe(false);
+			},
+			{ timeout: 5000 }
+		);
+
+		expect(syncA.getSimChecksum()).toBe(syncB.getSimChecksum());
+		expect(syncA.getForensicLog()).not.toContain('RESYNC_FROM_SNAPSHOT');
+
+		syncA.dispose();
+		syncB.dispose();
+	}, 7000);
 });
