@@ -796,4 +796,67 @@ describe('MatchSync', () => {
 		syncA.dispose();
 		syncB.dispose();
 	}, 7000);
+
+	it('calibrates clock skew and echo RTT from own echoed move.at timestamps', async () => {
+		const liveSim = new Simulation({
+			botDifficulty: 0,
+			startGold: 1000,
+			seed: 1234,
+			isRunning: true
+		});
+		const skewedNow = 1_000_000;
+		const listeners = new Set<(snap: import('./roomTypes').RoomSnapshot) => void>();
+		const info: import('./roomTypes').RoomInfo = {
+			gameId: 'castlefight',
+			rulesVersion: 2,
+			seed: 1234,
+			status: 'playing',
+			hostUid: 'player_a',
+			createdAt: 1,
+			config: { modeId: 'standard', teamSize: 1, targetWins: 2 }
+		};
+		const members: import('./roomTypes').Member[] = [
+			{ uid: 'player_a', name: 'A', role: 'player', order: 1, team: 'west', slot: 1 },
+			{ uid: 'player_b', name: 'B', role: 'player', order: 2, team: 'east', slot: 2 }
+		];
+		const echoedMoves: import('./roomTypes').Move[] = [];
+		const skewedTransport: import('./roomTypes').RoomTransport = {
+			code: 'SKEW',
+			now: () => skewedNow,
+			watch: (onSnap) => {
+				listeners.add(onSnap);
+				onSnap({ info, members, moves: [...echoedMoves] });
+				return () => listeners.delete(onSnap);
+			},
+			append: async (move) => {
+				// Simulate 420ms clock skew between client transport.now() and authoritative serverTimestamp()
+				echoedMoves.push({ ...move, at: skewedNow + 420 });
+				for (const listener of listeners) {
+					listener({ info, members, moves: [...echoedMoves] });
+				}
+				return true;
+			},
+			setStatus: async () => {},
+			touch: async () => {}
+		};
+
+		const sync = new MatchSync({
+			sim: liveSim,
+			transport: skewedTransport,
+			localUid: 'player_a',
+			localTeam: 'west',
+			uidToSlot: { player_a: 1, player_b: 2 },
+			commandLeadTicks: 24,
+			adaptiveLead: true
+		});
+
+		expect(sync.getServerClockOffsetMs()).toBe(0);
+		await sync.sendHeartbeat();
+		expect(sync.getServerClockOffsetMs()).toBeGreaterThanOrEqual(380);
+		expect(sync.getServerClockOffsetMs()).toBeLessThanOrEqual(425);
+		expect(sync.getCalibratedNowMs()).toBeGreaterThanOrEqual(skewedNow + 380);
+		expect(sync.getForensicLog()).toContain('clockOffsetMs=');
+
+		sync.dispose();
+	});
 });

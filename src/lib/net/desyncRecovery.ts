@@ -271,9 +271,24 @@ export class DesyncRecoveryController {
 				return false;
 			}
 			const referenceTick = this.isPaused ? this.lastRecoveryTick : this.ctx.getSim().tick;
+			const serverTarget = this.ctx.getTargetTick();
+			const maxAllowedTick =
+				Math.max(
+					referenceTick,
+					typeof serverTarget === 'number' && Number.isFinite(serverTarget) ? serverTarget : 0
+				) + MAX_RECOVERY_TICK_DRIFT;
+			const isAuthoritativeCoordinator = Boolean(coordinatorUid && move.by === coordinatorUid);
+			const tooFarAhead = p.tick > maxAllowedTick;
+			const tooFarBehind =
+				!isAuthoritativeCoordinator && p.tick < referenceTick - MAX_RECOVERY_TICK_DRIFT;
+			const invalidUntrustedJump =
+				!coordinatorUid && Math.abs(p.tick - referenceTick) > MAX_RECOVERY_TICK_DRIFT;
 			if (
+				p.tick < 0 ||
 				p.tick > MAX_CATCHUP_TICKS ||
-				Math.abs(p.tick - referenceTick) > MAX_RECOVERY_TICK_DRIFT
+				tooFarAhead ||
+				tooFarBehind ||
+				invalidUntrustedJump
 			) {
 				this.ctx.logSyncEvent('RESYNC_BEGIN_REJECTED', { by: move.by, tick: p.tick });
 				return false;
@@ -305,11 +320,19 @@ export class DesyncRecoveryController {
 		}
 		if (move.type === 'RESYNC_CHECKSUM' && typeof p.checksum === 'string') {
 			this.checksums.set(move.by, p.checksum);
+			this.ctx.logSyncEvent('RESYNC_CHECKSUM_RX', {
+				by: move.by.slice(0, 8),
+				count: this.checksums.size
+			});
 			this.maybeVerify();
 			return true;
 		}
 		if (move.type === 'RESYNC_READY') {
 			this.readyUids.add(move.by);
+			this.ctx.logSyncEvent('RESYNC_READY_RX', {
+				by: move.by.slice(0, 8),
+				ready: this.readyUids.size
+			});
 			this.lastReadyAt = Math.max(
 				this.lastReadyAt,
 				typeof move.at === 'number' ? move.at : this.ctx.getTransport().now()

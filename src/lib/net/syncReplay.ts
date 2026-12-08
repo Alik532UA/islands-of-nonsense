@@ -6,6 +6,8 @@ export const MAX_CATCHUP_TICKS = 216_000;
 const FIXED_STEP = 1 / 60;
 const RESYNC_CHUNK_TICKS = 480;
 const RESYNC_CHUNK_BUDGET_MS = 12;
+const HIDDEN_TAB_CHUNK_TICKS = 4000;
+const HIDDEN_TAB_CHUNK_BUDGET_MS = 50;
 
 interface ReplaySegment {
 	moves: Move[];
@@ -96,7 +98,10 @@ export async function replayMovesAsync(options: AsyncReplayOptions): Promise<boo
 
 		while (options.sim.tick < clampedTarget && !options.sim.winner) {
 			if (!options.isCurrentGeneration()) return false;
-			const chunkEnd = Math.min(clampedTarget, options.sim.tick + RESYNC_CHUNK_TICKS);
+			const isHiddenTab = typeof document !== 'undefined' && Boolean(document.hidden);
+			const chunkTicks = isHiddenTab ? HIDDEN_TAB_CHUNK_TICKS : RESYNC_CHUNK_TICKS;
+			const chunkBudgetMs = isHiddenTab ? HIDDEN_TAB_CHUNK_BUDGET_MS : RESYNC_CHUNK_BUDGET_MS;
+			const chunkEnd = Math.min(clampedTarget, options.sim.tick + chunkTicks);
 			const chunkStartedAt = performance.now();
 			while (options.sim.tick < chunkEnd && !options.sim.winner) {
 				const applied = options.flush(options.sim.tick, options.emitCallbacks);
@@ -106,7 +111,7 @@ export async function replayMovesAsync(options: AsyncReplayOptions): Promise<boo
 				}
 				options.sim.step(FIXED_STEP);
 				completedEstimate++;
-				if (performance.now() - chunkStartedAt >= RESYNC_CHUNK_BUDGET_MS) break;
+				if (performance.now() - chunkStartedAt >= chunkBudgetMs) break;
 			}
 			options.onProgress(Math.min(0.98, completedEstimate / progressTarget));
 			await new Promise<void>((resolve) => setTimeout(resolve, 0));

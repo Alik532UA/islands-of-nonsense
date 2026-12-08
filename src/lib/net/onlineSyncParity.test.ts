@@ -2053,4 +2053,43 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 			hostSync.dispose();
 		}
 	});
+
+	it('accepts coordinator RESYNC_BEGIN when a lagging client sim.tick is more than 600 ticks behind serverTarget', async () => {
+		const duoMembers = members.filter(
+			(member) => member.uid === 'u_west_1' || member.uid === 'u_east_1'
+		);
+		const duoInfo: RoomInfo = {
+			...baseInfo,
+			config: { ...baseInfo.config, teamSize: 1 },
+			roster: baseInfo.roster?.filter(
+				(player) => player.uid === 'u_west_1' || player.uid === 'u_east_1'
+			)
+		};
+		const room = new LocalRoom(duoInfo, duoMembers);
+		const lagInit = createOnlineSimulation(duoInfo, duoMembers, 'u_east_1');
+		// Simulate a backgrounded tab whose local sim.tick fell 900 ticks behind live server clock
+		for (let t = 0; t < 100; t++) lagInit.sim.step(1 / 60);
+		const lagSync = new MatchSync({
+			sim: lagInit.sim,
+			transport: room.transport({ as: 'u_east_1' }),
+			localUid: 'u_east_1',
+			localTeam: 'east',
+			localSlot: 2,
+			uidToSlot: lagInit.uidToSlot,
+			getTargetTick: () => 1000,
+			getRecoveryCoordinatorUid: () => 'u_west_1',
+			createResyncSimulation: () => createOnlineSimulation(duoInfo, duoMembers, 'u_east_1').sim
+		});
+
+		try {
+			await room
+				.transport({ as: 'u_west_1' })
+				.append({ seq: 1, by: 'u_west_1', type: 'RESYNC_BEGIN', payload: { tick: 1000 } });
+			await vi.waitFor(() => expect(lagSync.isPausedForDesync).toBe(true));
+			await vi.waitFor(() => expect(lagSync.sim.tick).toBe(1000), { timeout: 5000 });
+			expect(lagSync.getForensicLog()).not.toContain('RESYNC_BEGIN_REJECTED');
+		} finally {
+			lagSync.dispose();
+		}
+	});
 });

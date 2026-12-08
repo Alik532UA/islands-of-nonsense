@@ -24,6 +24,9 @@ interface ForensicLogOptions {
 	uidToSlot: ReadonlyMap<string, number>;
 	appliedHistory: readonly Move[];
 	syncLog: readonly string[];
+	clockOffsetMs?: number;
+	selfEchoRttMs?: number;
+	effectiveLeadTicks?: number;
 }
 
 export function buildForensicLog(options: ForensicLogOptions): string {
@@ -75,7 +78,7 @@ export function buildForensicLog(options: ForensicLogOptions): string {
 		return JSON.stringify(entry);
 	});
 	return [
-		`localUid=${options.localUid} team=${options.localTeam} slot=${options.localSlot} running=${options.sim.isRunning}`,
+		`localUid=${options.localUid} team=${options.localTeam} slot=${options.localSlot} running=${options.sim.isRunning} clockOffsetMs=${options.clockOffsetMs ?? 0} echoRttMs=${options.selfEchoRttMs ?? 0} leadTicks=${options.effectiveLeadTicks ?? 0}`,
 		`uidToSlot=${JSON.stringify(Object.fromEntries(options.uidToSlot))}`,
 		`historyCount=${options.appliedHistory.length} historyHash=${historyHash} seqs=${JSON.stringify(allSequences)}`,
 		`currentSig=${signature.checksum} raw=${signature.raw}`,

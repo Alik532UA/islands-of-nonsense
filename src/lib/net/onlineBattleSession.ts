@@ -174,7 +174,8 @@ export async function startOnlineBattleSession(
 			if (pausedAtServerMs !== null) {
 				return activeSim.tick;
 			}
-			const elapsedMs = Math.max(0, transport.now() - epochAnchorServerMs);
+			const nowMs = sync?.getCalibratedNowMs?.() ?? transport.now();
+			const elapsedMs = Math.max(0, nowMs - epochAnchorServerMs);
 			return Math.floor((elapsedMs / 1000) * 60);
 		};
 
@@ -305,7 +306,7 @@ export async function startOnlineBattleSession(
 			onDesyncPauseChange: (paused, failed) => {
 				if (paused) {
 					if (pausedAtServerMs === null) {
-						pausedAtServerMs = transport.now();
+						pausedAtServerMs = sync?.getCalibratedNowMs?.() ?? transport.now();
 					}
 					currentDesyncNotice = failed
 						? 'Не вдалося автоматично синхронізувати'
