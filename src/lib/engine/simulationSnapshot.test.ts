@@ -158,4 +158,64 @@ describe('Simulation Snapshot & SpatialHashGrid Parity', () => {
 		expect(grid.findClosestEnemy(1000, 600, 300, 'west', 'top', true)?.instanceId).toBe('air_unit');
 		expect(grid.findClosestEnemy(1000, 600, 300, 'west', 'mid', true)).toBeNull();
 	});
+
+	it('isolates nested unit, worker, inventory, and cooldown collections across export and restore', () => {
+		const sim = new Simulation({
+			botDifficulty: 0,
+			startGold: 1000,
+			seed: 313,
+			isRunning: true
+		});
+		sim.build('west', 'h000', 25, 20, undefined, sim.players.west);
+		for (let i = 0; i < 1800; i++) sim.step(1 / 60);
+
+		const unit = sim.units[0];
+		expect(unit).toBeDefined();
+		unit.buffs = [{ type: 'bloodlust', timer: 5, value: 0.25 }];
+		unit.path = [{ x: 100, y: 200 }];
+		sim.itemCooldowns.west.scroll = 12;
+		sim.players.west.stats.damageByAttackType = { normal: 42 };
+		if (sim.players.west.worker) {
+			sim.players.west.worker.inventory = [
+				{
+					id: 'test_item',
+					name: 'Test',
+					description: 'Test',
+					autoAttack: { damage: 10, range: 100, interval: 1, timer: 0.5 }
+				}
+			];
+		}
+
+		const snap = sim.exportSnapshot();
+		const expectedChecksum = computeSimStateChecksum(sim);
+
+		// Mutate live sim nested structures after export
+		unit.buffs[0].timer = 999;
+		unit.path[0].x = 9999;
+		sim.itemCooldowns.west.scroll = 0;
+		sim.players.west.stats.damageByAttackType.normal = 9999;
+		if (sim.players.west.worker?.inventory?.[0]?.autoAttack) {
+			sim.players.west.worker.inventory[0].autoAttack.timer = 99;
+		}
+
+		const restored = new Simulation({
+			botDifficulty: 0,
+			startGold: 1000,
+			seed: 313,
+			isRunning: true
+		});
+		restored.restoreSnapshot(snap);
+		expect(computeSimStateChecksum(restored)).toBe(expectedChecksum);
+
+		// Mutating restored sim must not corrupt the stored snapshot either
+		restored.units[0].buffs![0].timer = 777;
+		const restoredAgain = new Simulation({
+			botDifficulty: 0,
+			startGold: 1000,
+			seed: 313,
+			isRunning: true
+		});
+		restoredAgain.restoreSnapshot(snap);
+		expect(restoredAgain.units[0].buffs?.[0].timer).toBe(5);
+	});
 });

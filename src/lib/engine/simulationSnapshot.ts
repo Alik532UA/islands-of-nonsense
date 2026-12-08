@@ -8,12 +8,14 @@ import type {
 	FloatingText,
 	GoldCoin,
 	GroundItem,
+	InventoryItem,
 	Lane,
 	LightningEffect,
 	MatchTeam,
 	PlayerState,
 	Projectile,
-	Unit
+	Unit,
+	WorkerState
 } from './types';
 import type { CoinMode, DecorationObstacle } from './constants';
 import type { GameModeConfig } from './gameModes';
@@ -103,82 +105,276 @@ export interface SimulationSnapshot {
 	privateState: SimulationPrivateSnapshotState;
 }
 
+function cloneShallowArray<T extends object>(items: readonly T[]): T[] {
+	const out = new Array<T>(items.length);
+	for (let i = 0; i < items.length; i++) {
+		out[i] = { ...items[i] };
+	}
+	return out;
+}
+
+function cloneTeamNumberRecord(record: Record<MatchTeam, number>): Record<MatchTeam, number> {
+	return { west: record.west, east: record.east };
+}
+
+function cloneTeamBooleanRecord(record: Record<MatchTeam, boolean>): Record<MatchTeam, boolean> {
+	return { west: record.west, east: record.east };
+}
+
+function cloneInventoryItem(item: InventoryItem): InventoryItem {
+	return item.autoAttack ? { ...item, autoAttack: { ...item.autoAttack } } : { ...item };
+}
+
+function cloneWorkerState(worker: WorkerState): WorkerState {
+	return {
+		...worker,
+		path: worker.path ? cloneShallowArray(worker.path) : undefined,
+		buildQueue: worker.buildQueue ? [...worker.buildQueue] : undefined,
+		pendingRescueStrike: worker.pendingRescueStrike
+			? { ...worker.pendingRescueStrike }
+			: worker.pendingRescueStrike,
+		inventory: worker.inventory
+			? worker.inventory.map((slot) => (slot ? cloneInventoryItem(slot) : null))
+			: undefined,
+		pendingItemOrder: worker.pendingItemOrder
+			? { ...worker.pendingItemOrder }
+			: worker.pendingItemOrder
+	};
+}
+
+function clonePlayerState(player: PlayerState): PlayerState {
+	return {
+		...player,
+		color: { ...player.color },
+		forge: { ...player.forge },
+		worker: player.worker ? cloneWorkerState(player.worker) : undefined,
+		stats: {
+			...player.stats,
+			damageByAttackType: player.stats.damageByAttackType
+				? { ...player.stats.damageByAttackType }
+				: undefined,
+			damageByArmorType: player.stats.damageByArmorType
+				? { ...player.stats.damageByArmorType }
+				: undefined
+		}
+	};
+}
+
+function cloneUnit(unit: Unit): Unit {
+	return {
+		...unit,
+		path: unit.path ? cloneShallowArray(unit.path) : undefined,
+		buffs: unit.buffs ? cloneShallowArray(unit.buffs) : undefined,
+		abilities: unit.abilities ? [...unit.abilities] : undefined
+	};
+}
+
+function cloneBuilding(building: Building): Building {
+	return {
+		...building,
+		aura: building.aura ? { ...building.aura } : undefined
+	};
+}
+
+function cloneCastle(castle: Castle): Castle {
+	return {
+		...castle,
+		color: castle.color ? { ...castle.color } : undefined
+	};
+}
+
+function cloneBuildingStats(
+	stats: Record<string, BuildingPerformance>
+): Record<string, BuildingPerformance> {
+	const out: Record<string, BuildingPerformance> = {};
+	for (const key in stats) {
+		out[key] = { ...stats[key] };
+	}
+	return out;
+}
+
+function cloneSnapshotData(
+	source: {
+		tick: number;
+		gameTime: number;
+		isRunning: boolean;
+		speed: number;
+		round: number;
+		targetWins: number;
+		score: Record<MatchTeam, number>;
+		winner: MatchTeam | null;
+		roundWinner: MatchTeam | null;
+		matchWinner: MatchTeam | null;
+		teamSize: number;
+		bannedRaces: string[];
+		gameModeConfig: GameModeConfig;
+		castles: Record<MatchTeam, Castle>;
+		allPlayers: PlayerState[];
+		units: Unit[];
+		buildings: Building[];
+		projectiles: Projectile[];
+		floatingTexts: FloatingText[];
+		debris: DebrisItem[];
+		corpses: Corpse[];
+		decorations: DecorationObstacle[];
+		decorationSeed: number;
+		incomeTimer: number;
+		incomeInterval: number;
+		raceSkillCooldown: Record<MatchTeam, number>;
+		castleInvulnerableTimer: Record<MatchTeam, number>;
+		castleOverchargeTimer: Record<MatchTeam, number>;
+		castleCannonUpgraded: Record<MatchTeam, boolean>;
+		castleCannonAutoMode: Record<MatchTeam, 'short' | 'long' | null>;
+		castleCannonAutoPlayerSlot: Record<MatchTeam, number | undefined>;
+		itemCooldowns: Record<MatchTeam, Record<string, number>>;
+		rescueStrikeCooldown: Record<MatchTeam, number>;
+		teamBotRescueCooldown: Record<MatchTeam, number>;
+		castleHpLossRate: Record<MatchTeam, number>;
+		greatAssemblyTimer: Record<MatchTeam, number>;
+		rescueStrikeEffects: Simulation['rescueStrikeEffects'];
+		splashEffects: Simulation['splashEffects'];
+		lightningEffects: LightningEffect[];
+		combatVfx: CombatVfxEvent[];
+		bossSpawnTimer: number;
+		bossIndex: number;
+		lastBossLane: Lane;
+		lastBossId: number;
+		activeBossInstanceId: string | null;
+		goldCoins: GoldCoin[];
+		groundItems: GroundItem[];
+		coinSpawnTimer: number;
+		coinSpawnInterval: number;
+		coinMode: CoinMode;
+		buildingStats: Record<string, BuildingPerformance>;
+		lastCastleAttackAlert: Record<MatchTeam, number>;
+		lastLowCastleHpAlert: Record<MatchTeam, number>;
+		brokenBridge: 'top' | 'mid' | 'bottom' | null;
+		bridgeRepairProgress: number;
+		lastBotBridgeRepairTime: Record<MatchTeam, number>;
+		nextUnitId: number;
+		nextBuildingId: number;
+		nextProjectileId: number;
+		nextTextId: number;
+		nextCoinId: number;
+		nextCorpseId: number;
+		nextDebrisId: number;
+	},
+	castleCooldowns: Record<MatchTeam, number>,
+	incomeCarry: readonly [string, number][],
+	bots: readonly SimulationBotSnapshot[],
+	privateState: SimulationPrivateSnapshotState
+): SimulationSnapshot {
+	return {
+		tick: source.tick,
+		gameTime: source.gameTime,
+		isRunning: source.isRunning,
+		speed: source.speed,
+		round: source.round,
+		targetWins: source.targetWins,
+		score: cloneTeamNumberRecord(source.score),
+		winner: source.winner,
+		roundWinner: source.roundWinner,
+		matchWinner: source.matchWinner,
+		teamSize: source.teamSize,
+		bannedRaces: [...source.bannedRaces],
+		gameModeConfig: {
+			...source.gameModeConfig,
+			bannedRaces: source.gameModeConfig.bannedRaces
+				? [...source.gameModeConfig.bannedRaces]
+				: undefined
+		},
+		castles: {
+			west: cloneCastle(source.castles.west),
+			east: cloneCastle(source.castles.east)
+		},
+		allPlayers: source.allPlayers.map(clonePlayerState),
+		units: source.units.map(cloneUnit),
+		buildings: source.buildings.map(cloneBuilding),
+		projectiles: cloneShallowArray(source.projectiles),
+		floatingTexts: cloneShallowArray(source.floatingTexts),
+		debris: cloneShallowArray(source.debris),
+		corpses: cloneShallowArray(source.corpses),
+		decorations: cloneShallowArray(source.decorations),
+		decorationSeed: source.decorationSeed,
+		incomeTimer: source.incomeTimer,
+		incomeInterval: source.incomeInterval,
+		raceSkillCooldown: cloneTeamNumberRecord(source.raceSkillCooldown),
+		castleInvulnerableTimer: cloneTeamNumberRecord(source.castleInvulnerableTimer),
+		castleOverchargeTimer: cloneTeamNumberRecord(source.castleOverchargeTimer),
+		castleCannonUpgraded: cloneTeamBooleanRecord(source.castleCannonUpgraded),
+		castleCannonAutoMode: {
+			west: source.castleCannonAutoMode.west,
+			east: source.castleCannonAutoMode.east
+		},
+		castleCannonAutoPlayerSlot: {
+			west: source.castleCannonAutoPlayerSlot.west,
+			east: source.castleCannonAutoPlayerSlot.east
+		},
+		itemCooldowns: {
+			west: { ...source.itemCooldowns.west },
+			east: { ...source.itemCooldowns.east }
+		},
+		rescueStrikeCooldown: cloneTeamNumberRecord(source.rescueStrikeCooldown),
+		teamBotRescueCooldown: cloneTeamNumberRecord(source.teamBotRescueCooldown),
+		castleHpLossRate: cloneTeamNumberRecord(source.castleHpLossRate),
+		greatAssemblyTimer: cloneTeamNumberRecord(source.greatAssemblyTimer),
+		rescueStrikeEffects: cloneShallowArray(source.rescueStrikeEffects),
+		splashEffects: cloneShallowArray(source.splashEffects),
+		lightningEffects: cloneShallowArray(source.lightningEffects),
+		combatVfx: cloneShallowArray(source.combatVfx),
+		bossSpawnTimer: source.bossSpawnTimer,
+		bossIndex: source.bossIndex,
+		lastBossLane: source.lastBossLane,
+		lastBossId: source.lastBossId,
+		activeBossInstanceId: source.activeBossInstanceId,
+		goldCoins: cloneShallowArray(source.goldCoins),
+		groundItems: source.groundItems.map((gi) => ({
+			...gi,
+			item: cloneInventoryItem(gi.item)
+		})),
+		coinSpawnTimer: source.coinSpawnTimer,
+		coinSpawnInterval: source.coinSpawnInterval,
+		coinMode: source.coinMode,
+		buildingStats: cloneBuildingStats(source.buildingStats),
+		lastCastleAttackAlert: cloneTeamNumberRecord(source.lastCastleAttackAlert),
+		lastLowCastleHpAlert: cloneTeamNumberRecord(source.lastLowCastleHpAlert),
+		brokenBridge: source.brokenBridge,
+		bridgeRepairProgress: source.bridgeRepairProgress,
+		lastBotBridgeRepairTime: cloneTeamNumberRecord(source.lastBotBridgeRepairTime),
+		nextUnitId: source.nextUnitId,
+		nextBuildingId: source.nextBuildingId,
+		nextProjectileId: source.nextProjectileId,
+		nextTextId: source.nextTextId,
+		nextCoinId: source.nextCoinId,
+		nextCorpseId: source.nextCorpseId,
+		nextDebrisId: source.nextDebrisId,
+		castleCooldowns: cloneTeamNumberRecord(castleCooldowns),
+		incomeCarry: incomeCarry.map(([key, val]) => [key, val] as [string, number]),
+		bots: cloneShallowArray(bots),
+		privateState: {
+			rngState: privateState.rngState,
+			lastCastleHpSnapshot: cloneTeamNumberRecord(privateState.lastCastleHpSnapshot),
+			nextCombatVfxId: privateState.nextCombatVfxId,
+			nextGroundItemSeq: privateState.nextGroundItemSeq
+		}
+	};
+}
+
 /**
- * Captures an isolated deterministic snapshot of all simulation and subsystem state.
+ * Captures an isolated deterministic snapshot of all simulation and subsystem state
+ * using typed structural cloning (avoiding generic structuredClone overhead).
  */
 export function exportSimulationSnapshot(
 	sim: Simulation,
 	privateState: SimulationPrivateSnapshotState
 ): SimulationSnapshot {
-	return structuredClone({
-		tick: sim.tick,
-		gameTime: sim.gameTime,
-		isRunning: sim.isRunning,
-		speed: sim.speed,
-		round: sim.round,
-		targetWins: sim.targetWins,
-		score: sim.score,
-		winner: sim.winner,
-		roundWinner: sim.roundWinner,
-		matchWinner: sim.matchWinner,
-		teamSize: sim.teamSize,
-		bannedRaces: sim.bannedRaces,
-		gameModeConfig: sim.gameModeConfig,
-		castles: sim.castles,
-		allPlayers: sim.allPlayers,
-		units: sim.units,
-		buildings: sim.buildings,
-		projectiles: sim.projectiles,
-		floatingTexts: sim.floatingTexts,
-		debris: sim.debris,
-		corpses: sim.corpses,
-		decorations: sim.decorations,
-		decorationSeed: sim.decorationSeed,
-		incomeTimer: sim.incomeTimer,
-		incomeInterval: sim.incomeInterval,
-		raceSkillCooldown: sim.raceSkillCooldown,
-		castleInvulnerableTimer: sim.castleInvulnerableTimer,
-		castleOverchargeTimer: sim.castleOverchargeTimer,
-		castleCannonUpgraded: sim.castleCannonUpgraded,
-		castleCannonAutoMode: sim.castleCannonAutoMode,
-		castleCannonAutoPlayerSlot: sim.castleCannonAutoPlayerSlot,
-		itemCooldowns: sim.itemCooldowns,
-		rescueStrikeCooldown: sim.rescueStrikeCooldown,
-		teamBotRescueCooldown: sim.teamBotRescueCooldown,
-		castleHpLossRate: sim.castleHpLossRate,
-		greatAssemblyTimer: sim.greatAssemblyTimer,
-		rescueStrikeEffects: sim.rescueStrikeEffects,
-		splashEffects: sim.splashEffects,
-		lightningEffects: sim.lightningEffects,
-		combatVfx: sim.combatVfx,
-		bossSpawnTimer: sim.bossSpawnTimer,
-		bossIndex: sim.bossIndex,
-		lastBossLane: sim.lastBossLane,
-		lastBossId: sim.lastBossId,
-		activeBossInstanceId: sim.activeBossInstanceId,
-		goldCoins: sim.goldCoins,
-		groundItems: sim.groundItems,
-		coinSpawnTimer: sim.coinSpawnTimer,
-		coinSpawnInterval: sim.coinSpawnInterval,
-		coinMode: sim.coinMode,
-		buildingStats: sim.buildingStats,
-		lastCastleAttackAlert: sim.lastCastleAttackAlert,
-		lastLowCastleHpAlert: sim.lastLowCastleHpAlert,
-		brokenBridge: sim.brokenBridge,
-		bridgeRepairProgress: sim.bridgeRepairProgress,
-		lastBotBridgeRepairTime: sim.lastBotBridgeRepairTime,
-		nextUnitId: sim.nextUnitId,
-		nextBuildingId: sim.nextBuildingId,
-		nextProjectileId: sim.nextProjectileId,
-		nextTextId: sim.nextTextId,
-		nextCoinId: sim.nextCoinId,
-		nextCorpseId: sim.nextCorpseId,
-		nextDebrisId: sim.nextDebrisId,
-		castleCooldowns: sim.combatSystem.defenseSystem.castleCooldowns,
-		incomeCarry: sim.economySystem.exportCarryState(),
-		bots: sim.bots.map((bot) => bot.getChecksumState()),
+	return cloneSnapshotData(
+		sim,
+		sim.combatSystem.defenseSystem.castleCooldowns,
+		sim.economySystem.exportCarryState(),
+		sim.bots.map((bot) => bot.getChecksumState()),
 		privateState
-	});
+	);
 }
 
 /**
@@ -189,7 +385,13 @@ export function restoreSimulationSnapshot(
 	rawSnapshot: SimulationSnapshot,
 	applyPrivateState: (privateState: SimulationPrivateSnapshotState) => void
 ): void {
-	const snap = structuredClone(rawSnapshot);
+	const snap = cloneSnapshotData(
+		rawSnapshot,
+		rawSnapshot.castleCooldowns,
+		rawSnapshot.incomeCarry,
+		rawSnapshot.bots,
+		rawSnapshot.privateState
+	);
 
 	sim.tick = snap.tick;
 	sim.gameTime = snap.gameTime;

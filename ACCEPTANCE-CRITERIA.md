@@ -598,8 +598,8 @@
 - **Тоді (Then)**: При десинку учасники ставлять гру на паузу та бачать прогрес відтворення і ready-count. Продовження дозволене лише після збігу контрольних сум усіх гравців на спільному тіку, підтвердження готовності для поточної спроби та 3-секундного countdown. Якщо перевірка не вдалася або під час відтворення надійшла нова команда, гра залишається на паузі: гравець може повторити синхронізацію або вийти з матчу. Список можливих розбіжностей є діагностичним, а не доказом провини гравця.
 - **Надійність**: Контрольні суми спільного тіку передаються із рознесенням за слотами; повторні запити відновлення обмежено на рівні кімнати до одного на 5 секунд. Спостерігач із локальною розбіжністю відтворює стан без паузи для гравців. Гравець або спостерігач, що підключається під час відновлення, отримує повну історію та приєднується до поточного бар'єра; завершені бар'єри відновлюють часові прив'язки без повторного запуску. Таймаут продовжується лише за наявності прогресу replay і обмежений 30 секундами бездіяльності. Якщо присутність підтвердила відсутність гравця протягом 5 секунд, відновлення завершується з помилкою; повторна спроба доступна після повернення, але матч не продовжується без цього гравця.
 - **Межі гарантій**: Контрольна сума не є криптографічним доказом, а клієнтська перевірка готовності не замінює серверну античит-перевірку.
-- **Реалізація**: `src/lib/net/matchSync.ts`, `src/lib/net/moveApplier.ts`, `src/lib/net/recoverySnapshotStore.ts`, `src/lib/net/checksumTracker.ts`, `src/lib/net/recoveryHistory.ts`, `src/lib/net/simulationChecksum.ts`, `src/lib/net/actionValidation.ts`, `src/lib/engine/simulationSnapshot.ts`, `src/lib/engine/battleLoop.ts`
-- **Верифікація**: `src/lib/net/matchSync.test.ts`, `src/lib/net/moveApplier.test.ts`, `src/lib/net/recoverySnapshotStore.test.ts`, `src/lib/net/onlineSyncParity.test.ts`, `src/lib/net/simulationChecksum.test.ts`, `src/lib/engine/determinism.test.ts`, `src/lib/engine/simulationSnapshot.test.ts`, `src/lib/engine/battleLoop.test.ts`, `src/lib/net/actionValidation.test.ts`, `tests/recovery-dialog.spec.ts`
+- **Реалізація**: `src/lib/net/matchSync.ts`, `src/lib/net/clockLeadTracker.ts`, `src/lib/net/moveApplier.ts`, `src/lib/net/recoverySnapshotStore.ts`, `src/lib/net/checksumTracker.ts`, `src/lib/net/recoveryHistory.ts`, `src/lib/net/simulationChecksum.ts`, `src/lib/net/actionValidation.ts`, `src/lib/engine/simulationSnapshot.ts`, `src/lib/engine/battleLoop.ts`
+- **Верифікація**: `src/lib/net/matchSync.test.ts`, `src/lib/net/clockLeadTracker.test.ts`, `src/lib/net/moveApplier.test.ts`, `src/lib/net/recoverySnapshotStore.test.ts`, `src/lib/net/onlineSyncParity.test.ts`, `src/lib/net/simulationChecksum.test.ts`, `src/lib/engine/determinism.test.ts`, `src/lib/engine/simulationSnapshot.test.ts`, `src/lib/engine/battleLoop.test.ts`, `src/lib/net/actionValidation.test.ts`, `tests/recovery-dialog.spec.ts`
 
 ### [AC-ONLINE-3] Повна двостороння симетрія West vs East в онлайн-матчах
 
@@ -968,8 +968,8 @@
 - **Дано (Given)**: Користувач натискає гарячі клавіші в українській або англійській розкладці клавіатури.
 - **Коли (When)**: Подія клавіатури обробляється у `BattleArena.svelte` через `shortcutLetter` / `shortcutDigit`.
 - **Тоді (Then)**: Кожна фізична клавіша у своєму контексті однозначно запускає рівно одну дію без перехоплення чи дублювання іншою кнопкою.
-- **Реалізація**: `src/lib/hotkeys/hotkeys.ts`, `src/lib/hotkeys/arenaHotkeys.ts`, `src/lib/components/BattleArena.svelte`, `src/lib/components/HotkeysHelpModal.svelte`
-- **Верифікація**: `src/lib/hotkeys/hotkeys.test.ts`, `src/lib/hotkeys/arenaHotkeys.test.ts`, `src/hotkeyUniqueness.test.ts`, `src/lib/components/hotkeysHelp.test.ts`
+- **Реалізація**: `src/lib/hotkeys/hotkeys.ts`, `src/lib/hotkeys/arenaHotkeys.ts`, `src/lib/ui/arenaCommandActions.ts`, `src/lib/components/BattleArena.svelte`, `src/lib/components/HotkeysHelpModal.svelte`
+- **Верифікація**: `src/lib/hotkeys/hotkeys.test.ts`, `src/lib/hotkeys/arenaHotkeys.test.ts`, `src/lib/ui/arenaCommandActions.test.ts`, `src/hotkeyUniqueness.test.ts`, `src/lib/components/hotkeysHelp.test.ts`
 
 ### [AC-SYSTEM-2] Унікальність `data-testid` у всіх компонентах інтерфейсу
 

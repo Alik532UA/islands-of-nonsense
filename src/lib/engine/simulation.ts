@@ -82,6 +82,31 @@ export interface DebrisItem {
 
 export const MAX_PLAYERS_PER_TEAM = 7;
 
+function compactInPlace<T>(items: T[], keep: (item: T) => boolean): void {
+	let write = 0;
+	for (let read = 0; read < items.length; read++) {
+		const item = items[read];
+		if (keep(item)) {
+			if (write !== read) items[write] = item;
+			write++;
+		}
+	}
+	items.length = write;
+}
+
+function tickTimedEffectsInPlace<T extends { timer: number }>(items: T[], dt: number): void {
+	let write = 0;
+	for (let read = 0; read < items.length; read++) {
+		const item = items[read];
+		item.timer -= dt;
+		if (item.timer > 0) {
+			if (write !== read) items[write] = item;
+			write++;
+		}
+	}
+	items.length = write;
+}
+
 export interface SimCustomSlot {
 	slot: number; // 1..14
 	team: MatchTeam;
@@ -1472,25 +1497,10 @@ export class Simulation {
 		this.greatAssemblyTimer.west = Math.max(0, this.greatAssemblyTimer.west - dt);
 		this.greatAssemblyTimer.east = Math.max(0, this.greatAssemblyTimer.east - dt);
 
-		for (const eff of this.rescueStrikeEffects) {
-			eff.timer -= dt;
-		}
-		this.rescueStrikeEffects = this.rescueStrikeEffects.filter((eff) => eff.timer > 0);
-
-		for (const eff of this.splashEffects) {
-			eff.timer -= dt;
-		}
-		this.splashEffects = this.splashEffects.filter((eff) => eff.timer > 0);
-
-		for (const eff of this.lightningEffects) {
-			eff.timer -= dt;
-		}
-		this.lightningEffects = this.lightningEffects.filter((eff) => eff.timer > 0);
-
-		for (const vfx of this.combatVfx) {
-			vfx.timer -= dt;
-		}
-		this.combatVfx = this.combatVfx.filter((vfx) => vfx.timer > 0);
+		tickTimedEffectsInPlace(this.rescueStrikeEffects, dt);
+		tickTimedEffectsInPlace(this.splashEffects, dt);
+		tickTimedEffectsInPlace(this.lightningEffects, dt);
+		tickTimedEffectsInPlace(this.combatVfx, dt);
 
 		// 1. Update Workers
 		this.workerSystem.updateWorkers(dt);
@@ -1557,17 +1567,13 @@ export class Simulation {
 		// 11. Update Floating texts
 		this.updateFloatingTexts(dt);
 
-		// Update decaying corpses
-		for (let i = this.corpses.length - 1; i >= 0; i--) {
-			this.corpses[i].decayTimer -= dt;
-			if (this.corpses[i].decayTimer <= 0) {
-				this.corpses.splice(i, 1);
-			}
-		}
-
-		// 12. Cleanup dead entities
-		this.units = this.units.filter((u) => u.state !== 'DEAD' || (u.deathTimer ?? 0) > 0);
-		this.projectiles = this.projectiles.filter((p) => p.damage > 0);
+		// Update decaying corpses & cleanup dead entities in-place (zero per-tick array allocations)
+		compactInPlace(this.corpses, (corpse) => {
+			corpse.decayTimer -= dt;
+			return corpse.decayTimer > 0;
+		});
+		compactInPlace(this.units, (u) => u.state !== 'DEAD' || (u.deathTimer ?? 0) > 0);
+		compactInPlace(this.projectiles, (p) => p.damage > 0);
 
 		if (this.config.autoStepBots && !this.winner) {
 			this.updateBots(dt);
@@ -1799,11 +1805,11 @@ export class Simulation {
 	}
 
 	private updateFloatingTexts(dt: number): void {
-		for (const t of this.floatingTexts) {
+		compactInPlace(this.floatingTexts, (t) => {
 			t.life -= dt;
 			t.y -= 22 * dt;
-		}
-		this.floatingTexts = this.floatingTexts.filter((t) => t.life > 0);
+			return t.life > 0;
+		});
 	}
 
 	private updateDebris(dt: number): void {
@@ -1854,7 +1860,7 @@ export class Simulation {
 				}
 			}
 		}
-		this.debris = this.debris.filter((d) => d.lifeTime > 0);
+		compactInPlace(this.debris, (d) => d.lifeTime > 0);
 	}
 
 	// --- SUB-SYSTEM DELEGATION (BACKWARD COMPATIBLE PUBLIC API) ---

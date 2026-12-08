@@ -22,6 +22,7 @@ export interface DesyncRecoveryContext {
 	getUidToSlot: () => ReadonlyMap<string, number>;
 	getTargetTick: () => number | null | undefined;
 	getCoordinatorUid: () => string | null | undefined;
+	getCalibratedNowMs?: () => number;
 	canCreateResyncSimulation: () => boolean;
 	isResyncInProgress: () => boolean;
 	resyncToTick: (
@@ -104,7 +105,29 @@ export class DesyncRecoveryController {
 		this.updatePresenceGrace();
 		if (this.isPaused && this.hasFailed) {
 			this.emitStatus('failed', 0);
+			return;
 		}
+		if (
+			this.isPaused &&
+			!this.hasFailed &&
+			this.countdownComplete &&
+			!this.pendingResume &&
+			this.getEffectiveCoordinatorUid() === this.ctx.localUid &&
+			this.hasMatchingChecksums() &&
+			this.hasAllReady()
+		) {
+			void this.sendRecoveryMove('RESYNC_RESUME').catch((error: unknown) =>
+				this.fail(`resume: ${String(error)}`)
+			);
+		}
+	}
+
+	private getNowMs(): number {
+		return this.ctx.getCalibratedNowMs?.() ?? this.ctx.getTransport().now();
+	}
+
+	private getEffectiveCoordinatorUid(): string | null {
+		return this.ctx.getCoordinatorUid() ?? this.coordinatorUid;
 	}
 
 	public retry(): void {
@@ -173,13 +196,12 @@ export class DesyncRecoveryController {
 
 	public requestRecovery(targetTick: number): void {
 		const sim = this.ctx.getSim();
-		const transport = this.ctx.getTransport();
 		const serverTarget = this.ctx.getTargetTick();
 		if (typeof serverTarget === 'number' && Number.isFinite(serverTarget)) {
 			targetTick = Math.max(targetTick, serverTarget);
 		}
 		targetTick = Math.max(0, Math.floor(targetTick));
-		this.retryAt = Math.max(this.retryAt, transport.now() + RECOVERY_REQUEST_COOLDOWN_MS);
+		this.retryAt = Math.max(this.retryAt, this.getNowMs() + RECOVERY_REQUEST_COOLDOWN_MS);
 		this.lastRecoveryTick = targetTick;
 		if (targetTick > MAX_CATCHUP_TICKS) {
 			this.setPaused(true);
@@ -335,7 +357,7 @@ export class DesyncRecoveryController {
 			});
 			this.lastReadyAt = Math.max(
 				this.lastReadyAt,
-				typeof move.at === 'number' ? move.at : this.ctx.getTransport().now()
+				typeof move.at === 'number' ? move.at : this.getNowMs()
 			);
 			this.maybeStartCountdown();
 			if (this.localChecksum !== null && !this.countdownStarted) {
@@ -343,7 +365,10 @@ export class DesyncRecoveryController {
 			}
 			return true;
 		}
-		if (move.type === 'RESYNC_RESUME' && move.by === this.coordinatorUid) {
+		if (
+			move.type === 'RESYNC_RESUME' &&
+			(move.by === this.coordinatorUid || move.by === this.getEffectiveCoordinatorUid())
+		) {
 			if (this.completeResume()) return true;
 			this.pendingResume = move;
 		}
@@ -404,7 +429,7 @@ export class DesyncRecoveryController {
 	}
 
 	private getRetryAfterMs(): number {
-		return Math.max(0, Math.ceil(this.retryAt - this.ctx.getTransport().now()));
+		return Math.max(0, Math.ceil(this.retryAt - this.getNowMs()));
 	}
 
 	private clearRetryTimer(): void {
@@ -495,7 +520,6 @@ export class DesyncRecoveryController {
 
 	private beginRecovery(move: Move, targetTick: number): void {
 		const generation = ++this.generation;
-		const transport = this.ctx.getTransport();
 		this.isSpectatorRecovery = false;
 		this.recoverySeq = move.seq;
 		this.coordinatorUid = move.by;
@@ -511,7 +535,7 @@ export class DesyncRecoveryController {
 		this.countdownComplete = false;
 		this.retryAt = Math.max(
 			this.retryAt,
-			(typeof move.at === 'number' ? move.at : transport.now()) + RECOVERY_REQUEST_COOLDOWN_MS
+			(typeof move.at === 'number' ? move.at : this.getNowMs()) + RECOVERY_REQUEST_COOLDOWN_MS
 		);
 		this.pendingResume = null;
 		this.clearCountdown();
@@ -688,7 +712,7 @@ export class DesyncRecoveryController {
 			return;
 		}
 
-		const remainingMs = Math.max(0, 3000 - (this.ctx.getTransport().now() - this.lastReadyAt));
+		const remainingMs = Math.max(0, 3000 - (this.getNowMs() - this.lastReadyAt));
 		const deadline = Date.now() + remainingMs;
 		this.countdownStarted = true;
 		this.emitStatus('countdown', 1, Math.ceil(remainingMs / 1000));
@@ -704,7 +728,7 @@ export class DesyncRecoveryController {
 						...pending,
 						at: Math.max(pending.at ?? 0, this.lastReadyAt + 3000)
 					});
-				} else if (this.coordinatorUid === this.ctx.localUid) {
+				} else if (this.getEffectiveCoordinatorUid() === this.ctx.localUid) {
 					void this.sendRecoveryMove('RESYNC_RESUME').catch((error: unknown) =>
 						this.fail(`resume: ${String(error)}`)
 					);

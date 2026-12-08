@@ -2092,4 +2092,66 @@ describe('Online Deterministic Parity & Team Slot Sync', () => {
 			lagSync.dispose();
 		}
 	});
+
+	it('completes RESYNC_RESUME when host/coordinator migrates mid-recovery', async () => {
+		const duoMembers = members.filter(
+			(member) => member.uid === 'u_west_1' || member.uid === 'u_east_1'
+		);
+		const duoInfo: RoomInfo = {
+			...baseInfo,
+			config: { ...baseInfo.config, teamSize: 1 },
+			roster: baseInfo.roster?.filter(
+				(player) => player.uid === 'u_west_1' || player.uid === 'u_east_1'
+			)
+		};
+		const room = new LocalRoom(duoInfo, duoMembers);
+		const westInit = createOnlineSimulation(duoInfo, duoMembers, 'u_west_1');
+		const eastInit = createOnlineSimulation(duoInfo, duoMembers, 'u_east_1');
+		let coordinatorUid = 'u_west_1';
+		const westSync = new MatchSync({
+			sim: westInit.sim,
+			transport: room.transport({ as: 'u_west_1' }),
+			localUid: 'u_west_1',
+			localTeam: 'west',
+			localSlot: 1,
+			uidToSlot: westInit.uidToSlot,
+			getTargetTick: () => 120,
+			getRecoveryCoordinatorUid: () => coordinatorUid,
+			createResyncSimulation: () => createOnlineSimulation(duoInfo, duoMembers, 'u_west_1').sim
+		});
+		const eastSync = new MatchSync({
+			sim: eastInit.sim,
+			transport: room.transport({ as: 'u_east_1' }),
+			localUid: 'u_east_1',
+			localTeam: 'east',
+			localSlot: 2,
+			uidToSlot: eastInit.uidToSlot,
+			getTargetTick: () => 120,
+			getRecoveryCoordinatorUid: () => coordinatorUid,
+			createResyncSimulation: () => createOnlineSimulation(duoInfo, duoMembers, 'u_east_1').sim
+		});
+
+		try {
+			await room
+				.transport({ as: 'u_west_1' })
+				.append({ seq: 1, by: 'u_west_1', type: 'RESYNC_BEGIN', payload: { tick: 120 } });
+			await vi.waitFor(() => {
+				expect(westSync.sim.tick).toBe(120);
+				expect(eastSync.sim.tick).toBe(120);
+			});
+
+			// Migrate coordinator to east before countdown completes
+			coordinatorUid = 'u_east_1';
+			await vi.waitFor(
+				() => {
+					expect(westSync.isPausedForDesync).toBe(false);
+					expect(eastSync.isPausedForDesync).toBe(false);
+				},
+				{ timeout: 6000 }
+			);
+		} finally {
+			westSync.dispose();
+			eastSync.dispose();
+		}
+	}, 8000);
 });

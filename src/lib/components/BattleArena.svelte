@@ -32,6 +32,16 @@
 	import { storage } from '$lib/services/storage';
 	import { createKeySequence, listenForSequences } from '$lib/debug/keySequence';
 	import { handleArenaKeyDown, handleArenaKeyUp } from '$lib/hotkeys/arenaHotkeys';
+	import {
+		computeControllableSlots,
+		copyDiagnosticText,
+		getControllablePlayerBySlot as resolveControllableSlot,
+		resolveBuildingOwner,
+		resolveControlledPlayer,
+		resolveEntityLogAnchor,
+		resolveEntitySelection,
+		type ControllabilityScope
+	} from '$lib/ui/arenaCommandActions';
 	import { logService } from '$lib/services/logService.svelte';
 	import { perfMonitor } from '$lib/debug/perfMonitor.svelte';
 	import type { MatchSync } from '$lib/net/matchSync';
@@ -107,13 +117,7 @@
 		replayData = data;
 		replayActionCursor = 0;
 		savedSerializedReplay = null;
-		selectedBuildingId = null;
-		isRescueTargeting = false;
-		selectedPlacedBuildingId = null;
-		selectedUnitId = null;
-		selectedEntity = null;
-		isSettingsOpen = false;
-		isPauseMenuOpen = false;
+		resetArenaSelectionsAndModals(true);
 		matchPhase = 'BATTLE';
 
 		const replaySim = new Simulation({
@@ -269,32 +273,29 @@
 				(sim.allPlayers?.length > 0 && sim.allPlayers.every((p) => p.isBot)))
 	);
 
+	function getControllabilityScope(): ControllabilityScope {
+		return {
+			localTeam,
+			onlineLocalSlot,
+			isOnline: Boolean(matchSync),
+			isOnlineSpectator,
+			isBotVsBot,
+			isSpectatorView
+		};
+	}
+
 	function getControllablePlayerBySlot(slot: number | null | undefined): PlayerState | null {
-		if (slot == null) return null;
-		const list = sim.allPlayers?.length ? sim.allPlayers : [sim.players.west, sim.players.east];
-		const found = list.find((p) => p.slot === slot);
-		if (!found) return null;
-		if (isBotVsBot || isSpectatorView) return found;
-		if (matchSync) return found.slot === onlineLocalSlot ? found : null;
-		if (found.team === localTeam) return found;
-		return null;
+		return resolveControllableSlot(sim, slot, getControllabilityScope());
 	}
 
 	let controlledPlayer = $derived.by(() => {
 		const _tick = uiTick;
-		if (matchSync && !isOnlineSpectator) {
-			return (
-				sim.allPlayers?.find((p) => p.slot === onlineLocalSlot) ??
-				(localTeam === 'east' ? sim.players.east : sim.players.west)
-			);
-		}
-		if (selectedEntity?.type === 'worker' && selectedEntity.playerSlot != null) {
-			const match = getControllablePlayerBySlot(selectedEntity.playerSlot);
-			if (match) return match;
-		}
-		const fromSlot = getControllablePlayerBySlot(controlledPlayerSlot);
-		if (fromSlot) return fromSlot;
-		return localTeam === 'east' ? sim.players.east : sim.players.west;
+		return resolveControlledPlayer(
+			sim,
+			selectedEntity,
+			controlledPlayerSlot,
+			getControllabilityScope()
+		);
 	});
 
 	$effect(() => {
@@ -476,19 +477,13 @@
 	function handleCopyDesyncLog() {
 		const report = onlineSession?.getSyncDiagnosticLog() ?? networkNotice ?? '';
 		if (!report) return;
-		const markCopied = () => {
+		copyDiagnosticText(report, () => {
 			desyncLogCopied = true;
 			if (desyncCopyTimer) clearTimeout(desyncCopyTimer);
 			desyncCopyTimer = setTimeout(() => {
 				desyncLogCopied = false;
 			}, 2500);
-		};
-		if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-			void navigator.clipboard
-				.writeText(report)
-				.then(markCopied)
-				.catch(() => {});
-		}
+		});
 	}
 
 	function syncKeyboardPan() {
@@ -779,11 +774,12 @@
 	}
 
 	function handleUpgradeBuilding(instanceId: string, targetDefId: string) {
-		const bld = sim.buildings.find((b) => b.instanceId === instanceId);
-		const targetTeam = bld?.team ?? controlledPlayer.team;
-		const owner =
-			(bld?.playerSlot ? getControllablePlayerBySlot(bld.playerSlot) : null) ??
-			(controlledPlayer.team === targetTeam ? controlledPlayer : sim.players[targetTeam]);
+		const { team: targetTeam, owner } = resolveBuildingOwner(
+			sim,
+			instanceId,
+			controlledPlayer,
+			getControllabilityScope()
+		);
 		const ok = dispatchCommand(
 			'UPGRADE',
 			{ targetId: instanceId, buildingType: targetDefId },
@@ -796,11 +792,12 @@
 	}
 
 	function handleSellBuilding(instanceId: string) {
-		const bld = sim.buildings.find((b) => b.instanceId === instanceId);
-		const targetTeam = bld?.team ?? controlledPlayer.team;
-		const owner =
-			(bld?.playerSlot ? getControllablePlayerBySlot(bld.playerSlot) : null) ??
-			(controlledPlayer.team === targetTeam ? controlledPlayer : sim.players[targetTeam]);
+		const { team: targetTeam, owner } = resolveBuildingOwner(
+			sim,
+			instanceId,
+			controlledPlayer,
+			getControllabilityScope()
+		);
 		dispatchCommand(
 			'SELL',
 			{ targetId: instanceId },
@@ -814,11 +811,12 @@
 	}
 
 	function handleContinueConstruction(instanceId: string) {
-		const bld = sim.buildings.find((b) => b.instanceId === instanceId);
-		const targetTeam = bld?.team ?? controlledPlayer.team;
-		const owner =
-			(bld?.playerSlot ? getControllablePlayerBySlot(bld.playerSlot) : null) ??
-			(controlledPlayer.team === targetTeam ? controlledPlayer : sim.players[targetTeam]);
+		const { team: targetTeam, owner } = resolveBuildingOwner(
+			sim,
+			instanceId,
+			controlledPlayer,
+			getControllabilityScope()
+		);
 		dispatchCommand(
 			'CONTINUE_BUILD',
 			{ targetId: instanceId },
@@ -946,13 +944,7 @@
 							recordedReplayActions = [];
 							savedSerializedReplay = null;
 						}
-						selectedBuildingId = null;
-						selectedPlacedBuildingId = null;
-						selectedUnitId = null;
-						selectedEntity = null;
-						isCommanderOpen = false;
-						isForgeOpen = false;
-						isShopOpen = false;
+						resetArenaSelectionsAndModals();
 						renderer?.resetCastleVisuals();
 						if (
 							!isReplayMode &&
@@ -1090,61 +1082,27 @@
 			},
 			onSelectEntity: (entity: SelectedEntity) => {
 				selectedEntity = entity;
-				if (entity?.type === 'building') {
-					selectedPlacedBuildingId = entity.instanceId;
-					selectedUnitId = null;
-					selectedBuildingId = null;
-					if (isBotVsBot || isSpectatorView) {
-						const b = sim.buildings.find((bld) => bld.instanceId === entity.instanceId);
-						if (b) {
-							controlledPlayerSlot =
-								b.playerSlot ?? sim.players[b.team].slot ?? (b.team === 'east' ? 2 : 1);
-						}
-					}
-				} else if (entity?.type === 'unit') {
-					selectedUnitId = entity.instanceId;
-					selectedPlacedBuildingId = null;
-					selectedBuildingId = null;
-					const selectedUnit = sim.units.find((u) => u.instanceId === entity.instanceId);
-					if (selectedUnit) {
-						sound.playUnitVoice(selectedUnit.defId);
-					}
-				} else if (entity?.type === 'worker') {
-					selectedPlacedBuildingId = null;
-					selectedUnitId = null;
-					const workerOwner =
-						(entity.playerSlot != null ? getControllablePlayerBySlot(entity.playerSlot) : null) ??
-						controlledPlayer;
-					if (entity.playerSlot != null && getControllablePlayerBySlot(entity.playerSlot)) {
-						controlledPlayerSlot = entity.playerSlot;
-					}
-					sound.playWorkerVoice(workerOwner.race);
-				} else if (entity?.type === 'castle') {
-					selectedPlacedBuildingId = null;
-					selectedUnitId = null;
-					if (isBotVsBot || isSpectatorView) {
-						controlledPlayerSlot =
-							sim.players[entity.team].slot ?? (entity.team === 'east' ? 2 : 1);
-					}
-				} else {
-					selectedPlacedBuildingId = null;
-					selectedUnitId = null;
+				const resolution = resolveEntitySelection(
+					entity,
+					sim,
+					controlledPlayer,
+					getControllabilityScope()
+				);
+				selectedPlacedBuildingId = resolution.selectedPlacedBuildingId;
+				selectedUnitId = resolution.selectedUnitId;
+				if (resolution.clearSelectedBuildingId) selectedBuildingId = null;
+				if (resolution.nextControlledPlayerSlot !== null) {
+					controlledPlayerSlot = resolution.nextControlledPlayerSlot;
 				}
+				if (resolution.unitVoiceDefId) sound.playUnitVoice(resolution.unitVoiceDefId);
+				if (resolution.workerVoiceRace) sound.playWorkerVoice(resolution.workerVoiceRace);
 				uiTick = sim.stateVersion;
 			},
 			getSelectedEntity: () => selectedEntity,
 			getSelectedBuildingDefId: () => selectedBuildingId,
 			getSelectedPlacedBuildingId: () => selectedPlacedBuildingId,
 			getActiveControlPlayer: () => controlledPlayer,
-			getControllableSlots: () => {
-				if (isBotVsBot || isSpectatorView) return null;
-				if (matchSync) return new Set([onlineLocalSlot]);
-				return new Set(
-					(sim.allPlayers?.length ? sim.allPlayers : [sim.players.west, sim.players.east])
-						.filter((p) => p.team === localTeam && typeof p.slot === 'number')
-						.map((p) => p.slot as number)
-				);
-			},
+			getControllableSlots: () => computeControllableSlots(sim, getControllabilityScope()),
 			getIsRescueTargeting: () => isRescueTargeting,
 			getSpectatorVision: () => (isSpectatorView ? spectatorVision : null),
 			onRescueTargetClick: (worldX: number, worldY: number) => {
@@ -1281,66 +1239,57 @@
 		}
 
 		const { report, title } = result;
+		copyDiagnosticText(report);
 
-		if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-			navigator.clipboard.writeText(report).catch(() => {
-				const textarea = document.createElement('textarea');
-				textarea.value = report;
-				document.body.appendChild(textarea);
-				textarea.select();
-				document.execCommand('copy');
-				document.body.removeChild(textarea);
-			});
-		} else if (typeof document !== 'undefined') {
-			const textarea = document.createElement('textarea');
-			textarea.value = report;
-			document.body.appendChild(textarea);
-			textarea.select();
-			document.execCommand('copy');
-			document.body.removeChild(textarea);
-		}
-
-		let fx = cameraX;
-		let fy = cameraY - 40;
-		if (selectedUnitId || selectedEntity?.type === 'unit') {
-			const u = sim.units.find(
-				(x) =>
-					x.instanceId === (selectedUnitId || (selectedEntity as { instanceId: string }).instanceId)
-			);
-			if (u) {
-				fx = u.x;
-				fy = u.y - 35;
-			}
-		} else if (selectedPlacedBuildingId || selectedEntity?.type === 'building') {
-			const b = sim.buildings.find(
-				(x) =>
-					x.instanceId ===
-					(selectedPlacedBuildingId || (selectedEntity as { instanceId: string }).instanceId)
-			);
-			if (b) {
-				fx = b.x + 32;
-				fy = b.y - 20;
-			}
-		} else if (selectedEntity?.type === 'worker') {
-			const targetPlayer =
-				getControllablePlayerBySlot(selectedEntity.playerSlot) ?? controlledPlayer;
-			const w = targetPlayer?.worker;
-			if (w) {
-				fx = w.x;
-				fy = w.y - 30;
-			}
-		} else if (selectedEntity?.type === 'castle') {
-			const c = sim.castles[selectedEntity.team];
-			if (c) {
-				fx = c.x;
-				fy = c.y - 80;
-			}
-		}
+		const anchor = resolveEntityLogAnchor(
+			sim,
+			selectedEntity,
+			selectedPlacedBuildingId,
+			selectedUnitId,
+			cameraX,
+			cameraY,
+			controlledPlayer,
+			getControllabilityScope()
+		);
 
 		sound.playCoin();
-		sim.addFloatingText(t('arena.logCopied', { title }), fx, fy, '#38bdf8');
+		sim.addFloatingText(t('arena.logCopied', { title }), anchor.x, anchor.y, '#38bdf8');
 		logService.info('ui', `Copied diagnostic log for ${title}`);
 		uiTick = sim.stateVersion;
+	}
+
+	function resetArenaSelectionsAndModals(includeSettingsAndGuide = false): void {
+		selectedBuildingId = null;
+		isRescueTargeting = false;
+		selectedPlacedBuildingId = null;
+		selectedUnitId = null;
+		selectedEntity = null;
+		isCommanderOpen = false;
+		isForgeOpen = false;
+		isShopOpen = false;
+		if (includeSettingsAndGuide) {
+			isSettingsOpen = false;
+			isPauseMenuOpen = false;
+			isGuideOpen = false;
+		}
+	}
+
+	function startOfflineRaceCountdown(playerToPick?: PlayerState): void {
+		if (playerToPick && !playerToPick.isBot) {
+			playerToPick.pendingRacePick = true;
+			sim.syncCastleRaces();
+		}
+		sim.isRunning = false;
+		matchPhase = 'COUNTDOWN';
+		chosenWestRace = null;
+		countdownSeconds = 15;
+		if (countdownTimer) clearInterval(countdownTimer);
+		countdownTimer = setInterval(() => {
+			countdownSeconds--;
+			if (countdownSeconds <= 0) {
+				finishCountdownAndStartBattle();
+			}
+		}, 1000);
 	}
 
 	function handleNextRound() {
@@ -1363,14 +1312,7 @@
 			sim.round++;
 			sim.resetRound();
 		}
-		selectedBuildingId = null;
-		isRescueTargeting = false;
-		selectedPlacedBuildingId = null;
-		selectedUnitId = null;
-		selectedEntity = null;
-		isCommanderOpen = false;
-		isForgeOpen = false;
-		isShopOpen = false;
+		resetArenaSelectionsAndModals();
 		renderer?.resetCastleVisuals();
 
 		if (
@@ -1379,19 +1321,7 @@
 			!sim.config.botVsBot &&
 			!controlledPlayer.isBot
 		) {
-			controlledPlayer.pendingRacePick = true;
-			sim.syncCastleRaces();
-			sim.isRunning = false;
-			matchPhase = 'COUNTDOWN';
-			chosenWestRace = null;
-			countdownSeconds = 15;
-			if (countdownTimer) clearInterval(countdownTimer);
-			countdownTimer = setInterval(() => {
-				countdownSeconds--;
-				if (countdownSeconds <= 0) {
-					finishCountdownAndStartBattle();
-				}
-			}, 1000);
+			startOfflineRaceCountdown(controlledPlayer);
 		} else {
 			sim.isRunning = true;
 			settings.syncAdaptiveCursorRace(controlledPlayer.race);
@@ -1404,17 +1334,7 @@
 			clearInterval(countdownTimer);
 			countdownTimer = null;
 		}
-		selectedBuildingId = null;
-		isRescueTargeting = false;
-		selectedPlacedBuildingId = null;
-		selectedUnitId = null;
-		selectedEntity = null;
-		isSettingsOpen = false;
-		isPauseMenuOpen = false;
-		isCommanderOpen = false;
-		isGuideOpen = false;
-		isForgeOpen = false;
-		isShopOpen = false;
+		resetArenaSelectionsAndModals(true);
 
 		sim = new Simulation(newConfig);
 		isReplayMode = false;
@@ -1446,20 +1366,7 @@
 			sim.isRunning = true;
 			sound.playHorn();
 		} else {
-			if (sim.players.west && !sim.players.west.isBot) {
-				sim.players.west.pendingRacePick = true;
-				sim.syncCastleRaces();
-			}
-			matchPhase = 'COUNTDOWN';
-			chosenWestRace = null;
-			countdownSeconds = 15;
-			if (countdownTimer) clearInterval(countdownTimer);
-			countdownTimer = setInterval(() => {
-				countdownSeconds--;
-				if (countdownSeconds <= 0) {
-					finishCountdownAndStartBattle();
-				}
-			}, 1000);
+			startOfflineRaceCountdown(sim.players.west);
 		}
 	}
 

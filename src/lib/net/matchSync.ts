@@ -9,6 +9,7 @@ import { MAX_CATCHUP_TICKS, replayMoves, replayMovesAsync } from './syncReplay';
 import { DesyncRecoveryController, type DesyncRecoveryStatus } from './desyncRecovery';
 import { applySimulationMove } from './moveApplier';
 import { RecoverySnapshotStore, SNAPSHOT_INTERVAL_TICKS } from './recoverySnapshotStore';
+import { ClockLeadTracker } from './clockLeadTracker';
 export { computeSimStateChecksum, computeSimStateSignature } from './simulationChecksum';
 export type { DesyncRecoveryStatus } from './desyncRecovery';
 
@@ -37,9 +38,6 @@ export interface MatchSyncOptions {
 }
 
 const TELEMETRY_SEQ_SOFT_LIMIT = 900_000;
-const FRAME_MS = 1000 / 60;
-const MAX_CLOCK_OFFSET_MS = 10_000;
-const MAX_OUTBOUND_TIMINGS = 32;
 
 const IMMEDIATE_MOVE_TYPES = new Set([
 	'HEARTBEAT',
@@ -81,11 +79,7 @@ export class MatchSync {
 	public localTeam: 'west' | 'east';
 	public localSlot: number;
 
-	private commandLeadTicks: number;
-	private adaptiveLead: boolean;
-	private minCommandLeadTicks: number;
-	private maxCommandLeadTicks: number;
-	private lateResyncLeadBoost = 0;
+	private clockLead: ClockLeadTracker;
 	private getTargetTick?: () => number | null;
 	private getRecoveryCoordinatorUid?: () => string | null;
 	private createResyncSimulation?: () => Simulation | null;
@@ -101,27 +95,14 @@ export class MatchSync {
 	private onPeerStatusChange?: (status: { peerUid: string; online: boolean }) => void;
 	private onPeerPing?: (ping: { peerUid: string; rtt: number }) => void;
 	private peerSeen = new Map<string, number>();
-	private peerRtt = new Map<string, number>();
 	private checksums = new ChecksumTracker();
 	private pendingMoves: Move[] = [];
 	private appliedHistory: Move[] = [];
 	private snapshots = new RecoverySnapshotStore();
 	private syncLog: string[] = [];
 	private lastDispatchMs = 0;
-	private lastGameplayDispatchMs = 0;
 	private outboundInFlight = 0;
 	private outboundQueue: Promise<void> = Promise.resolve();
-	private outboundTimings: {
-		type: string;
-		scheduledTick: number;
-		sentTransportMs: number;
-		sentWallMs: number;
-	}[] = [];
-	private serverClockOffsetMs = 0;
-	private hasCalibratedClock = false;
-	private selfEchoRttMs = 0;
-	private hasSelfEchoRtt = false;
-	private ticksSinceLateLeadDecay = 0;
 	private disposed = false;
 	private recovery: DesyncRecoveryController;
 
@@ -131,16 +112,12 @@ export class MatchSync {
 		this.localUid = options.localUid;
 		this.localTeam = options.localTeam;
 		this.localSlot = options.localSlot ?? (options.localTeam === 'east' ? 2 : 1);
-		this.commandLeadTicks = Math.max(0, Math.floor(options.commandLeadTicks ?? 0));
-		this.adaptiveLead = Boolean(options.adaptiveLead);
-		this.minCommandLeadTicks = Math.max(
-			0,
-			Math.floor(options.minCommandLeadTicks ?? Math.min(20, this.commandLeadTicks))
-		);
-		this.maxCommandLeadTicks = Math.max(
-			this.minCommandLeadTicks,
-			Math.floor(options.maxCommandLeadTicks ?? Math.max(42, this.commandLeadTicks))
-		);
+		this.clockLead = new ClockLeadTracker({
+			commandLeadTicks: options.commandLeadTicks ?? 0,
+			adaptiveLead: Boolean(options.adaptiveLead),
+			minCommandLeadTicks: options.minCommandLeadTicks,
+			maxCommandLeadTicks: options.maxCommandLeadTicks
+		});
 		this.getTargetTick = options.getTargetTick;
 		this.getRecoveryCoordinatorUid = options.getRecoveryCoordinatorUid;
 		this.createResyncSimulation = options.createResyncSimulation;
@@ -159,6 +136,7 @@ export class MatchSync {
 			getUidToSlot: () => this.uidToSlot,
 			getTargetTick: () => this.getTargetTick?.(),
 			getCoordinatorUid: () => this.getRecoveryCoordinatorUid?.(),
+			getCalibratedNowMs: () => this.getCalibratedNowMs(),
 			canCreateResyncSimulation: () => Boolean(this.createResyncSimulation),
 			isResyncInProgress: () => this.resyncInProgress,
 			resyncToTick: (targetTick, mismatchTick, generation, onProgress) =>
@@ -243,11 +221,11 @@ export class MatchSync {
 	}
 
 	public getServerClockOffsetMs(): number {
-		return this.serverClockOffsetMs;
+		return this.clockLead.getServerClockOffsetMs();
 	}
 
 	public getCalibratedNowMs(): number {
-		return this.transport.now() + this.serverClockOffsetMs;
+		return this.clockLead.getCalibratedNowMs(this.transport.now());
 	}
 
 	getForensicLog(): string {
@@ -259,8 +237,8 @@ export class MatchSync {
 			uidToSlot: this.uidToSlot,
 			appliedHistory: this.appliedHistory,
 			syncLog: this.syncLog,
-			clockOffsetMs: Math.round(this.serverClockOffsetMs),
-			selfEchoRttMs: Math.round(this.selfEchoRttMs),
+			clockOffsetMs: Math.round(this.clockLead.getServerClockOffsetMs()),
+			selfEchoRttMs: Math.round(this.clockLead.getSelfEchoRttMs()),
 			effectiveLeadTicks: this.getEffectiveCommandLeadTicks()
 		});
 	}
@@ -293,7 +271,7 @@ export class MatchSync {
 	}
 
 	getPeerLatency(peerUid: string): number | undefined {
-		return this.peerRtt.get(peerUid);
+		return this.clockLead.getPeerLatency(peerUid);
 	}
 
 	getAppliedSeq(): number {
@@ -341,25 +319,8 @@ export class MatchSync {
 		return ready.length;
 	}
 
-	/**
-	 * Returns the current command scheduling lead in ticks.
-	 * When `adaptiveLead` is enabled, scales dynamically with observed peer RTT,
-	 * active roster size, outbound queue depth, and recent late-resync pressure.
-	 */
 	public getEffectiveCommandLeadTicks(): number {
-		if (!this.adaptiveLead) return this.commandLeadTicks;
-		let baseLead = this.commandLeadTicks;
-		let maxRtt = this.hasSelfEchoRtt ? this.selfEchoRttMs : 0;
-		for (const rtt of this.peerRtt.values()) {
-			if (rtt > maxRtt) maxRtt = rtt;
-		}
-		if (this.peerRtt.size > 0 || this.hasSelfEchoRtt) {
-			baseLead = Math.ceil((maxRtt * 0.65 + 140) / FRAME_MS);
-		}
-		const participantMargin = Math.min(12, Math.round(Math.max(0, this.uidToSlot.size - 2) * 1.5));
-		const queueMargin = this.outboundInFlight > 1 ? 3 : 0;
-		const total = baseLead + participantMargin + queueMargin + this.lateResyncLeadBoost;
-		return Math.max(this.minCommandLeadTicks, Math.min(this.maxCommandLeadTicks, total));
+		return this.clockLead.getEffectiveCommandLeadTicks(this.uidToSlot.size, this.outboundInFlight);
 	}
 
 	private captureRecoverySnapshot(tick: number): void {
@@ -411,15 +372,7 @@ export class MatchSync {
 			}
 		}
 		if (!hadMismatch) {
-			if (this.lateResyncLeadBoost > 0) {
-				this.ticksSinceLateLeadDecay += 30;
-				if (this.ticksSinceLateLeadDecay >= 300) {
-					this.ticksSinceLateLeadDecay = 0;
-					this.lateResyncLeadBoost = Math.max(0, this.lateResyncLeadBoost - 1);
-				}
-			} else {
-				this.ticksSinceLateLeadDecay = 0;
-			}
+			this.clockLead.decayLateResyncLead(30);
 			if (this.checksums.hasConsensus(tick, this.uidToSlot.keys())) {
 				this.snapshots.markVerified(tick, this.sim.round);
 			}
@@ -498,7 +451,7 @@ export class MatchSync {
 			}
 			this.lastDispatchMs = Date.now();
 			if (!TELEMETRY_MOVE_TYPES.has(type)) {
-				this.lastGameplayDispatchMs = this.lastDispatchMs;
+				this.clockLead.markGameplayDispatch(this.lastDispatchMs);
 			}
 			const seq = this.nextSeq++;
 			const clockTick = this.getTargetTick?.();
@@ -520,21 +473,15 @@ export class MatchSync {
 				}
 			};
 
-			const timingEntry = {
+			const timingEntry = this.clockLead.trackOutbound(
 				type,
-				scheduledTick: typeof move.payload?.tick === 'number' ? move.payload.tick : -1,
-				sentTransportMs: this.transport.now(),
-				sentWallMs: Date.now()
-			};
-			this.outboundTimings.push(timingEntry);
-			if (this.outboundTimings.length > MAX_OUTBOUND_TIMINGS) {
-				this.outboundTimings.shift();
-			}
+				typeof move.payload?.tick === 'number' ? move.payload.tick : -1,
+				this.transport.now()
+			);
 
 			const success = await this.transport.append(move);
 			if (!success) {
-				const idx = this.outboundTimings.indexOf(timingEntry);
-				if (idx >= 0) this.outboundTimings.splice(idx, 1);
+				this.clockLead.cancelOutbound(timingEntry);
 				if (this.nextSeq === seq + 1) {
 					this.nextSeq = seq;
 				}
@@ -553,33 +500,6 @@ export class MatchSync {
 			() => undefined
 		);
 		return run;
-	}
-
-	private calibrateClockFromEcho(move: Move): void {
-		if (move.by !== this.localUid || typeof move.at !== 'number') return;
-		const payloadTick = typeof move.payload?.tick === 'number' ? move.payload.tick : -1;
-		const idx = this.outboundTimings.findIndex(
-			(entry) => entry.type === move.type && entry.scheduledTick === payloadTick
-		);
-		if (idx < 0) return;
-		const [entry] = this.outboundTimings.splice(idx, 1);
-		if (idx > 0) {
-			this.outboundTimings.splice(0, idx);
-		}
-		const echoRttMs = Math.max(0, Date.now() - entry.sentWallMs);
-		if (echoRttMs > 10_000) return;
-
-		this.selfEchoRttMs = this.hasSelfEchoRtt
-			? Math.round(this.selfEchoRttMs * 0.65 + echoRttMs * 0.35)
-			: echoRttMs;
-		this.hasSelfEchoRtt = true;
-
-		const rawBiasMs = move.at - (entry.sentTransportMs + echoRttMs * 0.5);
-		const clampedBiasMs = Math.max(-MAX_CLOCK_OFFSET_MS, Math.min(MAX_CLOCK_OFFSET_MS, rawBiasMs));
-		this.serverClockOffsetMs = this.hasCalibratedClock
-			? this.serverClockOffsetMs * 0.65 + clampedBiasMs * 0.35
-			: clampedBiasMs;
-		this.hasCalibratedClock = true;
 	}
 
 	private processMoves(moves: Move[]) {
@@ -606,20 +526,14 @@ export class MatchSync {
 			const move = validation.sanitized;
 
 			this.processedSeqs.add(move.seq);
-			this.calibrateClockFromEcho(move);
+			this.clockLead.calibrateFromEcho(move, this.localUid);
 			const isOutOfOrderSeq = move.seq < this.appliedSeq;
 			this.appliedSeq = Math.max(this.appliedSeq, move.seq);
 			this.nextSeq = Math.max(this.nextSeq, this.appliedSeq + 1);
 
 			if (move.type.startsWith('RESYNC_') && move.type !== 'RESYNC_REQUEST') {
-				if (
-					move.type === 'RESYNC_BEGIN' &&
-					this.adaptiveLead &&
-					this.lastGameplayDispatchMs > 0 &&
-					Date.now() - this.lastGameplayDispatchMs < 1500
-				) {
-					this.lateResyncLeadBoost = Math.min(16, this.lateResyncLeadBoost + 6);
-					this.ticksSinceLateLeadDecay = 0;
+				if (move.type === 'RESYNC_BEGIN' && this.clockLead.hasRecentGameplayDispatch(1500)) {
+					this.clockLead.boostLateResyncLead(6);
 				}
 				if (this.recovery.handleRecoveryMove(move)) this.onCommandApplied?.(move);
 				continue;
@@ -656,9 +570,8 @@ export class MatchSync {
 					!this.resyncInProgress &&
 					!this.isPausedForDesync
 				) {
-					if (this.adaptiveLead && move.by === this.localUid) {
-						this.lateResyncLeadBoost = Math.min(16, this.lateResyncLeadBoost + 6);
-						this.ticksSinceLateLeadDecay = 0;
+					if (move.by === this.localUid) {
+						this.clockLead.boostLateResyncLead(6);
 					}
 					needsLateResync = true;
 					this.onCommandApplied?.(move);
@@ -671,10 +584,7 @@ export class MatchSync {
 		}
 
 		if (needsLateResync) {
-			if (this.adaptiveLead) {
-				this.lateResyncLeadBoost = Math.min(16, this.lateResyncLeadBoost + 6);
-				this.ticksSinceLateLeadDecay = 0;
-			}
+			this.clockLead.boostLateResyncLead(6);
 			this.logSyncEvent('LATE_RESYNC', { targetTick: resyncTargetTick });
 			this.recovery.clearOffenders();
 			this.recovery.requestRecovery(this.sim.tick);
@@ -856,8 +766,11 @@ export class MatchSync {
 			onHeartbeat: (hbMove) => {
 				const clientTime = hbMove.payload?.clientTime;
 				if (typeof clientTime === 'number' && hbMove.by !== this.localUid) {
-					const rtt = Math.max(0, Math.round(this.getCalibratedNowMs() - clientTime));
-					this.peerRtt.set(hbMove.by, rtt);
+					const rtt = this.clockLead.recordPeerHeartbeat(
+						hbMove.by,
+						clientTime,
+						this.transport.now()
+					);
 					this.onPeerPing?.({ peerUid: hbMove.by, rtt });
 				}
 			},
@@ -916,5 +829,6 @@ export class MatchSync {
 		this.appliedHistory = [];
 		this.snapshots.clear();
 		this.checksums.reset();
+		this.clockLead.reset();
 	}
 }
