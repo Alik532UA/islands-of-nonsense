@@ -13,13 +13,14 @@
 ## Key Code Locations
 
 - Headless Simulation Engine: `src/lib/engine/simulation.ts`
-- Spatial Grid Collider: `src/lib/engine/spatialGrid.ts` (cellSize = 80 px)
+- Spatial Grid Collider: `src/lib/engine/spatialGrid.ts` (default `cellSize = 80 px`; `Simulation` initializes `160 px`)
 - WC3 Damage & Armor Matrix: `src/lib/engine/damageMatrix.ts`
 - Race Registry & Replay Serialization: `src/lib/engine/raceRegistry.ts`, `src/lib/engine/replaySerializer.ts`
 - Bot AI: `src/lib/engine/botAI.ts`
-- Arena Renderer (Pixi.js): `src/lib/renderer/ArenaRenderer.ts`
+- Legion TD X20 Mode: `src/lib/ltd/entry.ts`, `src/lib/ltd/engine/ltdSimulation.ts`, `src/routes/play/legion/+page.svelte`
+- Arena Renderer (Pixi.js) & Camera/Hit-Test: `src/lib/renderer/ArenaRenderer.ts`, `src/lib/renderer/ArenaCameraController.ts`, `src/lib/renderer/arenaSelectionHitTest.ts`
 - Online Transport, Lobby & Matchmaking: `src/lib/net/firebase.ts`, `src/lib/net/roomNet.ts`, `src/lib/net/seek.ts`, `src/lib/components/online/OnlineRoomHUD.svelte`
-- Firebase RTDB Rules & Invariants Gate: `database.rules.json`, `scripts/check-rules.mjs` (41 invariants), `scripts/rules-stamp.mjs`
+- Firebase RTDB Rules & Invariants Gate: `database.rules.json`, `scripts/check-rules.mjs` (48 invariants), `scripts/rules-stamp.mjs`
 - Storage Facade: `src/lib/services/storage.ts`
 - Procedural Audio: `src/lib/services/audio.ts`
 - Error Boundary: `src/lib/components/ErrorFallback.svelte`

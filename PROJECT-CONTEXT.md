@@ -1,7 +1,7 @@
 ---
 Назва: Контекст проєкту islands-of-nonsense
 Канон: selection_criteria/v10 та product_criteria/v10
-Дата оновлення: 2026-11-23
+Дата оновлення: 2026-12-13
 ---
 
 # Islands of Nonsense (Castle Fight Web) — Project Context
@@ -27,7 +27,8 @@
 
 ### Швидкий покажчик ключових рішень:
 
-- **Архітектура рендерингу**: Pixi.JS 8 WebGL/WebGPU рендерер (`ArenaRenderer.ts`) повністю відокремлений від симуляції (`simulation.ts`).
+- **Архітектура рендерингу**: Pixi.JS 8 WebGL/WebGPU рендерер (`ArenaRenderer.ts`, `ArenaCameraController.ts`, `arenaSelectionHitTest.ts`) повністю відокремлений від симуляції (`simulation.ts`), а HUD/лобі декомпозовані на `BattleArena.svelte`, `ArenaTouchToolbar.svelte` та `online/*` (`OnlineRoomHUD`, `OnlineRoomChatBox`, `OnlineSpectatorsPanel`, `OnlineHudPill`).
+- **Другий ігровий режим (Legion TD X20)**: Повноцінний wave/builder/king режим у `src/lib/ltd/` (`LtdSimulation`, `LtdArenaRenderer`, `LtdMatchSync`, `LtdBotAI`, маршрут `/play/legion`) з вибором режимів драфту (`ap`, `pr`, `ar`, `sd`, `hp`, `ph`) та власною вітриною сутностей/бойового движка.
 - **Оптимізація колізій та Boids-фізика**: Просторова хеш-сітка `SpatialHashGrid` (`spatialGrid.ts`) забезпечує пошук супротивників $O(1)$ на клітинку ($O(N)$ загалом замість $O(N^2)$) та Boids-розділення натовпу для формування лінії фронту.
 - **Математика WC3**: Повна матриця взаємодії типів атак і броні з WC3 Castle Fight v37 (`damageMatrix.ts`), сплеш-урон артилерії та розрахунок броні за формулою демпфування.
 - **Масштабованість фракцій**: Реєстр розширюваних рас `RaceRegistry` (`src/lib/engine/raceRegistry.ts`) для додавання нових фракцій, командирів та балансних тирів.
@@ -204,7 +205,7 @@ $$DR = \frac{0.06 \times Armor}{1 + 0.06 \times |Armor|}$$
 
 ### CI/CD Пайплайни GitHub Actions:
 
-1. `.github/workflows/deploy.yml` — деплой на GitHub Pages після `audit:ci`, `check:i18n`, `check:tests`, `check:rules`, `check`, `lint`, `test`, `build`, `check:build`, `check:bundle` (`BUDGET_SOFT=1`) та Playwright E2E.
+1. `.github/workflows/deploy.yml` — деплой на GitHub Pages після `audit:ci`, `check:i18n`, `check:tests`, `check:rules`, `check`, `lint`, `test`, `build`, `check:build`, суворого `check:bundle` та Playwright E2E.
 2. `.github/workflows/lighthouse.yml` — окремий важкий аудит Lighthouse після завершення релізу.
 3. `.github/workflows/budgets.yml` — контроль ваги бандлу на кожному pull request та пуші.
 4. `.github/workflows/deps-audit.yml` — періодичний аудит вразливостей залежностей (`npm run audit:ci`).
@@ -252,13 +253,13 @@ $$DR = \frac{0.06 \times Armor}{1 + 0.06 \times |Armor|}$$
 
 ## 11. Прийняті рішення (Decisions)
 
-| Питання                  | Обрано                                   | Причина                                                                        | Дата       |
-| :----------------------- | :--------------------------------------- | :----------------------------------------------------------------------------- | :--------- |
-| **Відокремлення Canvas** | Чистий клас `Simulation` без Pixi/DOM    | Можливість швидкого тестування логіки матчу та балансу у Vitest за мілісекунди | 2026-11-21 |
-| **Оптимізація колізій**  | Просторова сітка `SpatialHashGrid`       | Зниження складності пошуку ворогів з $O(N^2)$ до $O(N)$ для 300+ юнітів        | 2026-11-21 |
-| **Аудіо-ефекти**         | Web Audio API синтезатор замість mp3/wav | Мінімальний розмір репозиторію та нульовий час завантаження аудіобанків        | 2026-11-21 |
-| **Режим CSP**            | `mode: 'hash'` у `vite.config.ts`        | Захист від XSS на статичному хостингу GitHub Pages                             | 2026-11-21 |
-| **Контроль бандлу**      | Окремий воркфлоу `budgets.yml`           | Перевищення порогу ваги не перериває випуск термінових виправлень              | 2026-11-23 |
+| Питання                  | Обрано                                   | Причина                                                                                           | Дата       |
+| :----------------------- | :--------------------------------------- | :------------------------------------------------------------------------------------------------ | :--------- |
+| **Відокремлення Canvas** | Чистий клас `Simulation` без Pixi/DOM    | Можливість швидкого тестування логіки матчу та балансу у Vitest за мілісекунди                    | 2026-11-21 |
+| **Оптимізація колізій**  | Просторова сітка `SpatialHashGrid`       | Зниження складності пошуку ворогів з $O(N^2)$ до $O(N)$ для 300+ юнітів                           | 2026-11-21 |
+| **Аудіо-ефекти**         | Web Audio API синтезатор замість mp3/wav | Мінімальний розмір репозиторію та нульовий час завантаження аудіобанків                           | 2026-11-21 |
+| **Режим CSP**            | `mode: 'hash'` у `vite.config.ts`        | Захист від XSS на статичному хостингу GitHub Pages                                                | 2026-11-21 |
+| **Контроль бандлу**      | Суворий у `deploy.yml` + `budgets.yml`   | `budgets.yml` перевіряє PR на регресію ваги, а `deploy.yml` блокує деплой при перевищенні бюджету | 2026-12-13 |
 
 ---
 
