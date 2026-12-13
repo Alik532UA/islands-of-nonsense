@@ -47,6 +47,8 @@ import { stepSmoothCameraPan, type CameraPanInput } from './cameraPan';
 import {
 	clampCameraBounds,
 	clampPanCamera,
+	computePinchGestureCamera,
+	computeTouchDragPan,
 	computeZoomAtScreenPoint
 } from './ArenaCameraController';
 import { pickClickedArenaEntity } from './arenaSelectionHitTest';
@@ -631,6 +633,7 @@ export class ArenaRenderer {
 	}
 
 	private setupInteraction(canvas: HTMLCanvasElement): void {
+		canvas.style.touchAction = 'none';
 		canvas.addEventListener('contextmenu', (e) => {
 			if (!(e.shiftKey && e.ctrlKey && e.altKey)) {
 				e.preventDefault();
@@ -962,7 +965,7 @@ export class ArenaRenderer {
 			this.boxStartWorld = null;
 		});
 
-		// 5. Left Click: Select Entity OR Place Building OR Fire Rescue Strike
+		// 5. Left Click / Primary Tap: Select Entity OR Place Building OR Fire Rescue Strike
 		canvas.addEventListener('click', (e: MouseEvent) => {
 			if (e.button !== 0) return;
 			if (this.suppressNextClick) {
@@ -970,113 +973,237 @@ export class ArenaRenderer {
 				return;
 			}
 			const rect = canvas.getBoundingClientRect();
-			const mouseScreenX = e.clientX - rect.left;
-			const mouseScreenY = e.clientY - rect.top;
-			const world = this.screenToWorld(mouseScreenX, mouseScreenY);
+			this.handlePrimaryCanvasClick(e.clientX - rect.left, e.clientY - rect.top, e.shiftKey);
+		});
 
-			if (this.getIsBlinkTargeting?.()) {
-				this.onBlinkTargetClick?.(Math.round(world.x), Math.round(world.y));
-				return;
-			}
-			if (this.getIsRescueTargeting?.()) {
-				this.onRescueTargetClick?.(Math.round(world.x), Math.round(world.y));
-				return;
-			}
-			if (this.getIsItemTargeting?.()) {
-				const activePlayer = this.getActiveControlPlayer?.() ?? this.sim.players.west;
-				const activeTeam: MatchTeam = activePlayer.team;
-				const targetAlly = this.sim.allPlayers.find(
-					(p) =>
-						p.team === activeTeam &&
-						p !== activePlayer &&
-						p.worker &&
-						Math.hypot(world.x - p.worker.x, world.y - p.worker.y) <= 38
-				);
-				this.onItemTargetClick?.(
-					Math.round(world.x),
-					Math.round(world.y),
-					targetAlly?.slot ?? null
-				);
-				return;
-			}
+		// 6. Touch Navigation: 1-finger drag pan + 2-finger pinch zoom + clean tap
+		let touchMode: 'none' | 'tap' | 'pan' | 'pinch' = 'none';
+		let touchStartX = 0;
+		let touchStartY = 0;
+		let touchStartCamX = 0;
+		let touchStartCamY = 0;
+		let pinchStartDist = 0;
+		let pinchStartZoom = 1;
 
+		const getTouchDist = (t0: Touch, t1: Touch) =>
+			Math.hypot(t1.clientX - t0.clientX, t1.clientY - t0.clientY);
+
+		canvas.addEventListener(
+			'touchstart',
+			(e: TouchEvent) => {
+				if (e.touches.length === 1) {
+					e.preventDefault();
+					touchMode = 'tap';
+					touchStartX = e.touches[0].clientX;
+					touchStartY = e.touches[0].clientY;
+					touchStartCamX = this.cameraX;
+					touchStartCamY = this.cameraY;
+				} else if (e.touches.length === 2) {
+					e.preventDefault();
+					touchMode = 'pinch';
+					pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+					pinchStartZoom = this.zoom;
+				}
+			},
+			{ passive: false }
+		);
+
+		canvas.addEventListener(
+			'touchmove',
+			(e: TouchEvent) => {
+				if (e.touches.length === 1 && (touchMode === 'tap' || touchMode === 'pan')) {
+					e.preventDefault();
+					const dx = e.touches[0].clientX - touchStartX;
+					const dy = e.touches[0].clientY - touchStartY;
+					if (touchMode === 'tap' && Math.hypot(dx, dy) > 8) {
+						touchMode = 'pan';
+					}
+					if (touchMode === 'pan') {
+						const next = computeTouchDragPan({
+							startCamX: touchStartCamX,
+							startCamY: touchStartCamY,
+							deltaScreenX: dx,
+							deltaScreenY: dy,
+							zoom: this.zoom
+						});
+						this.cameraX = next.cameraX;
+						this.cameraY = next.cameraY;
+						this.onCameraChange?.(this.cameraX, this.cameraY, this.zoom);
+					}
+				} else if (e.touches.length === 2) {
+					e.preventDefault();
+					if (touchMode !== 'pinch') {
+						touchMode = 'pinch';
+						pinchStartDist = getTouchDist(e.touches[0], e.touches[1]);
+						pinchStartZoom = this.zoom;
+					}
+					const rect = canvas.getBoundingClientRect();
+					const midScreenX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+					const midScreenY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+					const next = computePinchGestureCamera({
+						cameraX: this.cameraX,
+						cameraY: this.cameraY,
+						zoom: this.zoom,
+						startZoom: pinchStartZoom,
+						startDist: pinchStartDist,
+						currentDist: getTouchDist(e.touches[0], e.touches[1]),
+						minZoom: this.minZoom,
+						maxZoom: this.maxZoom,
+						midScreenX,
+						midScreenY,
+						screenW: this.app.screen.width,
+						screenH: this.app.screen.height
+					});
+					this.zoom = next.zoom;
+					this.cameraX = next.cameraX;
+					this.cameraY = next.cameraY;
+					this.onCameraChange?.(this.cameraX, this.cameraY, this.zoom);
+				}
+			},
+			{ passive: false }
+		);
+
+		const finishTouch = (e: TouchEvent) => {
+			if (touchMode === 'tap' && e.changedTouches.length === 1) {
+				const touch = e.changedTouches[0];
+				const rect = canvas.getBoundingClientRect();
+				this.suppressNextClick = true;
+				this.handlePrimaryCanvasClick(touch.clientX - rect.left, touch.clientY - rect.top, false);
+			}
+			if (e.touches.length === 0) {
+				touchMode = 'none';
+			} else if (e.touches.length === 1 && touchMode === 'pinch') {
+				touchMode = 'pan';
+				touchStartX = e.touches[0].clientX;
+				touchStartY = e.touches[0].clientY;
+				touchStartCamX = this.cameraX;
+				touchStartCamY = this.cameraY;
+			}
+		};
+
+		canvas.addEventListener('touchend', finishTouch);
+		canvas.addEventListener('touchcancel', () => {
+			touchMode = 'none';
+		});
+	}
+
+	private handlePrimaryCanvasClick(
+		mouseScreenX: number,
+		mouseScreenY: number,
+		shiftKey: boolean
+	): void {
+		const world = this.screenToWorld(mouseScreenX, mouseScreenY);
+
+		if (this.getIsBlinkTargeting?.()) {
+			this.onBlinkTargetClick?.(Math.round(world.x), Math.round(world.y));
+			return;
+		}
+		if (this.getIsRescueTargeting?.()) {
+			this.onRescueTargetClick?.(Math.round(world.x), Math.round(world.y));
+			return;
+		}
+		if (this.getIsItemTargeting?.()) {
 			const activePlayer = this.getActiveControlPlayer?.() ?? this.sim.players.west;
 			const activeTeam: MatchTeam = activePlayer.team;
-
-			// Ground Item pickup on Left Click
-			const clickedGroundItem = (this.sim.groundItems ?? []).find(
-				(g) =>
-					(!this.enableFog || this.sim.isPointRevealed(activeTeam, g.x, g.y)) &&
-					Math.hypot(world.x - g.x, world.y - g.y) <= 32
+			const targetAlly = this.sim.allPlayers.find(
+				(p) =>
+					p.team === activeTeam &&
+					p !== activePlayer &&
+					p.worker &&
+					Math.hypot(world.x - p.worker.x, world.y - p.worker.y) <= 38
 			);
-			if (clickedGroundItem) {
-				this.onGroundItemClick?.(clickedGroundItem.instanceId);
+			this.onItemTargetClick?.(Math.round(world.x), Math.round(world.y), targetAlly?.slot ?? null);
+			return;
+		}
+
+		const activePlayer = this.getActiveControlPlayer?.() ?? this.sim.players.west;
+		const activeTeam: MatchTeam = activePlayer.team;
+
+		// Ground Item pickup on Left Click
+		const clickedGroundItem = (this.sim.groundItems ?? []).find(
+			(g) =>
+				(!this.enableFog || this.sim.isPointRevealed(activeTeam, g.x, g.y)) &&
+				Math.hypot(world.x - g.x, world.y - g.y) <= 32
+		);
+		if (clickedGroundItem) {
+			this.onGroundItemClick?.(clickedGroundItem.instanceId);
+			return;
+		}
+
+		// A. Command active worker to run to Gold Coin (Warcraft 3: worker runs to coin)
+		for (const coin of this.sim.goldCoins) {
+			if (this.enableFog && !this.sim.isPointRevealed(activeTeam, coin.x, coin.y)) continue;
+			const dx = world.x - coin.x;
+			const dy = world.y - coin.y;
+			if (dx * dx + dy * dy <= 32 * 32) {
+				if (
+					!this.onWorkerCommand?.({
+						type: 'ORDER_WORKER_MOVE',
+						worldX: coin.x,
+						worldY: coin.y
+					})
+				) {
+					this.sim.orderWorkerMove(activeTeam, coin.x, coin.y, activePlayer);
+				}
+				this.moveMarkers.push({
+					x: coin.x,
+					y: coin.y,
+					timer: 0.55,
+					maxTimer: 0.55
+				});
+				sound.playWorkerAck();
 				return;
 			}
+		}
 
-			// A. Command active worker to run to Gold Coin (Warcraft 3: worker runs to coin)
-			for (const coin of this.sim.goldCoins) {
-				if (this.enableFog && !this.sim.isPointRevealed(activeTeam, coin.x, coin.y)) continue;
-				const dx = world.x - coin.x;
-				const dy = world.y - coin.y;
-				if (dx * dx + dy * dy <= 32 * 32) {
-					if (
-						!this.onWorkerCommand?.({
-							type: 'ORDER_WORKER_MOVE',
-							worldX: coin.x,
-							worldY: coin.y
-						})
-					) {
-						this.sim.orderWorkerMove(activeTeam, coin.x, coin.y, activePlayer);
-					}
-					this.moveMarkers.push({
-						x: coin.x,
-						y: coin.y,
-						timer: 0.55,
-						maxTimer: 0.55
-					});
-					sound.playWorkerAck();
-					return;
+		// B. If building placement mode active -> build (supports touch tap without prior hover)
+		if (this.getSelectedBuildingDefId()) {
+			const gridStartX = activeTeam === 'east' ? EAST_GRID_START_X : WEST_GRID_START_X;
+			const gridStartY = activeTeam === 'east' ? EAST_GRID_START_Y : WEST_GRID_START_Y;
+			const minTileX = activeTeam === 'east' ? -52 : 0;
+			const maxTileX = activeTeam === 'east' ? 42 : 96;
+			const computedTileX = Math.round((world.x - gridStartX) / GRID_STEP);
+			const computedTileY = Math.round((world.y - gridStartY) / GRID_STEP);
+			const targetTile =
+				this.hoveredTile ??
+				(computedTileX >= minTileX &&
+				computedTileX <= maxTileX &&
+				computedTileY >= 0 &&
+				computedTileY <= 70
+					? { x: computedTileX, y: computedTileY }
+					: null);
+			if (targetTile) {
+				if (this.sim.canBuild(activeTeam, targetTile.x, targetTile.y)) {
+					this.onTileClick(targetTile.x, targetTile.y, shiftKey);
+				} else {
+					const px = gridStartX + targetTile.x * GRID_STEP;
+					const py = gridStartY + targetTile.y * GRID_STEP;
+					this.sim.addFloatingText(
+						'Не можна будувати тут!',
+						px + CELL_SIZE / 2,
+						py - 10,
+						'#ef4444'
+					);
 				}
 			}
+			return;
+		}
 
-			// B. If building placement mode active -> build
-			if (this.getSelectedBuildingDefId()) {
-				if (this.hoveredTile) {
-					const gridStartX = activeTeam === 'east' ? EAST_GRID_START_X : WEST_GRID_START_X;
-					const gridStartY = activeTeam === 'east' ? EAST_GRID_START_Y : WEST_GRID_START_Y;
-					if (this.sim.canBuild(activeTeam, this.hoveredTile.x, this.hoveredTile.y)) {
-						this.onTileClick(this.hoveredTile.x, this.hoveredTile.y, e.shiftKey);
-					} else {
-						const px = gridStartX + this.hoveredTile.x * GRID_STEP;
-						const py = gridStartY + this.hoveredTile.y * GRID_STEP;
-						this.sim.addFloatingText(
-							'Не можна будувати тут!',
-							px + CELL_SIZE / 2,
-							py - 10,
-							'#ef4444'
-						);
-					}
-				}
-				return;
-			}
-
-			// C..F. Worker, Unit, Placed Building, Castle, or Ground Deselect
-			const allWorkersPlayers = this.sim.allPlayers?.length
-				? this.sim.allPlayers
-				: [this.sim.players.west, this.sim.players.east];
-			const picked = pickClickedArenaEntity({
-				world,
-				activeTeam,
-				enableFog: this.enableFog,
-				isPointRevealed: (team, px, py) => this.sim.isPointRevealed(team, px, py),
-				players: allWorkersPlayers,
-				units: this.sim.units,
-				buildings: this.sim.buildings,
-				castles: this.sim.castles
-			});
-			this.onSelectEntity?.(picked);
+		// C..F. Worker, Unit, Placed Building, Castle, or Ground Deselect
+		const allWorkersPlayers = this.sim.allPlayers?.length
+			? this.sim.allPlayers
+			: [this.sim.players.west, this.sim.players.east];
+		const picked = pickClickedArenaEntity({
+			world,
+			activeTeam,
+			enableFog: this.enableFog,
+			isPointRevealed: (team, px, py) => this.sim.isPointRevealed(team, px, py),
+			players: allWorkersPlayers,
+			units: this.sim.units,
+			buildings: this.sim.buildings,
+			castles: this.sim.castles
 		});
+		this.onSelectEntity?.(picked);
 	}
 
 	public drawStaticTerrain(): void {

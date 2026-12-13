@@ -1,8 +1,12 @@
 // @vitest-environment node
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
 	clampCameraBounds,
 	clampPanCamera,
+	computePinchGestureCamera,
+	computeTouchDragPan,
 	computeZoomAtScreenPoint
 } from './ArenaCameraController';
 
@@ -48,5 +52,64 @@ describe('ArenaCameraController', () => {
 			screenH: 800
 		});
 		expect(maxClamped.zoom).toBe(2.0);
+	});
+
+	it('computes 1-finger touch drag pan scaled by zoom and clamps safely', () => {
+		expect(
+			computeTouchDragPan({
+				startCamX: 1200,
+				startCamY: 900,
+				deltaScreenX: 100,
+				deltaScreenY: -50,
+				zoom: 0.5
+			})
+		).toEqual({ cameraX: 1000, cameraY: 1000 });
+	});
+
+	it('computes 2-finger pinch zoom anchored at midpoint and guards degenerate distance', () => {
+		const zoomed = computePinchGestureCamera({
+			cameraX: 1500,
+			cameraY: 1000,
+			zoom: 1,
+			startZoom: 1,
+			startDist: 100,
+			currentDist: 150,
+			minZoom: 0.2,
+			maxZoom: 2.0,
+			midScreenX: 600,
+			midScreenY: 400,
+			screenW: 1200,
+			screenH: 800
+		});
+		expect(zoomed.zoom).toBe(1.5);
+		expect(zoomed.cameraX).toBe(1500);
+		expect(zoomed.cameraY).toBe(1000);
+
+		const unchanged = computePinchGestureCamera({
+			cameraX: 1500,
+			cameraY: 1000,
+			zoom: 1,
+			startZoom: 1,
+			startDist: 0,
+			currentDist: 50,
+			minZoom: 0.2,
+			maxZoom: 2.0,
+			midScreenX: 600,
+			midScreenY: 400,
+			screenW: 1200,
+			screenH: 800
+		});
+		expect(unchanged).toEqual({ cameraX: 1500, cameraY: 1000, zoom: 1 });
+	});
+
+	it('wires touchAction=none and touch pan/pinch handlers in ArenaRenderer', () => {
+		const source = readFileSync(
+			resolve(process.cwd(), 'src/lib/renderer/ArenaRenderer.ts'),
+			'utf8'
+		);
+		expect(source).toContain("canvas.style.touchAction = 'none'");
+		expect(source).toMatch(/canvas\.addEventListener\(\s*'touchstart'/);
+		expect(source).toMatch(/canvas\.addEventListener\(\s*'touchmove'/);
+		expect(source).toMatch(/canvas\.addEventListener\(\s*'touchend'/);
 	});
 });

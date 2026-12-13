@@ -57,3 +57,49 @@ export function computeZoomAtScreenPoint(params: ZoomAtPointParams): {
 	const clamped = clampPanCamera(rawX, rawY);
 	return { ...clamped, zoom };
 }
+
+export function computeTouchDragPan(params: {
+	startCamX: number;
+	startCamY: number;
+	deltaScreenX: number;
+	deltaScreenY: number;
+	zoom: number;
+}): { cameraX: number; cameraY: number } {
+	const safeZoom = Math.max(0.05, params.zoom);
+	return clampPanCamera(
+		params.startCamX - params.deltaScreenX / safeZoom,
+		params.startCamY - params.deltaScreenY / safeZoom
+	);
+}
+
+export function computePinchGestureCamera(params: {
+	cameraX: number;
+	cameraY: number;
+	zoom: number;
+	startZoom: number;
+	startDist: number;
+	currentDist: number;
+	minZoom: number;
+	maxZoom: number;
+	midScreenX: number;
+	midScreenY: number;
+	screenW: number;
+	screenH: number;
+}): { cameraX: number; cameraY: number; zoom: number } {
+	if (params.startDist <= 1 || params.currentDist <= 0) {
+		return { cameraX: params.cameraX, cameraY: params.cameraY, zoom: params.zoom };
+	}
+	const targetZoom = params.startZoom * (params.currentDist / params.startDist);
+	return computeZoomAtScreenPoint({
+		cameraX: params.cameraX,
+		cameraY: params.cameraY,
+		zoom: params.zoom,
+		minZoom: params.minZoom,
+		maxZoom: params.maxZoom,
+		targetZoom,
+		screenX: params.midScreenX,
+		screenY: params.midScreenY,
+		screenW: params.screenW,
+		screenH: params.screenH
+	});
+}
