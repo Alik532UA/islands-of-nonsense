@@ -62,8 +62,6 @@ jobs:
 
       - name: Build static site
         id: build
-        env:
-          BUDGET_SOFT: '1'
         run: |
           npm run build
           npm run check:build

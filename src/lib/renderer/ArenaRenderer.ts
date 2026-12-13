@@ -1249,7 +1249,6 @@ export class ArenaRenderer {
 		this.entityRenderer.drawRescueStrikeEffects(this.projectilesLayer);
 		this.entityRenderer.drawLightningEffects(this.projectilesLayer);
 		this.entityRenderer.drawCombatVfxLayer(this.projectilesLayer, effectiveFog, bounds, viewerTeam);
-		this.entityRenderer.drawCombatVfxLayer(this.projectilesLayer, effectiveFog, bounds, viewerTeam);
 		this.overlayRenderer.drawDayNight(
 			this.dayNightLayer,
 			this.sim.dayNightCycle,

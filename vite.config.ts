@@ -236,6 +236,8 @@ export default defineConfig(({ mode }) => ({
 		include: ['src/**/*.{test,spec}.{js,ts}'],
 		maxWorkers: 2,
 		minWorkers: 1,
+		// Guard against Windows Vite/SSR transform spikes on parallel runs (matches sibling MindStep)
+		testTimeout: 20000,
 		expect: {
 			requireAssertions: true
 		}
