@@ -19,16 +19,9 @@ function loadCastleTexture(url: string): Promise<Texture> {
 	return cached;
 }
 import type { Simulation } from '../engine/simulation';
-import {
-	ARENA_WIDTH,
-	ARENA_HEIGHT,
-	WEST_GRID_START_X,
-	WEST_GRID_START_Y,
-	CELL_SIZE,
-	GRID_STEP
-} from '../engine/simulation';
+import { WEST_GRID_START_X, WEST_GRID_START_Y, CELL_SIZE, GRID_STEP } from '../engine/simulation';
 import { sound } from '../services/audio';
-import type { Unit, Castle, PlayerState, MatchTeam } from '../engine/types';
+import type { Castle, PlayerState, MatchTeam } from '../engine/types';
 import {
 	WEST_CASTLE_X,
 	WEST_CASTLE_Y,
@@ -51,6 +44,12 @@ import {
 } from './castleAssets';
 import type { GraphicsStyle } from '$lib/services/settings.svelte';
 import { stepSmoothCameraPan, type CameraPanInput } from './cameraPan';
+import {
+	clampCameraBounds,
+	clampPanCamera,
+	computeZoomAtScreenPoint
+} from './ArenaCameraController';
+import { pickClickedArenaEntity } from './arenaSelectionHitTest';
 import { rc, rr, el } from './gfx';
 import { resolveBoxSelection } from './boxSelection';
 
@@ -536,20 +535,9 @@ export class ArenaRenderer {
 		const hasScreen = Boolean(this.app?.renderer);
 		const screenW = hasScreen ? this.app.screen.width || 1200 : 1200;
 		const screenH = hasScreen ? this.app.screen.height || 800 : 800;
-		const halfW = screenW / (2 * this.zoom);
-		const halfH = screenH / (2 * this.zoom);
-
-		if (2 * halfW >= ARENA_WIDTH) {
-			this.cameraX = ARENA_WIDTH / 2;
-		} else {
-			this.cameraX = Math.max(halfW, Math.min(ARENA_WIDTH - halfW, x));
-		}
-
-		if (2 * halfH >= ARENA_HEIGHT) {
-			this.cameraY = ARENA_HEIGHT / 2;
-		} else {
-			this.cameraY = Math.max(halfH, Math.min(ARENA_HEIGHT - halfH, y));
-		}
+		const clamped = clampCameraBounds(x, y, screenW, screenH, this.zoom);
+		this.cameraX = clamped.cameraX;
+		this.cameraY = clamped.cameraY;
 
 		this.onCameraChange?.(this.cameraX, this.cameraY, this.zoom);
 	}
@@ -623,20 +611,9 @@ export class ArenaRenderer {
 			this.camVelY = next.vy;
 		}
 
-		const halfW = screenW / (2 * this.zoom);
-		const halfH = screenH / (2 * this.zoom);
-
-		if (2 * halfW >= ARENA_WIDTH) {
-			this.cameraX = ARENA_WIDTH / 2;
-		} else {
-			this.cameraX = Math.max(halfW, Math.min(ARENA_WIDTH - halfW, this.cameraX));
-		}
-
-		if (2 * halfH >= ARENA_HEIGHT) {
-			this.cameraY = ARENA_HEIGHT / 2;
-		} else {
-			this.cameraY = Math.max(halfH, Math.min(ARENA_HEIGHT - halfH, this.cameraY));
-		}
+		const clamped = clampCameraBounds(this.cameraX, this.cameraY, screenW, screenH, this.zoom);
+		this.cameraX = clamped.cameraX;
+		this.cameraY = clamped.cameraY;
 
 		if (
 			resized ||
@@ -669,22 +646,22 @@ export class ArenaRenderer {
 				const mouseScreenX = e.clientX - rect.left;
 				const mouseScreenY = e.clientY - rect.top;
 
-				// World pos before zoom
-				const before = this.screenToWorld(mouseScreenX, mouseScreenY);
-
 				const zoomFactor = e.deltaY < 0 ? 1.15 : 0.87;
-				const newZoom = Math.max(this.minZoom, Math.min(this.maxZoom, this.zoom * zoomFactor));
-
-				this.zoom = newZoom;
-
-				// Adjust camera so mouse point stays fixed
-				const screenW = this.app.screen.width;
-				const screenH = this.app.screen.height;
-				this.cameraX = before.x - (mouseScreenX - screenW / 2) / this.zoom;
-				this.cameraY = before.y - (mouseScreenY - screenH / 2) / this.zoom;
-
-				this.cameraX = Math.max(100, Math.min(ARENA_WIDTH - 100, this.cameraX));
-				this.cameraY = Math.max(100, Math.min(ARENA_HEIGHT - 100, this.cameraY));
+				const nextCam = computeZoomAtScreenPoint({
+					cameraX: this.cameraX,
+					cameraY: this.cameraY,
+					zoom: this.zoom,
+					minZoom: this.minZoom,
+					maxZoom: this.maxZoom,
+					targetZoom: this.zoom * zoomFactor,
+					screenX: mouseScreenX,
+					screenY: mouseScreenY,
+					screenW: this.app.screen.width,
+					screenH: this.app.screen.height
+				});
+				this.zoom = nextCam.zoom;
+				this.cameraX = nextCam.cameraX;
+				this.cameraY = nextCam.cameraY;
 				this.onCameraChange?.(this.cameraX, this.cameraY, this.zoom);
 			},
 			{ passive: false }
@@ -864,9 +841,9 @@ export class ArenaRenderer {
 			if (this.isPanning) {
 				const dx = (e.clientX - this.panStartX) / this.zoom;
 				const dy = (e.clientY - this.panStartY) / this.zoom;
-				this.cameraX = Math.max(100, Math.min(ARENA_WIDTH - 100, this.panStartCamX - dx));
-				const dyClamped = Math.max(100, Math.min(ARENA_HEIGHT - 100, this.panStartCamY - dy));
-				this.cameraY = dyClamped;
+				const clamped = clampPanCamera(this.panStartCamX - dx, this.panStartCamY - dy);
+				this.cameraX = clamped.cameraX;
+				this.cameraY = clamped.cameraY;
 				this.onCameraChange?.(this.cameraX, this.cameraY, this.zoom);
 				return;
 			}
@@ -1084,97 +1061,21 @@ export class ArenaRenderer {
 				return;
 			}
 
-			// C. Check Worker click across ALL players/bots (West & East, 1v1 / 2v2 / 3v3 / botVsBot)
+			// C..F. Worker, Unit, Placed Building, Castle, or Ground Deselect
 			const allWorkersPlayers = this.sim.allPlayers?.length
 				? this.sim.allPlayers
 				: [this.sim.players.west, this.sim.players.east];
-			let closestWorkerSlot: number | null = null;
-			let closestWorkerDist = Infinity;
-			for (const p of allWorkersPlayers) {
-				const w = p?.worker;
-				if (!w) continue;
-				if (
-					this.enableFog &&
-					p.team !== activeTeam &&
-					!this.sim.isPointRevealed(activeTeam, w.x, w.y)
-				) {
-					continue;
-				}
-				const wDist = Math.hypot(world.x - w.x, world.y - w.y);
-				if (wDist <= 34 && wDist < closestWorkerDist) {
-					closestWorkerDist = wDist;
-					closestWorkerSlot = p.slot ?? (p.team === 'west' ? 1 : 2);
-				}
-			}
-			if (closestWorkerSlot !== null) {
-				this.onSelectEntity?.({ type: 'worker', playerSlot: closestWorkerSlot });
-				return;
-			}
-
-			// D. Check Unit click (friendly, enemy or neutral mobs)
-			let closestUnit: Unit | null = null;
-			let closestUnitDist = Infinity;
-			for (const u of this.sim.units) {
-				if (u.state === 'DEAD') continue;
-				if (
-					this.enableFog &&
-					u.team !== activeTeam &&
-					!this.sim.isPointRevealed(activeTeam, u.x, u.y)
-				) {
-					continue;
-				}
-				const dist = Math.hypot(world.x - u.x, world.y - u.y);
-				const hitRadius = Math.max(u.size * 2.2, 38);
-				if (dist <= hitRadius && dist < closestUnitDist) {
-					closestUnitDist = dist;
-					closestUnit = u;
-				}
-			}
-			if (closestUnit) {
-				this.onSelectEntity?.({ type: 'unit', instanceId: closestUnit.instanceId });
-				return;
-			}
-
-			// E. Check Placed Building click (2x2 footprint)
-			for (const b of this.sim.buildings) {
-				if (
-					this.enableFog &&
-					b.team !== activeTeam &&
-					!this.sim.isPointRevealed(activeTeam, b.x + CELL_SIZE / 2, b.y + CELL_SIZE / 2)
-				) {
-					continue;
-				}
-				if (
-					world.x >= b.x &&
-					world.x <= b.x + CELL_SIZE &&
-					world.y >= b.y &&
-					world.y <= b.y + CELL_SIZE
-				) {
-					this.onSelectEntity?.({ type: 'building', instanceId: b.instanceId });
-					return;
-				}
-			}
-
-			// F. Check Castle click (West or East Castle)
-			const distWestCastle = Math.hypot(
-				world.x - this.sim.castles.west.x,
-				world.y - this.sim.castles.west.y
-			);
-			if (distWestCastle <= 150) {
-				this.onSelectEntity?.({ type: 'castle', team: 'west' });
-				return;
-			}
-			const distEastCastle = Math.hypot(
-				world.x - this.sim.castles.east.x,
-				world.y - this.sim.castles.east.y
-			);
-			if (distEastCastle <= 150) {
-				this.onSelectEntity?.({ type: 'castle', team: 'east' });
-				return;
-			}
-
-			// Default fallback: deselect when clicking on empty ground
-			this.onSelectEntity?.(null);
+			const picked = pickClickedArenaEntity({
+				world,
+				activeTeam,
+				enableFog: this.enableFog,
+				isPointRevealed: (team, px, py) => this.sim.isPointRevealed(team, px, py),
+				players: allWorkersPlayers,
+				units: this.sim.units,
+				buildings: this.sim.buildings,
+				castles: this.sim.castles
+			});
+			this.onSelectEntity?.(picked);
 		});
 	}
 

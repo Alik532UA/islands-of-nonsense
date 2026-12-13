@@ -7,7 +7,6 @@
 	import Avatar from '$lib/components/ui/Avatar.svelte';
 	import Flag from '$lib/components/ui/Flag.svelte';
 	import { resolveRoomMemberAvatars } from '$lib/utils/roomAvatars';
-	import { QUICK_EMOTES, type ChatKind } from '$lib/net/chat';
 	import { chatModeration } from '$lib/services/chatModeration.svelte';
 	import DmDrawer from '$lib/components/chat/DmDrawer.svelte';
 	import PublicProfileModal from '$lib/components/account/PublicProfileModal.svelte';
@@ -56,22 +55,14 @@
 	import { settings } from '$lib/services/settings.svelte';
 	import { t } from '$lib/i18n';
 	import OnlineConfigModal from './OnlineConfigModal.svelte';
+	import OnlineRoomChatBox, { type OnlineChatMessage } from './OnlineRoomChatBox.svelte';
+	import OnlineSpectatorsPanel from './OnlineSpectatorsPanel.svelte';
+	import OnlineHudPill from './OnlineHudPill.svelte';
+	import { computeSlotOccupants, computeTeamActiveCounts } from './onlineLobbyHelpers';
 
 	interface Props {
 		roomCode: string;
 		isHost: boolean;
-	}
-
-	interface ChatMessage {
-		id: string;
-		senderUid: string;
-		senderName: string;
-		senderAvatar?: string;
-		kind?: ChatKind;
-		channel?: 'all' | 'spectator';
-		emote?: string;
-		text: string;
-		at: number;
 	}
 
 	let { roomCode, isHost }: Props = $props();
@@ -87,7 +78,7 @@
 	let claimingHost = $state(false);
 	let chatOpen = $state(false);
 	let chatInput = $state('');
-	let messages = $state<ChatMessage[]>([]);
+	let messages = $state<OnlineChatMessage[]>([]);
 	let seenChatCount = $state(0);
 	let floatingEmote = $state<{ senderName: string; emote: string } | null>(null);
 	let dmPeer = $state<{ uid: string; name: string; avatar?: string } | null>(null);
@@ -152,44 +143,8 @@
 		)
 	);
 	let roomSlots = $derived(normalizeRoomSlots(roomInfo?.config));
-	let slotOccupants = $derived.by(() => {
-		const map = new Map<number, Member>();
-		const players = members.filter((m) => m.role === 'player').sort((a, b) => a.order - b.order);
-		const unassigned: Member[] = [];
-		for (const m of players) {
-			if (typeof m.slot === 'number' && !map.has(m.slot)) {
-				map.set(m.slot, m);
-			} else {
-				unassigned.push(m);
-			}
-		}
-		for (const m of unassigned) {
-			const team: 'west' | 'east' = m.team === 'east' ? 'east' : 'west';
-			for (let i = 1; i <= 7; i++) {
-				const sn = getSlotNumber(team, i);
-				if (!map.has(sn) && roomSlots[getSlotKey(team, i)].kind === 'open') {
-					map.set(sn, m);
-					break;
-				}
-			}
-		}
-		return map;
-	});
-	let teamActiveCounts = $derived.by(() => {
-		let west = 0;
-		let east = 0;
-		for (const team of ['west', 'east'] as const) {
-			for (let i = 1; i <= 7; i++) {
-				const sn = getSlotNumber(team, i);
-				const cfg = roomSlots[getSlotKey(team, i)];
-				if (slotOccupants.has(sn) || cfg.kind === 'bot') {
-					if (team === 'west') west++;
-					else east++;
-				}
-			}
-		}
-		return { west, east };
-	});
+	let slotOccupants = $derived(computeSlotOccupants(members, roomSlots));
+	let teamActiveCounts = $derived(computeTeamActiveCounts(slotOccupants, roomSlots));
 	let canStartMatch = $derived(teamActiveCounts.west > 0 && teamActiveCounts.east > 0);
 	let activeSlotCount = $derived(teamActiveCounts.west + teamActiveCounts.east);
 	let bannedRacesList = $derived(
@@ -345,7 +300,7 @@
 				let initialChatLoaded = false;
 				stopChat = onChildAdded(chatQuery, (snap) => {
 					const id = snap.key;
-					const val = snap.val() as Omit<ChatMessage, 'id'> | null;
+					const val = snap.val() as Omit<OnlineChatMessage, 'id'> | null;
 					if (!id || !val || seenMessageIds.has(id)) return;
 					seenMessageIds.add(id);
 					messages = [...messages, { id, ...val }]
@@ -755,123 +710,6 @@
 	}
 </script>
 
-{#snippet roomChatBody(maxH: string, inputCls: string)}
-	{#if isPlaying && isLocalSpectator}
-		<div
-			class="px-2 py-1 rounded bg-sky-950/60 border border-sky-500/35 text-[10px] text-sky-200 font-semibold"
-			data-testid="spectator-chat-notice"
-		>
-			{t('online.spectator.chatOnlyNotice')}
-		</div>
-	{/if}
-	<div class="{maxH} overflow-y-auto space-y-1 text-xs">
-		{#if visibleMessages.length === 0}
-			<div class="text-slate-500 italic">{t('online.hud.noMessages')}</div>
-		{:else}
-			{#each visibleMessages as msg (msg.id)}
-				{#if msg.kind === 'system'}
-					<div class="text-[11px] italic text-sky-300/90">{msg.text}</div>
-				{:else}
-					{@const canAct = Boolean(localUid && msg.senderUid !== localUid)}
-					<div class="flex items-start justify-between gap-1 break-words group">
-						<div class="min-w-0">
-							{#if canAct}
-								<button
-									type="button"
-									onclick={() => (inspectMemberUid = msg.senderUid)}
-									class="font-bold text-amber-300 hover:underline cursor-pointer text-left"
-								>
-									{msg.senderName}:
-								</button>
-							{:else}
-								<span class="font-bold text-amber-300">{msg.senderName}:</span>
-							{/if}
-							{#if msg.kind === 'emote'}
-								<span class="text-sm ml-1">{msg.emote ?? msg.text}</span>
-							{:else}
-								<span class="text-slate-200">{chatModeration.sanitizeText(msg.text)}</span>
-							{/if}
-						</div>
-						{#if canAct}
-							<div
-								class="opacity-90 sm:opacity-0 sm:group-hover:opacity-100 flex items-center gap-0.5 shrink-0"
-							>
-								<button
-									type="button"
-									onclick={() =>
-										(dmPeer = {
-											uid: msg.senderUid,
-											name: msg.senderName,
-											avatar: msg.senderAvatar
-										})}
-									class="p-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-sky-300 cursor-pointer"
-									title={t('chat.openDm')}
-									aria-label={t('chat.openDm')}
-								>
-									<UiIcon name="messageSquare" class="w-3 h-3" />
-								</button>
-								<button
-									type="button"
-									onclick={() => chatModeration.toggleMute(msg.senderUid)}
-									class="p-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-rose-300 cursor-pointer"
-									title={t('chat.muteUser')}
-									aria-label={t('chat.muteUser')}
-								>
-									<UiIcon name="volumeX" class="w-3 h-3" />
-								</button>
-							</div>
-						{/if}
-					</div>
-				{/if}
-			{/each}
-		{/if}
-	</div>
-	{#if chatModeration.mutedUids.length > 0}
-		<div
-			class="flex items-center justify-between px-2 py-1 rounded bg-slate-950/70 text-[10px] text-slate-400"
-		>
-			<span>{t('chat.mutedCount', { count: chatModeration.mutedUids.length })}</span>
-			<button
-				type="button"
-				onclick={() => {
-					for (const id of [...chatModeration.mutedUids]) chatModeration.toggleMute(id);
-				}}
-				class="text-sky-300 hover:underline flex items-center gap-1 cursor-pointer"
-			>
-				<UiIcon name="volume2" class="w-3 h-3" />
-				<span>{t('chat.unmuteAll')}</span>
-			</button>
-		</div>
-	{/if}
-	<div class="flex flex-wrap gap-1">
-		{#each QUICK_EMOTES as em (em)}
-			<button
-				type="button"
-				onclick={() => void sendRoomEmote(em)}
-				class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] cursor-pointer"
-			>
-				{em}
-			</button>
-		{/each}
-	</div>
-	<form onsubmit={sendChat} class="flex gap-1.5">
-		<input
-			type="text"
-			bind:value={chatInput}
-			maxlength="200"
-			placeholder={t('online.hud.chatPlaceholder')}
-			class="flex-1 px-2.5 py-1.5 rounded-lg border text-xs text-white focus:outline-none focus:border-sky-500 {inputCls}"
-		/>
-		<button
-			type="submit"
-			class="min-h-[34px] px-2.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold cursor-pointer flex items-center justify-center"
-			aria-label={t('online.hud.sendChat')}
-		>
-			<UiIcon name="send" class="w-3.5 h-3.5" />
-		</button>
-	</form>
-{/snippet}
-
 {#if isLobby && !roomError}
 	<div
 		class="fixed inset-0 z-40 flex items-center justify-center bg-[#05070c]/85 backdrop-blur-md p-2 sm:p-4 select-none"
@@ -1072,7 +910,19 @@
 				<div
 					class="mb-3 rounded-[10px] bg-[#0b0f18] border border-sky-500/40 p-2.5 space-y-2 shadow-inner"
 				>
-					{@render roomChatBody('max-h-32 pr-1', 'bg-[#141a26] border-slate-700')}
+					<OnlineRoomChatBox
+						maxH="max-h-32 pr-1"
+						inputCls="bg-[#141a26] border-slate-700"
+						{isPlaying}
+						{isLocalSpectator}
+						{localUid}
+						{visibleMessages}
+						bind:chatInput
+						onInspectMember={(uid) => (inspectMemberUid = uid)}
+						onOpenDm={(peer) => (dmPeer = peer)}
+						onSendEmote={sendRoomEmote}
+						onSendChat={sendChat}
+					/>
 				</div>
 			{/if}
 
@@ -1475,79 +1325,18 @@
 
 			<!-- Lobby Spectators Strip -->
 			{#if spectatorMode !== 'none' || spectatorsList.length > 0}
-				<div
-					data-testid="lobby-spectators-panel"
-					class="mb-4 px-3 py-2.5 rounded-[10px] border border-sky-500/25 bg-[#0b101b]/90 flex flex-wrap items-center justify-between gap-2 text-xs"
-				>
-					<div class="flex flex-wrap items-center gap-2 min-w-0">
-						<span class="font-bold text-sky-300 flex items-center gap-1.5 shrink-0">
-							<UiIcon name="eye" class="w-3.5 h-3.5" />
-							<span>
-								{t('online.hud.spectatorsTitle', {
-									count: spectatorsList.length,
-									max: MAX_ROOM_SPECTATORS
-								})}
-							</span>
-						</span>
-						{#if spectatorsList.length === 0}
-							<span class="text-slate-500 italic">{t('online.hud.noSpectators')}</span>
-						{:else}
-							{#each spectatorsList as spec (spec.uid)}
-								<div
-									class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-[#151c2c] border {spec.uid ===
-									roomInfo?.hostUid
-										? 'border-amber-500/60 text-amber-100'
-										: 'border-slate-700 text-slate-200'}"
-								>
-									<Avatar
-										avatar={resolvedAvatars.get(spec.uid) ?? spec.avatar}
-										size={18}
-										showDefault
-									/>
-									<span class="font-semibold truncate max-w-[120px]">{spec.name}</span>
-									{#if spec.uid === roomInfo?.hostUid}
-										<UiIcon name="crown" class="w-3 h-3 text-amber-400 shrink-0" />
-									{/if}
-									{#if spec.country}
-										<Flag code={spec.country} />
-									{/if}
-									{#if isEffectiveHost && spec.uid !== localUid}
-										<button
-											type="button"
-											onclick={() => void handleHostKickPlayer(spec.uid)}
-											class="text-rose-400 hover:text-rose-200 ml-0.5 cursor-pointer"
-											title={t('online.hud.kickPlayer')}
-											aria-label={t('online.hud.kickPlayer')}
-										>
-											✕
-										</button>
-									{/if}
-								</div>
-							{/each}
-						{/if}
-					</div>
-					<div class="flex items-center gap-2 shrink-0">
-						{#if canSwitchToSpectator}
-							<button
-								type="button"
-								data-testid="lobby-sit-spectator-btn"
-								onclick={handleToggleSpectatorRole}
-								class="px-2.5 py-1 rounded-[6px] bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/60 text-[11px] font-bold text-sky-200 cursor-pointer transition"
-							>
-								{t('online.hud.sitHere')}
-							</button>
-						{:else if isLocalSpectator && canSwitchToPlayer}
-							<button
-								type="button"
-								data-testid="lobby-spectators-become-player-btn"
-								onclick={handleToggleSpectatorRole}
-								class="px-2.5 py-1 rounded-[6px] bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-[11px] font-bold text-amber-200 cursor-pointer transition"
-							>
-								{t('online.hud.becomePlayer')}
-							</button>
-						{/if}
-					</div>
-				</div>
+				<OnlineSpectatorsPanel
+					{spectatorsList}
+					{resolvedAvatars}
+					hostUid={roomInfo?.hostUid}
+					{localUid}
+					{isEffectiveHost}
+					{canSwitchToSpectator}
+					{isLocalSpectator}
+					{canSwitchToPlayer}
+					onKick={handleHostKickPlayer}
+					onToggleSpectatorRole={handleToggleSpectatorRole}
+				/>
 			{/if}
 
 			{#if !canStartMatch && isEffectiveHost}
@@ -1633,88 +1422,26 @@
 	{/if}
 {/if}
 
-<div
-	class="fixed top-0 right-2.5 sm:right-3 z-30 flex flex-col items-end gap-2 pointer-events-none"
->
-	<div
-		class="pointer-events-auto flex items-center gap-2 px-2.5 py-1.5 rounded-b-xl rounded-t-none bg-[#131722]/95 backdrop-blur-md border-b-2 border-x-2 border-t-0 border-[#544738] shadow-2xl text-xs text-slate-200"
-		data-testid="online-room-hud-pill"
-	>
-		{#if isPlaying && members.length > 0}
-			<div
-				class="hidden sm:flex items-center -space-x-1 mr-0.5"
-				data-testid="battle-member-avatars"
-			>
-				{#each members.filter((m) => m.role === 'player').slice(0, 6) as m (m.uid)}
-					<span title="{m.name} ({m.team ?? 'west'})" class="rounded-md ring-1 ring-slate-900">
-						<Avatar avatar={resolvedAvatars.get(m.uid) ?? m.avatar} size={20} showDefault />
-					</span>
-				{/each}
-			</div>
-		{/if}
-		<span class="font-mono font-bold text-amber-300">{roomCode}</span>
-		{#if peerOnlineCount > 0}
-			<UiIcon name="wifi" class="w-3.5 h-3.5 text-emerald-400" />
-		{:else}
-			<UiIcon name="wifiOff" class="w-3.5 h-3.5 text-slate-400" />
-		{/if}
-		<span class="whitespace-nowrap">
-			{isPlaying
-				? t('online.hud.inBattle', { count: members.length })
-				: t('online.hud.lobbyStatus')}
-		</span>
-		<button
-			type="button"
-			onclick={() => (chatOpen = !chatOpen)}
-			class="relative w-9 h-9 [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] rounded-lg bg-[#181d28] hover:bg-[#242c3d] border border-[#3b3226] hover:border-amber-500/70 text-sky-300 cursor-pointer flex items-center justify-center transition-colors"
-			aria-label={t('online.hud.roomChatLabel')}
-		>
-			<UiIcon name="messageSquare" class="w-4 h-4" />
-			{#if unreadChatCount > 0}
-				<span
-					class="absolute top-1 right-1 px-1 rounded-full bg-amber-500 text-slate-950 text-[9px] font-black leading-tight"
-				>
-					{unreadChatCount}
-				</span>
-			{/if}
-		</button>
-		<button
-			type="button"
-			onclick={handleLeaveRoom}
-			class="w-9 h-9 [@media(pointer:coarse)]:min-h-[44px] [@media(pointer:coarse)]:min-w-[44px] rounded-lg bg-[#181d28] hover:bg-rose-900/60 border border-[#3b3226] hover:border-rose-500/60 text-slate-400 hover:text-rose-200 cursor-pointer flex items-center justify-center transition-colors"
-			aria-label={t('online.hud.leaveRoom')}
-		>
-			<UiIcon name="logOut" class="w-4 h-4" />
-		</button>
-	</div>
-
-	{#if roomError}
-		<div
-			role="alert"
-			class="pointer-events-auto px-3 py-2 rounded-lg bg-rose-950/95 border border-rose-500/60 text-xs text-rose-200"
-		>
-			{roomError}
-		</div>
-	{/if}
-
-	{#if floatingEmote}
-		<div
-			class="pointer-events-auto px-3 py-1.5 rounded-xl bg-slate-900/95 border border-amber-400/60 shadow-xl text-xs flex items-center gap-2 animate-bounce"
-			data-testid="floating-emote-bubble"
-		>
-			<span class="font-bold text-amber-300">{floatingEmote.senderName}:</span>
-			<span class="text-base leading-none">{floatingEmote.emote}</span>
-		</div>
-	{/if}
-
-	{#if chatOpen}
-		<div
-			class="pointer-events-auto w-72 rounded-xl bg-slate-900/95 border border-slate-700 shadow-2xl p-3 flex flex-col gap-2"
-		>
-			{@render roomChatBody('max-h-40', 'bg-slate-800 border-slate-600')}
-		</div>
-	{/if}
-</div>
+<OnlineHudPill
+	{roomCode}
+	{isPlaying}
+	{members}
+	{resolvedAvatars}
+	{peerOnlineCount}
+	bind:chatOpen
+	bind:chatInput
+	{unreadChatCount}
+	{roomError}
+	{floatingEmote}
+	{isLocalSpectator}
+	{localUid}
+	{visibleMessages}
+	onLeaveRoom={handleLeaveRoom}
+	onInspectMember={(uid) => (inspectMemberUid = uid)}
+	onOpenDm={(peer) => (dmPeer = peer)}
+	onSendEmote={sendRoomEmote}
+	onSendChat={sendChat}
+/>
 
 {#if dmPeer && localUid}
 	<DmDrawer

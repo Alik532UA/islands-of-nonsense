@@ -22,23 +22,26 @@ src/
 ├── csp-hash.test.ts             # Перевірка хешів інлайн-скриптів CSP
 ├── lib/
 │   ├── assets/                  # SVG-іконки та статичні фавікони
-│   ├── components/              # Svelte 5 UI-компоненти (BattleArena, TopBar, BottomBar, Modals, online/*)
+│   ├── components/              # Svelte 5 UI-компоненти (BattleArena, ArenaTouchToolbar, online/{OnlineRoomHUD, OnlineRoomChatBox, OnlineSpectatorsPanel, OnlineHudPill})
 │   ├── config/                  # Конфігурація гри, аватарів, досягнень та щоденних викликів
 │   ├── controllers/             # Svelte 5 контролери (ідентичність гравця, тости)
 │   ├── data/                    # JSON-дані юнітів, будівель, рас з WC3
 │   ├── debug/                   # Режим відлагодження та монітор FPS
-│   ├── engine/                  # Чистий рушій симуляції (Simulation, BotAI, SpatialGrid, ReplaySerializer)
+│   ├── engine/                  # Чистий рушій симуляції Castle Fight (Simulation, BotAI, SpatialGrid, ReplaySerializer)
 │   ├── errors/                  # Доменні класи помилок
 │   ├── i18n/                    # Двомовна система перекладів (uk, en)
+│   ├── ltd/                     # Другий режим Legion TD X20 (рушій, рендерер, синхронізація, UI, аудіо)
 │   ├── net/                     # Мережевий шар Firebase RTDB (MatchSync, rtdbRoom, lobby, seek, presence)
 │   ├── pwa/                     # Логіка PWA та оновлення service worker
-│   ├── renderer/                # PixiJS рендерер арени (ArenaRenderer)
+│   ├── renderer/                # PixiJS рендерер арени (ArenaRenderer, ArenaCameraController, arenaSelectionHitTest)
 │   ├── services/                # Ізольовані сервіси (Safe Storage facade, Audio, Settings, LogService)
 │   ├── ui/                      # Допоміжні UI-утиліти
 │   └── utils/                   # Загальні утиліти (QR, focusTrap, netProblem, roomAvatars)
 └── routes/
-    ├── +layout.svelte           # Головний лейаут
-    ├── +page.svelte             # Головний екран гри, реактивні зв'язки та хоткеї
+    ├── +layout.svelte           # Головний лейаут та <svelte:boundary>
+    ├── +page.svelte             # Головне меню та вхід у режими
+    ├── play/                    # Сторінки соло-матчів (/play, /play/battle, /play/legion)
+    ├── online/                  # Лобі та матчмейкінг (/online)
     └── layout.css               # Стилі Tailwind CSS v4
 ```
 
@@ -83,9 +86,12 @@ npm run check
 # 2. Перевірка лінтером та форматуванням
 npm run lint
 
-# 3. Запуск усіх автоматичних тестів (симуляція, сітка, командири, безпека, структура)
-npm run test
+# 3. Запуск усіх юніт-тестів (симуляція, LTD, мережа, безпека, структура)
+npm run test:unit
 
-# 4. Перевірка збірки проекту
-npm run check:build
+# 4. Перевірка правил Firebase RTDB на емуляторі
+npm run check:rules
+
+# 5. Перевірка збірки та бюджету бандлу
+npm run check:build && npm run check:bundle
 ```

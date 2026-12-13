@@ -98,8 +98,8 @@
 - **Дано (Given)**: Гравець у бою на арені з активним `ArenaRenderer`.
 - **Коли (When)**: Користувач крутить колесо миші, утримує клавіші панорамування, веде курсор до краю екрана або змінює розмір вікна браузера.
 - **Тоді (Then)**: Камера плавно масштабується та ковзає без дискретних стрибків, edge-pan не дає хибних спрацювань над кнопками меню, в'юпорт перемальовується без обрізання, а за межами островів видно океан.
-- **Реалізація**: `src/lib/renderer/ArenaRenderer.ts`, `src/lib/renderer/cameraPan.ts`, `src/lib/components/BattleArena.svelte`
-- **Верифікація**: `src/lib/renderer/cameraPan.test.ts`
+- **Реалізація**: `src/lib/renderer/ArenaRenderer.ts`, `src/lib/renderer/ArenaCameraController.ts`, `src/lib/renderer/cameraPan.ts`, `src/lib/components/BattleArena.svelte`
+- **Верифікація**: `src/lib/renderer/cameraPan.test.ts`, `src/lib/renderer/ArenaCameraController.test.ts`
 
 ---
 
@@ -182,8 +182,8 @@
 - **Дано (Given)**: Гравець перебуває на арені бою.
 - **Коли (When)**: Натискає ПКМ по острову з активним робітником, або виділяє рамкою/кліком ЛКМ робітника, мобів чи ворожого юніта.
 - **Тоді (Then)**: ПКМ спрямовує робітника до точки, рамка пріоритетно виділяє власного керованого робітника або бойових юнітів, а клік по ворогу відкриває його характеристики лише для перегляду.
-- **Реалізація**: `src/lib/components/BattleArena.svelte`, `src/lib/renderer/boxSelection.ts`
-- **Верифікація**: `src/lib/renderer/boxSelection.test.ts`
+- **Реалізація**: `src/lib/components/BattleArena.svelte`, `src/lib/renderer/boxSelection.ts`, `src/lib/renderer/arenaSelectionHitTest.ts`
+- **Верифікація**: `src/lib/renderer/boxSelection.test.ts`, `src/lib/renderer/arenaSelectionHitTest.test.ts`
 
 ### [AC-WORKER-9] Телепорт (Blink) робітника на власному острові (`F`)
 
@@ -586,8 +586,8 @@
 - **Дано (Given)**: Хост створює кімнату та налаштовує команди/кольори, а гравці приєднуються за кодом і претендують на кольори.
 - **Коли (When)**: Учасники змінюють слоти/кольори й хост запускає матч.
 - **Тоді (Then)**: Склад команд, боти в `bot`-слотах і підсумкові 14 унікальних кольорів точно переносяться у матч без підміни команд, а лотерея детерміновано віддає пріоритет першому претенденту.
-- **Реалізація**: `src/lib/net/rtdbRoom.ts`, `src/lib/net/colorLottery.ts`, `src/lib/net/onlineMatchSetup.ts`, `src/lib/components/online/CreateWindow.svelte`
-- **Верифікація**: `src/lib/net/rtdbRoom.test.ts`, `src/lib/net/roomCode.test.ts`, `src/lib/net/roomBeat.test.ts`, `src/lib/net/colorLottery.test.ts`, `src/lib/engine/largeTeamsAndSlots.test.ts`, `src/lib/utils/qrSvg.test.ts`, `src/lib/utils/roomAvatars.test.ts`, `tests/online-lobby.spec.ts`
+- **Реалізація**: `src/lib/net/rtdbRoom.ts`, `src/lib/net/colorLottery.ts`, `src/lib/net/onlineMatchSetup.ts`, `src/lib/components/online/CreateWindow.svelte`, `src/lib/components/online/onlineLobbyHelpers.ts`
+- **Верифікація**: `src/lib/net/rtdbRoom.test.ts`, `src/lib/net/roomCode.test.ts`, `src/lib/net/roomBeat.test.ts`, `src/lib/net/colorLottery.test.ts`, `src/lib/engine/largeTeamsAndSlots.test.ts`, `src/lib/utils/qrSvg.test.ts`, `src/lib/utils/roomAvatars.test.ts`, `src/lib/components/online/onlineLobbyHelpers.test.ts`, `tests/online-lobby.spec.ts`
 
 ### [AC-ONLINE-2] Детермінований Lockstep / MatchSync без розсинхронізації
 

@@ -26,9 +26,9 @@
 	import DesyncRecoveryModal from '$lib/components/DesyncRecoveryModal.svelte';
 	import ArenaStatusBanners from '$lib/components/ArenaStatusBanners.svelte';
 	import ArenaQuickDocks from '$lib/components/ArenaQuickDocks.svelte';
+	import ArenaTouchToolbar from '$lib/components/ArenaTouchToolbar.svelte';
 	import ArenaModals from '$lib/components/ArenaModals.svelte';
 	import { battleAnnouncer } from '$lib/services/battleAnnouncer.svelte';
-	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	import { storage } from '$lib/services/storage';
 	import { createKeySequence, listenForSequences } from '$lib/debug/keySequence';
 	import { handleArenaKeyDown, handleArenaKeyUp } from '$lib/hotkeys/arenaHotkeys';
@@ -1743,61 +1743,21 @@
 	</div>
 
 	{#snippet touchControls()}
-		<!-- Viewport & Help Controls under minimap (WCAG 44px touch target) -->
-		<div
-			class="flex items-center gap-1.5 select-none touch-manipulation"
-			data-testid="arena-touch-controls"
-		>
-			<button
-				type="button"
-				onclick={() => {
-					const nz = Math.min(1.5, zoom + 0.15);
-					renderer?.setCamera(cameraX, cameraY, nz);
-				}}
-				class="min-w-[44px] min-h-[44px] rounded-lg bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
-				title={t('arena.zoomInTitle')}
-				aria-label={t('arena.zoomInAria')}
-				data-testid="arena-zoom-in"
-			>
-				<UiIcon name="zoomIn" class="w-4 h-4" />
-			</button>
-			<button
-				type="button"
-				onclick={() => {
-					const nz = Math.max(0.4, zoom - 0.15);
-					renderer?.setCamera(cameraX, cameraY, nz);
-				}}
-				class="min-w-[44px] min-h-[44px] rounded-lg bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
-				title={t('arena.zoomOutTitle')}
-				aria-label={t('arena.zoomOutAria')}
-				data-testid="arena-zoom-out"
-			>
-				<UiIcon name="zoomOut" class="w-4 h-4" />
-			</button>
-			<button
-				type="button"
-				onclick={() => {
-					const activeCastle = sim.castles[controlledPlayer.team];
-					renderer?.setCamera(activeCastle.x, activeCastle.y);
-				}}
-				class="min-w-[44px] min-h-[44px] rounded-lg bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
-				title={t('arena.centerCastle')}
-				aria-label={t('arena.centerCastle')}
-				data-testid="arena-center-base"
-			>
-				<UiIcon name="compass" class="w-4 h-4" />
-			</button>
-			<button
-				type="button"
-				onclick={() => (isHelpOpen = true)}
-				class="min-w-[44px] min-h-[44px] rounded-lg bg-[#2a241b] hover:bg-[#3d3427] border border-[#78654c] text-[#d4af37] flex items-center justify-center shadow transition active:scale-95 cursor-pointer touch-manipulation"
-				title={t('arena.hotkeysTitle')}
-				aria-label={t('arena.hotkeysAria')}
-				data-testid="arena-help-btn"
-			>
-				<UiIcon name="helpCircle" class="w-4 h-4" />
-			</button>
-		</div>
+		<ArenaTouchToolbar
+			onZoomIn={() => {
+				const nz = Math.min(1.5, zoom + 0.15);
+				renderer?.setCamera(cameraX, cameraY, nz);
+			}}
+			onZoomOut={() => {
+				const nz = Math.max(0.4, zoom - 0.15);
+				renderer?.setCamera(cameraX, cameraY, nz);
+			}}
+			onCenterBase={() => {
+				const activeCastle = sim.castles[controlledPlayer.team];
+				renderer?.setCamera(activeCastle.x, activeCastle.y);
+			}}
+			onOpenHelp={() => (isHelpOpen = true)}
+		/>
 	{/snippet}
 
 	<ArenaModals

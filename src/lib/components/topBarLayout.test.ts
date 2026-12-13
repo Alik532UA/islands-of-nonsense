@@ -168,9 +168,14 @@ describe('TopBar Layout & Spacing Invariants (UI/UX)', () => {
 
 		const arenaPath = path.resolve(process.cwd(), 'src/lib/components/BattleArena.svelte');
 		const arenaContent = fs.readFileSync(arenaPath, 'utf-8');
-		expect(arenaContent).toContain('data-testid="arena-touch-controls"');
-		expect(arenaContent).toContain('min-w-[44px] min-h-[44px]');
-		expect(arenaContent).toContain('touch-manipulation');
+		const toolbarContent = fs.readFileSync(
+			path.resolve(process.cwd(), 'src/lib/components/ArenaTouchToolbar.svelte'),
+			'utf-8'
+		);
+		expect(arenaContent).toContain('<ArenaTouchToolbar');
+		expect(toolbarContent).toContain('data-testid="arena-touch-controls"');
+		expect(toolbarContent).toContain('min-w-[44px] min-h-[44px]');
+		expect(toolbarContent).toContain('touch-manipulation');
 	});
 
 	it('supports onBeforeLeave hook to protect against accidental exits', () => {
