@@ -130,6 +130,10 @@ assertRule(
 	rules.lobby?.$gameId?.$code?.players?.['.validate']?.includes('<= 14'),
 	'Lobby players count must be bounded <= 14'
 );
+assertRule(
+	rules.lobby?.$gameId?.$code?.aliveAt?.['.validate']?.includes('now - 60000'),
+	'Lobby aliveAt heartbeat must enforce server timestamp window'
+);
 
 // 6. Presence & Chat validation
 const presence = rules.rooms?.$code?.presence?.$uid || {};

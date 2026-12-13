@@ -26,7 +26,7 @@ import {
 	type RawInfo
 } from './roomShape';
 import { pickFirstAvailableSeat, pickNextTeamSlot } from './onlineMatchSetup';
-import { GAME_ID } from './lobby';
+import { GAME_ID, updateLobbyMatchState } from './lobby';
 
 export interface NewRoomOptions {
 	gameId: string;
@@ -162,6 +162,7 @@ interface SharedRoomChannel {
 	inFlightSeqs: Set<number>;
 	confirmSeq: (seq: number) => void;
 	rejectSeq: (seq: number) => void;
+	isListed: () => boolean;
 	mergeServerMoves: (rawMoves: Record<string, Move> | null) => Move[];
 	subscribe: (sub: RoomSubscriber) => () => void;
 }
@@ -206,6 +207,9 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 		},
 		rejectSeq(seq: number) {
 			channel.inFlightSeqs.delete(seq);
+		},
+		isListed() {
+			return Boolean(info?.listed && (info.status === 'lobby' || info.status === 'playing'));
 		},
 		mergeServerMoves(rawMoves: Record<string, Move> | null) {
 			if (rawMoves) {
@@ -800,7 +804,11 @@ export async function roomTransport(code: string): Promise<RoomTransport> {
 		},
 
 		async touch() {
-			await update(ref(db, `rooms/${code}/info`), { aliveAt: serverTimestamp() });
+			const stamp = serverTimestamp();
+			await update(ref(db, `rooms/${code}/info`), { aliveAt: stamp });
+			if (channel.isListed()) {
+				await updateLobbyMatchState(db, code, { aliveAt: stamp }).catch(() => {});
+			}
 		},
 
 		async setAutoStart(on: boolean) {

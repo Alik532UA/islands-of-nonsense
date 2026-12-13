@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === 'fa2f24479039'"
+				".read": "auth != null && $v === 'f61c6995c04b'"
 			}
 		},
 		"rooms": {
@@ -433,6 +433,9 @@
 					},
 					"createdAt": {
 						".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : newData.val() <= now && newData.val() > now - 10000)"
+					},
+					"aliveAt": {
+						".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 60000"
 					},
 					"$other": {
 						".validate": false

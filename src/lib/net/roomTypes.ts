@@ -216,4 +216,5 @@ export interface LobbyRoom {
 	spectatorMode?: SpectatorMode;
 	modeId: string;
 	createdAt: number;
+	aliveAt?: number;
 }

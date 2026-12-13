@@ -11,7 +11,10 @@ import { RULES_VERSION, RULES_STAMP } from './rulesVersion';
 export const GAME_ID = 'castlefight';
 export { RULES_VERSION, RULES_STAMP };
 
-export type LobbyPublishInput = Omit<LobbyRoom, 'createdAt'> & { createdAt?: number };
+export type LobbyPublishInput = Omit<LobbyRoom, 'createdAt' | 'aliveAt'> & {
+	createdAt?: number;
+	aliveAt?: number;
+};
 
 /**
  * Publish an open room to RTDB lobby feed using serverTimestamp().
@@ -35,7 +38,8 @@ export async function publishToLobby(db: Database, room: LobbyPublishInput): Pro
 		status: room.status === 'playing' ? 'playing' : 'lobby',
 		spectatorMode: normalizeSpectatorMode(room.spectatorMode),
 		modeId: room.modeId,
-		createdAt: serverTimestamp()
+		createdAt: serverTimestamp(),
+		aliveAt: serverTimestamp()
 	};
 
 	await set(lobbyRef, payload);
@@ -72,6 +76,7 @@ export async function updateLobbyMatchState(
 		status?: Extract<RoomStatus, 'lobby' | 'playing'>;
 		spectatorMode?: SpectatorMode;
 		modeId?: string;
+		aliveAt?: number | object;
 	}
 ): Promise<void> {
 	const { ref, update } = await import('firebase/database');
@@ -107,8 +112,10 @@ export function isLiveRoomInfo(
 
 export function isCompatibleLobbyRoom(room: LobbyRoom, now: number = Date.now()): boolean {
 	if (!room) return false;
-	const age = typeof room.createdAt === 'number' ? now - room.createdAt : 0;
-	if (age > LOBBY_STALE_MS) return false;
+	const hasAlive = typeof room.aliveAt === 'number' && room.aliveAt > 0;
+	const lastSeen = hasAlive ? (room.aliveAt as number) : (room.createdAt ?? 0);
+	const staleLimit = hasAlive ? ROOM_HEARTBEAT_STALE_MS : LOBBY_STALE_MS;
+	if (lastSeen > 0 && now - lastSeen > staleLimit) return false;
 	if (typeof room.rulesVersion === 'number' && room.rulesVersion !== RULES_VERSION) return false;
 	const specMode = normalizeSpectatorMode(room.spectatorMode);
 	const canSpec = (room.spectators ?? 0) < MAX_ROOM_SPECTATORS;

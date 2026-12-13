@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildSeekTicket, seekMatch } from './seek';
-import { isCompatibleLobbyRoom, RULES_VERSION } from './lobby';
+import { isCompatibleLobbyRoom, ROOM_HEARTBEAT_STALE_MS, RULES_VERSION } from './lobby';
 import type { Database } from 'firebase/database';
 
 describe('seek matchmaking & RTDB schema compliance', () => {
@@ -80,6 +80,44 @@ describe('seek matchmaking & RTDB schema compliance', () => {
 					maxPlayers: 2,
 					modeId: 'standard',
 					createdAt: now - 1000
+				},
+				now
+			)
+		).toBe(false);
+	});
+
+	it('validates lobby room heartbeat staleness via aliveAt when present', () => {
+		const now = Date.now();
+		expect(
+			isCompatibleLobbyRoom(
+				{
+					code: 'BEAT1',
+					hostUid: 'u1',
+					hostName: 'Host',
+					gameId: 'castlefight',
+					rulesVersion: RULES_VERSION,
+					players: 1,
+					maxPlayers: 2,
+					modeId: 'standard',
+					createdAt: now - 10_000,
+					aliveAt: now - 5_000
+				},
+				now
+			)
+		).toBe(true);
+		expect(
+			isCompatibleLobbyRoom(
+				{
+					code: 'BEAT2',
+					hostUid: 'u1',
+					hostName: 'Host',
+					gameId: 'castlefight',
+					rulesVersion: RULES_VERSION,
+					players: 1,
+					maxPlayers: 2,
+					modeId: 'standard',
+					createdAt: now - (ROOM_HEARTBEAT_STALE_MS + 10_000),
+					aliveAt: now - (ROOM_HEARTBEAT_STALE_MS + 1_000)
 				},
 				now
 			)

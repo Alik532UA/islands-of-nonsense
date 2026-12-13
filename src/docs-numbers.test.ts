@@ -10,9 +10,9 @@ import { resolve } from 'node:path';
 describe('Docs Numbers & Facts Consistency (AI-AGENT-PITFALLS-v10)', () => {
 	const root = process.cwd();
 
-	it('PROJECT-CONTEXT.md точно відображає кількість перевірок check-rules (48)', () => {
+	it('PROJECT-CONTEXT.md точно відображає кількість перевірок check-rules (49)', () => {
 		const context = readFileSync(resolve(root, 'PROJECT-CONTEXT.md'), 'utf-8');
-		expect(context).toContain('48 інваріантів у гейті `check:rules`');
+		expect(context).toContain('49 інваріантів у гейті `check:rules`');
 	});
 
 	it('PROJECT-CONTEXT.md фіксує 12 вузлів зі строгою схемою $other: false', () => {
