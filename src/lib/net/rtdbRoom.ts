@@ -19,6 +19,7 @@ import type {
 } from './roomTypes';
 import {
 	MOVE_SEQ_MAX,
+	advanceContiguousSeq,
 	infoFromDb,
 	membersFromDb,
 	moveKey,
@@ -175,8 +176,17 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 	const existing = sharedChannels.get(channelKey);
 	if (existing) return existing;
 
-	const { get, onChildAdded, onChildChanged, onChildRemoved, onValue, orderByKey, query, ref } =
-		await import('firebase/database');
+	const {
+		get,
+		onChildAdded,
+		onChildChanged,
+		onChildRemoved,
+		onValue,
+		orderByKey,
+		query,
+		ref,
+		startAt
+	} = await import('firebase/database');
 
 	let info: RoomInfo | null = null;
 	let infoLoaded = false;
@@ -184,6 +194,7 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 	let membersLoaded = false;
 	let movesLoaded = false;
 	const movesBySeq = new Map<number, Move>();
+	let contiguousSeq = 0;
 	const subscribers = new Set<RoomSubscriber>();
 	let emitQueued = false;
 	let unsubFns: (() => void)[] = [];
@@ -226,6 +237,7 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 					}
 				}
 				if (added) {
+					contiguousSeq = advanceContiguousSeq(movesBySeq, contiguousSeq);
 					scheduleEmit();
 				}
 			}
@@ -325,7 +337,9 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 			gapHealTimer = setTimeout(() => {
 				gapHealTimer = null;
 				if (disposed) return;
-				void get(movesRef)
+				const fromSeq = Math.max(1, contiguousSeq + 1);
+				const gapQuery = query(movesRef, orderByKey(), startAt(moveKey(fromSeq)));
+				void get(gapQuery)
 					.then((snap) => {
 						channel.mergeServerMoves((snap.val() as Record<string, Move> | null) ?? null);
 					})
@@ -339,6 +353,7 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 			if (!Number.isInteger(seq) || !val) return;
 			const move: Move = { ...val, seq };
 			movesBySeq.set(seq, move);
+			contiguousSeq = advanceContiguousSeq(movesBySeq, contiguousSeq);
 			if (!channel.inFlightSeqs.has(seq)) {
 				if (seq > channel.highestSeq) {
 					channel.highestSeq = seq;
@@ -367,6 +382,7 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 			// Reset sequence high-water mark when room clears moves on round/match start
 			if (movesBySeq.size === 0) {
 				channel.highestSeq = 0;
+				contiguousSeq = 0;
 			}
 			scheduleEmit();
 		});

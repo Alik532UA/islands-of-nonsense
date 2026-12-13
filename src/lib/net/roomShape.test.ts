@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
 	moveKey,
+	advanceContiguousSeq,
 	rosterToRecord,
 	rosterFromRecord,
 	membersFromDb,
@@ -14,6 +15,18 @@ describe('roomShape', () => {
 		expect(moveKey(42)).toBe('000042');
 		expect(moveKey(9999)).toBe('009999');
 		expect(moveKey(999999)).toBe('999999');
+	});
+
+	it('advances contiguous sequence only across unbroken moves', () => {
+		const map = new Map<number, unknown>([
+			[1, {}],
+			[2, {}],
+			[4, {}],
+			[5, {}]
+		]);
+		expect(advanceContiguousSeq(map, 0)).toBe(2);
+		map.set(3, {});
+		expect(advanceContiguousSeq(map, 2)).toBe(5);
 	});
 
 	it('converts roster to record and back preserving seat order', () => {

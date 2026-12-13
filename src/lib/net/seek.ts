@@ -33,6 +33,7 @@ export interface SeekDeps {
 
 export interface SeekOptions {
 	format?: SeekFormat;
+	gameId?: string;
 }
 
 const SEEK_WINDOW_MS = 20_000;
@@ -94,6 +95,7 @@ export async function seekMatch(
 	options: SeekOptions = {}
 ): Promise<SeekResult> {
 	const format: SeekFormat = options.format ?? '1v1';
+	const targetGameId = options.gameId || GAME_ID;
 	const teamSize = teamSizeForSeekFormat(format);
 	const dbModule = await import('firebase/database');
 	const {
@@ -117,7 +119,11 @@ export async function seekMatch(
 
 	if (signal?.aborted) throw new Error('Search cancelled');
 
-	const lobbyRef = query(ref(db, `lobby/${GAME_ID}`), orderByChild('createdAt'), limitToLast(30));
+	const lobbyRef = query(
+		ref(db, `lobby/${targetGameId}`),
+		orderByChild('createdAt'),
+		limitToLast(30)
+	);
 	const lobbySnap = await get(lobbyRef);
 	if (lobbySnap.exists()) {
 		const open = findJoinableLobbyRoom(
@@ -133,15 +139,15 @@ export async function seekMatch(
 				country: player.country,
 				avatar: player.avatar
 			});
-			await doUpdatePlayers(db, open.code, open.players + 1).catch(() => {});
+			await doUpdatePlayers(db, open.code, open.players + 1, targetGameId).catch(() => {});
 			return { code: open.code, isHost: false };
 		}
 	}
 
 	if (signal?.aborted) throw new Error('Search cancelled');
 
-	const queueRef = query(ref(db, `seek/${GAME_ID}`), orderByChild('at'), limitToLast(30));
-	const myTicketRef = ref(db, `seek/${GAME_ID}/${player.uid}`);
+	const queueRef = query(ref(db, `seek/${targetGameId}`), orderByChild('at'), limitToLast(30));
+	const myTicketRef = ref(db, `seek/${targetGameId}/${player.uid}`);
 	await set(myTicketRef, buildSeekTicket(player, serverTimestamp()));
 	const disconnect = onDisconnect(myTicketRef);
 	void disconnect.remove();
@@ -227,7 +233,9 @@ export async function seekMatch(
 					avatar: player.avatar,
 					team: 'east'
 				});
-				await doUpdatePlayers(db, matchRoom.code, matchRoom.players + 1).catch(() => {});
+				await doUpdatePlayers(db, matchRoom.code, matchRoom.players + 1, targetGameId).catch(
+					() => {}
+				);
 				return { code: matchRoom.code, isHost: false };
 			}
 		}
@@ -237,7 +245,7 @@ export async function seekMatch(
 		const seed = Math.floor(Math.random() * 1_000_000);
 		const slots = buildRoomSlots(teamSize, teamSize);
 		const roomCode = await doCreateRoom({
-			gameId: GAME_ID,
+			gameId: targetGameId,
 			rulesVersion: RULES_VERSION,
 			seed,
 			config: {
@@ -261,7 +269,7 @@ export async function seekMatch(
 			hostName: player.name,
 			hostCountry: player.country,
 			hostAvatar: player.avatar,
-			gameId: GAME_ID,
+			gameId: targetGameId,
 			rulesVersion: RULES_VERSION,
 			players: 1,
 			maxPlayers: teamSize * 2,

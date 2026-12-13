@@ -24,6 +24,7 @@
 		removeFromLobby,
 		updateLobbyMatchState,
 		isLiveRoomInfo,
+		needsLobbyLivenessCheck,
 		GAME_ID,
 		RULES_VERSION,
 		RULES_STAMP
@@ -168,12 +169,22 @@
 				let filterSeq = 0;
 				const filterAndSetLobbyRooms = async (candidates: LobbyRoom[]) => {
 					const mySeq = ++filterSeq;
-					const { get, ref } = await import('firebase/database');
 					const now = Date.now();
+					const legacyCandidates = candidates.filter((r) => needsLobbyLivenessCheck(r));
+					let getFn: (typeof import('firebase/database'))['get'] | null = null;
+					let refFn: (typeof import('firebase/database'))['ref'] | null = null;
+					if (legacyCandidates.length > 0) {
+						const dbMod = await import('firebase/database');
+						getFn = dbMod.get;
+						refFn = dbMod.ref;
+					}
 					const checks = await Promise.all(
 						candidates.map(async (r) => {
+							if (!needsLobbyLivenessCheck(r)) {
+								return r;
+							}
 							try {
-								const infoSnap = await get(ref(db, `rooms/${r.code}/info`));
+								const infoSnap = await getFn!(refFn!(db, `rooms/${r.code}/info`));
 								if (!infoSnap.exists()) {
 									if (r.hostUid === uid) {
 										await removeFromLobby(db, r.code).catch(() => {});

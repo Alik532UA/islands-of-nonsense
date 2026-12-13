@@ -25,6 +25,7 @@ describe('roomTransport initial snapshot', () => {
 			ref: (_db: unknown, path: string) => path,
 			query: (path: string) => path,
 			orderByKey: () => ({}),
+			startAt: () => ({}),
 			onValue: (
 				path: string,
 				listener: (snapshot: { exists: () => boolean; val: () => unknown }) => void

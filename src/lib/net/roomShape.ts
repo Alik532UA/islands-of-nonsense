@@ -96,4 +96,18 @@ export function snapshotFromDb(
 
 export const moveKey = (seq: number): string => String(seq).padStart(6, '0');
 
+/**
+ * Advances the highest contiguous move sequence starting from `current` (`1..N`).
+ */
+export function advanceContiguousSeq(
+	movesBySeq: ReadonlyMap<number, unknown>,
+	current: number
+): number {
+	let seq = current;
+	while (movesBySeq.has(seq + 1)) {
+		seq++;
+	}
+	return seq;
+}
+
 export const MOVE_SEQ_MAX = 999_999;

@@ -22,7 +22,8 @@ export type LobbyPublishInput = Omit<LobbyRoom, 'createdAt' | 'aliveAt'> & {
 export async function publishToLobby(db: Database, room: LobbyPublishInput): Promise<() => void> {
 	const dbModule = await import('firebase/database');
 	const { ref, set, onDisconnect, remove, serverTimestamp } = dbModule;
-	const lobbyRef = ref(db, `lobby/${GAME_ID}/${room.code}`);
+	const targetGameId = room.gameId || GAME_ID;
+	const lobbyRef = ref(db, `lobby/${targetGameId}/${room.code}`);
 
 	const payload: Record<string, unknown> = {
 		code: room.code,
@@ -30,7 +31,7 @@ export async function publishToLobby(db: Database, room: LobbyPublishInput): Pro
 		hostName: room.hostName,
 		...(room.hostCountry && room.hostCountry.length === 2 ? { hostCountry: room.hostCountry } : {}),
 		...(room.hostAvatar ? { hostAvatar: room.hostAvatar } : {}),
-		gameId: room.gameId,
+		gameId: targetGameId,
 		rulesVersion: room.rulesVersion,
 		players: room.players,
 		maxPlayers: room.maxPlayers,
@@ -58,9 +59,10 @@ export async function publishToLobby(db: Database, room: LobbyPublishInput): Pro
 export async function updateLobbyPlayers(
 	db: Database,
 	code: string,
-	players: number
+	players: number,
+	gameId: string = GAME_ID
 ): Promise<void> {
-	await updateLobbyMatchState(db, code, { players });
+	await updateLobbyMatchState(db, code, { players }, gameId);
 }
 
 /**
@@ -77,23 +79,36 @@ export async function updateLobbyMatchState(
 		spectatorMode?: SpectatorMode;
 		modeId?: string;
 		aliveAt?: number | object;
-	}
+	},
+	gameId: string = GAME_ID
 ): Promise<void> {
 	const { ref, update } = await import('firebase/database');
-	await update(ref(db, `lobby/${GAME_ID}/${code}`), patch);
+	await update(ref(db, `lobby/${gameId}/${code}`), patch);
 }
 
 /**
  * Remove room from lobby feed upon filling or match start.
  */
-export async function removeFromLobby(db: Database, code: string): Promise<void> {
+export async function removeFromLobby(
+	db: Database,
+	code: string,
+	gameId: string = GAME_ID
+): Promise<void> {
 	const { ref, remove } = await import('firebase/database');
-	const lobbyRef = ref(db, `lobby/${GAME_ID}/${code}`);
+	const lobbyRef = ref(db, `lobby/${gameId}/${code}`);
 	await remove(lobbyRef);
 }
 
 export const LOBBY_STALE_MS = 15 * 60 * 1000;
 export const ROOM_HEARTBEAT_STALE_MS = 3 * 60 * 1000;
+
+/**
+ * Legacy lobby records without `aliveAt` require an info-node heartbeat lookup;
+ * entries carrying `aliveAt` are already filtered by `isCompatibleLobbyRoom` without N+1 reads.
+ */
+export function needsLobbyLivenessCheck(room: Pick<LobbyRoom, 'aliveAt'>): boolean {
+	return typeof room.aliveAt !== 'number' || room.aliveAt <= 0;
+}
 
 export function isLiveRoomInfo(
 	info: {
@@ -128,14 +143,18 @@ export function isCompatibleLobbyRoom(room: LobbyRoom, now: number = Date.now())
 /**
  * Real-time listener for open public lobby rooms.
  */
-export function subscribeLobby(db: Database, onRooms: (rooms: LobbyRoom[]) => void): () => void {
+export function subscribeLobby(
+	db: Database,
+	onRooms: (rooms: LobbyRoom[]) => void,
+	gameId: string = GAME_ID
+): () => void {
 	let cancelled = false;
 	let unsubscribe = () => {};
 
 	void import('firebase/database').then(({ ref, onValue, orderByChild, query, limitToLast }) => {
 		if (cancelled) return;
 		const lobbyQuery = query(
-			ref(db, `lobby/${GAME_ID}`),
+			ref(db, `lobby/${gameId}`),
 			orderByChild('createdAt'),
 			limitToLast(30)
 		);

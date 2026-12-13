@@ -3,7 +3,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { buildSeekTicket, seekMatch } from './seek';
-import { isCompatibleLobbyRoom, ROOM_HEARTBEAT_STALE_MS, RULES_VERSION } from './lobby';
+import {
+	isCompatibleLobbyRoom,
+	needsLobbyLivenessCheck,
+	ROOM_HEARTBEAT_STALE_MS,
+	RULES_VERSION
+} from './lobby';
 import type { Database } from 'firebase/database';
 
 describe('seek matchmaking & RTDB schema compliance', () => {
@@ -128,5 +133,16 @@ describe('seek matchmaking & RTDB schema compliance', () => {
 		const source = readFileSync(resolve(process.cwd(), 'src/lib/net/seek.ts'), 'utf8');
 		expect(source).toContain('onValue(');
 		expect(source).not.toContain('POLL_STEP_MS');
+	});
+
+	it('skips N+1 info lookups when aliveAt heartbeat is present in lobby entries', () => {
+		expect(needsLobbyLivenessCheck({ aliveAt: Date.now() })).toBe(false);
+		expect(needsLobbyLivenessCheck({ aliveAt: undefined })).toBe(true);
+	});
+
+	it('bounds scheduleGapHeal reads using startAt from contiguous sequence in rtdbRoom', () => {
+		const source = readFileSync(resolve(process.cwd(), 'src/lib/net/rtdbRoom.ts'), 'utf8');
+		expect(source).toContain('startAt(moveKey(fromSeq))');
+		expect(source).toContain('advanceContiguousSeq');
 	});
 });
