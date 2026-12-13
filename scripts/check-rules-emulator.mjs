@@ -74,6 +74,7 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'lobby-unbounded-read', allow: false },
 	{ id: 'lobby-oversize-limit-read', allow: false },
 	{ id: 'lobby-host-publish', allow: true },
+	{ id: 'lobby-aliveAt-future-deny', allow: false },
 	{ id: 'lobby-stranger-overwrite', allow: false },
 	{ id: 'seek-bounded-read', allow: true },
 	{ id: 'seek-unbounded-read', allow: false },
@@ -94,7 +95,10 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'leaders-valid-publish', allow: true },
 	{ id: 'myRooms-owner-write', allow: true },
 	{ id: 'myRooms-other-read-deny', allow: false },
-	{ id: 'myRooms-extra-field-deny', allow: false }
+	{ id: 'myRooms-extra-field-deny', allow: false },
+	{ id: 'desyncLogs-root-read-deny', allow: false },
+	{ id: 'desyncLogs-owner-write-read', allow: true },
+	{ id: 'desyncLogs-other-read-deny', allow: false }
 ];
 
 function authBaseUrl() {
@@ -309,6 +313,12 @@ async function runSuite() {
 	};
 	await record('lobby-host-publish', true, () =>
 		rtdbRequest('PUT', '/lobby/islands-of-nonsense/AB12CD', { auth: host.idToken, body: lobbyBody })
+	);
+	await record('lobby-aliveAt-future-deny', false, () =>
+		rtdbRequest('PUT', '/lobby/islands-of-nonsense/AB12CD/aliveAt', {
+			auth: host.idToken,
+			body: Date.now() + 300_000
+		})
 	);
 	await record('lobby-stranger-overwrite', false, () =>
 		rtdbRequest('PUT', '/lobby/islands-of-nonsense/AB12CD', { auth: outsider.idToken, body: null })
@@ -786,6 +796,32 @@ async function runSuite() {
 		rtdbRequest('PUT', `/myRooms/${hostUid}/AB12CD`, {
 			auth: host.idToken,
 			body: { at: { '.sv': 'timestamp' }, admin: true }
+		})
+	);
+
+	// 9. desyncLogs owner-only privacy boundaries
+	await record('desyncLogs-root-read-deny', false, () =>
+		rtdbRequest('GET', '/desyncLogs', { auth: outsider.idToken })
+	);
+	await record('desyncLogs-owner-write-read', true, async () => {
+		const w = await rtdbRequest('PUT', `/desyncLogs/2026-12-13/AB12CD_1000/${hostUid}`, {
+			auth: host.idToken,
+			body: {
+				uid: hostUid,
+				room: 'AB12CD',
+				tick: 120,
+				log: 'checksum mismatch',
+				at: { '.sv': 'timestamp' }
+			}
+		});
+		if (!w.ok) return w;
+		return rtdbRequest('GET', `/desyncLogs/2026-12-13/AB12CD_1000/${hostUid}`, {
+			auth: host.idToken
+		});
+	});
+	await record('desyncLogs-other-read-deny', false, () =>
+		rtdbRequest('GET', `/desyncLogs/2026-12-13/AB12CD_1000/${hostUid}`, {
+			auth: outsider.idToken
 		})
 	);
 

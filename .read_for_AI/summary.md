@@ -20,7 +20,7 @@
 - Legion TD X20 Mode: `src/lib/ltd/entry.ts`, `src/lib/ltd/engine/ltdSimulation.ts`, `src/routes/play/legion/+page.svelte`
 - Arena Renderer (Pixi.js) & Camera/Hit-Test: `src/lib/renderer/ArenaRenderer.ts`, `src/lib/renderer/ArenaCameraController.ts`, `src/lib/renderer/arenaSelectionHitTest.ts`
 - Online Transport, Lobby & Matchmaking: `src/lib/net/firebase.ts`, `src/lib/net/roomNet.ts`, `src/lib/net/seek.ts`, `src/lib/components/online/OnlineRoomHUD.svelte`
-- Firebase RTDB Rules & Invariants Gate: `database.rules.json`, `scripts/check-rules.mjs` (49 invariants), `scripts/rules-stamp.mjs`
+- Firebase RTDB Rules & Invariants Gate: `database.rules.json`, `scripts/check-rules.mjs` (52 invariants), `scripts/rules-stamp.mjs`
 - Storage Facade: `src/lib/services/storage.ts`
 - Procedural Audio: `src/lib/services/audio.ts`
 - Error Boundary: `src/lib/components/ErrorFallback.svelte`

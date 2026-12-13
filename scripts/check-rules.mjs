@@ -179,11 +179,23 @@ for (const { name, node } of nodesEnforcingStrictSchema) {
 	);
 }
 
-// 8. User scoping on play data
+// 8. User & diagnostic log scoping
 const playWrite = rules.users?.$uid?.play?.['.write'] || '';
 assertRule(
 	playWrite.includes('$uid === auth.uid'),
 	'users/$uid/play must be scoped to $uid === auth.uid'
+);
+assertRule(
+	rules.users?.$uid?.play?.history?.$entryId?.at?.['.validate']?.includes('<= now'),
+	'Match history timestamp must enforce upper server-time bound'
+);
+assertRule(
+	rules.desyncLogs?.['.read'] === undefined,
+	'desyncLogs root must not allow bulk enumeration by all authenticated users'
+);
+assertRule(
+	rules.desyncLogs?.$date?.$matchKey?.$uid?.['.read']?.includes('$uid === auth.uid'),
+	'desyncLogs/$date/$matchKey/$uid read must be scoped to $uid === auth.uid'
 );
 
 // 9. IndexOn for leaders
