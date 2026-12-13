@@ -121,6 +121,8 @@ export interface RoomConfig {
 	fogOfWar?: boolean;
 	isPrivate?: boolean;
 	spectatorMode?: SpectatorMode;
+	ltdPickMode?: 'ap' | 'pr' | 'sd' | 'ar' | 'hp' | 'ph';
+	ltdModifiers?: string;
 	[key: string]: unknown;
 }
 

@@ -1,0 +1,811 @@
+[
+	{
+		"id": "b_01",
+		"nameUk": "Маршал Цитаделі",
+		"nameEn": "Citadel Marshal",
+		"raceTheme": "Альянс",
+		"heroId": "hero_paladin",
+		"tierFighters": {
+			"1": ["f_01_04_militia_t1"],
+			"2": ["f_02_12_infantry_t1"],
+			"3": ["f_03_02_footman_t1"],
+			"4": ["f_04_09_priest_t1"],
+			"5": ["f_05_06_knight_t1"],
+			"6": ["f_06_05_hawk_t1"]
+		}
+	},
+	{
+		"id": "b_02",
+		"nameUk": "Комендант Залоги",
+		"nameEn": "Garrison Warden",
+		"raceTheme": "Альянс",
+		"heroId": "hero_archmage",
+		"tierFighters": {
+			"1": ["f_01_05_recruit_t1"],
+			"2": ["f_02_02_novice_t1"],
+			"3": ["f_03_15_captain_t1"],
+			"4": ["f_04_11_gyro_t1"],
+			"5": ["f_05_06_knight_t1"],
+			"6": ["f_06_05_hawk_t1"]
+		}
+	},
+	{
+		"id": "b_03",
+		"nameUk": "Степовий Дозорний",
+		"nameEn": "Outrider Captain",
+		"raceTheme": "Альянс",
+		"heroId": "hero_paladin",
+		"tierFighters": {
+			"1": ["f_01_04_militia_t1"],
+			"2": ["f_02_11_wanderer_t1"],
+			"3": ["f_03_02_footman_t1"],
+			"4": ["f_04_06_prisoner_t1"],
+			"5": ["f_05_10_duelist_t1"],
+			"6": ["f_06_08_moonguard_t1"]
+		}
+	},
+	{
+		"id": "b_04",
+		"nameUk": "Королівський Страж",
+		"nameEn": "Royal Bastion",
+		"raceTheme": "Альянс",
+		"heroId": "hero_archmage",
+		"tierFighters": {
+			"1": ["f_01_05_recruit_t1"],
+			"2": ["f_02_12_infantry_t1"],
+			"3": ["f_03_15_captain_t1"],
+			"4": ["f_04_09_priest_t1"],
+			"5": ["f_05_06_knight_t1"],
+			"6": ["f_06_10_steamroller_t1"]
+		}
+	},
+	{
+		"id": "b_05",
+		"nameUk": "Гвардієць Заходу",
+		"nameEn": "Western Guardsman",
+		"raceTheme": "Альянс",
+		"heroId": "hero_paladin",
+		"tierFighters": {
+			"1": ["f_01_04_militia_t1"],
+			"2": ["f_02_14_archer_t1"],
+			"3": ["f_03_02_footman_t1"],
+			"4": ["f_04_11_gyro_t1"],
+			"5": ["f_05_06_knight_t1"],
+			"6": ["f_06_05_hawk_t1"]
+		}
+	},
+
+	{
+		"id": "b_06",
+		"nameUk": "Воєначальник Орди",
+		"nameEn": "Crimson Warboss",
+		"raceTheme": "Орки",
+		"heroId": "hero_steppe_chieftain",
+		"tierFighters": {
+			"1": ["f_01_03_crimson_t1"],
+			"2": ["f_02_01_basher_t1"],
+			"3": ["f_03_09_raider_t1"],
+			"4": ["f_04_15_champion_t1"],
+			"5": ["f_05_11_halfbreed_t1"],
+			"6": ["f_06_02_minotaur_t1"]
+		}
+	},
+	{
+		"id": "b_07",
+		"nameUk": "Грозовий Шаман",
+		"nameEn": "Thunder Shaman",
+		"raceTheme": "Орки",
+		"heroId": "hero_steppe_chieftain",
+		"tierFighters": {
+			"1": ["f_01_03_crimson_t1"],
+			"2": ["f_02_13_warlock_t1"],
+			"3": ["f_03_05_tribesman_t1"],
+			"4": ["f_04_15_champion_t1"],
+			"5": ["f_05_02_komodo_t1"],
+			"6": ["f_06_03_warchief_t1"]
+		}
+	},
+	{
+		"id": "b_08",
+		"nameUk": "Майстер Леза",
+		"nameEn": "Blade Vanguard",
+		"raceTheme": "Орки",
+		"heroId": "hero_steppe_chieftain",
+		"tierFighters": {
+			"1": ["f_01_03_crimson_t1"],
+			"2": ["f_02_01_basher_t1"],
+			"3": ["f_03_09_raider_t1"],
+			"4": ["f_04_14_medman_t1"],
+			"5": ["f_05_11_halfbreed_t1"],
+			"6": ["f_06_04_blademaster_t1"]
+		}
+	},
+	{
+		"id": "b_09",
+		"nameUk": "Череполам Степів",
+		"nameEn": "Steppe Crusher",
+		"raceTheme": "Орки",
+		"heroId": "hero_steppe_chieftain",
+		"tierFighters": {
+			"1": ["f_01_01_claw_t1"],
+			"2": ["f_02_01_basher_t1"],
+			"3": ["f_03_05_tribesman_t1"],
+			"4": ["f_04_15_champion_t1"],
+			"5": ["f_05_07_grizzly_t1"],
+			"6": ["f_06_02_minotaur_t1"]
+		}
+	},
+
+	{
+		"id": "b_10",
+		"nameUk": "Хранитель Пралісу",
+		"nameEn": "Ancient Grovewarden",
+		"raceTheme": "Ельфи",
+		"heroId": "hero_grove_warden",
+		"tierFighters": {
+			"1": ["f_01_11_ent_t1"],
+			"2": ["f_02_05_ranger_t1"],
+			"3": ["f_03_03_sentry_t1"],
+			"4": ["f_04_10_treetime_t1"],
+			"5": ["f_05_01_druid_t1"],
+			"6": ["f_06_06_yggdrasil_t1"]
+		}
+	},
+	{
+		"id": "b_11",
+		"nameUk": "Нічний Слідопит",
+		"nameEn": "Moonlight Stalker",
+		"raceTheme": "Ельфи",
+		"heroId": "hero_moon_priestess",
+		"tierFighters": {
+			"1": ["f_01_11_ent_t1"],
+			"2": ["f_02_14_archer_t1"],
+			"3": ["f_03_03_sentry_t1"],
+			"4": ["f_04_06_prisoner_t1"],
+			"5": ["f_05_08_harlot_t1"],
+			"6": ["f_06_08_moonguard_t1"]
+		}
+	},
+	{
+		"id": "b_12",
+		"nameUk": "Друїд Коріння",
+		"nameEn": "Rootcaller Druid",
+		"raceTheme": "Ельфи",
+		"heroId": "hero_grove_warden",
+		"tierFighters": {
+			"1": ["f_01_11_ent_t1"],
+			"2": ["f_02_05_ranger_t1"],
+			"3": ["f_03_04_sprite_t1"],
+			"4": ["f_04_10_treetime_t1"],
+			"5": ["f_05_01_druid_t1"],
+			"6": ["f_06_06_yggdrasil_t1"]
+		}
+	},
+	{
+		"id": "b_13",
+		"nameUk": "Срібний Лучник",
+		"nameEn": "Silverbow Warden",
+		"raceTheme": "Ельфи",
+		"heroId": "hero_moon_priestess",
+		"tierFighters": {
+			"1": ["f_01_08_spark_t1"],
+			"2": ["f_02_14_archer_t1"],
+			"3": ["f_03_03_sentry_t1"],
+			"4": ["f_04_06_prisoner_t1"],
+			"5": ["f_05_08_harlot_t1"],
+			"6": ["f_06_08_moonguard_t1"]
+		}
+	},
+
+	{
+		"id": "b_14",
+		"nameUk": "Владика Склепів",
+		"nameEn": "Crypt Sovereign",
+		"raceTheme": "Нежить",
+		"heroId": "hero_death_knight",
+		"tierFighters": {
+			"1": ["f_01_09_acolyte_t1"],
+			"2": ["f_02_09_ghoul_t1"],
+			"3": ["f_03_07_wagon_t1"],
+			"4": ["f_04_01_leatherman_t1"],
+			"5": ["f_05_05_butcher_t1"],
+			"6": ["f_06_14_deathguard_t1"]
+		}
+	},
+	{
+		"id": "b_15",
+		"nameUk": "Володар Катакомб",
+		"nameEn": "Catacomb Overseer",
+		"raceTheme": "Нежить",
+		"heroId": "hero_dark_ranger",
+		"tierFighters": {
+			"1": ["f_01_02_bone_t1"],
+			"2": ["f_02_09_ghoul_t1"],
+			"3": ["f_03_07_wagon_t1"],
+			"4": ["f_04_02_overseer_t1"],
+			"5": ["f_05_15_apparition"],
+			"6": ["f_06_14_deathguard_t1"]
+		}
+	},
+	{
+		"id": "b_16",
+		"nameUk": "Архітектор Кісток",
+		"nameEn": "Bone Architect",
+		"raceTheme": "Нежить",
+		"heroId": "hero_dark_ranger",
+		"tierFighters": {
+			"1": ["f_01_02_bone_t1"],
+			"2": ["f_02_10_spitter_t1"],
+			"3": ["f_03_07_wagon_t1"],
+			"4": ["f_04_16_necromancer"],
+			"5": ["f_05_05_butcher_t1"],
+			"6": ["f_06_14_deathguard_t1"]
+		}
+	},
+	{
+		"id": "b_17",
+		"nameUk": "Примарний Провидець",
+		"nameEn": "Spectral Harbinger",
+		"raceTheme": "Нежить",
+		"heroId": "hero_death_knight",
+		"tierFighters": {
+			"1": ["f_01_12_specter_t1"],
+			"2": ["f_02_09_ghoul_t1"],
+			"3": ["f_03_06_phantom_t1"],
+			"4": ["f_04_02_overseer_t1"],
+			"5": ["f_05_15_apparition"],
+			"6": ["f_06_17_lorddeath_t1"]
+		}
+	},
+	{
+		"id": "b_18",
+		"nameUk": "Мороковий Чорнокнижник",
+		"nameEn": "Blight Binder",
+		"raceTheme": "Нежить",
+		"heroId": "hero_death_knight",
+		"tierFighters": {
+			"1": ["f_01_09_acolyte_t1"],
+			"2": ["f_02_13_warlock_t1"],
+			"3": ["f_03_07_wagon_t1"],
+			"4": ["f_04_01_leatherman_t1"],
+			"5": ["f_05_05_butcher_t1"],
+			"6": ["f_06_14_deathguard_t1"]
+		}
+	},
+
+	{
+		"id": "b_19",
+		"nameUk": "Лорд Безодні",
+		"nameEn": "Abyssal Overlord",
+		"raceTheme": "Демони",
+		"heroId": "hero_dread_lord",
+		"tierFighters": {
+			"1": ["f_01_09_acolyte_t1"],
+			"2": ["f_02_08_slave_t1"],
+			"3": ["f_03_06_phantom_t1"],
+			"4": ["f_04_03_defender_t1"],
+			"5": ["f_05_04_nightmare_t1"],
+			"6": ["f_06_17_lorddeath_t1"]
+		}
+	},
+	{
+		"id": "b_20",
+		"nameUk": "Жрець Попелу",
+		"nameEn": "Cinder Prelate",
+		"raceTheme": "Демони",
+		"heroId": "hero_dread_lord",
+		"tierFighters": {
+			"1": ["f_01_12_specter_t1"],
+			"2": ["f_02_16_emberfox"],
+			"3": ["f_03_13_satyr_t1"],
+			"4": ["f_04_04_outcast_t1"],
+			"5": ["f_05_13_disciple_t1"],
+			"6": ["f_06_01_darkseer_t1"]
+		}
+	},
+	{
+		"id": "b_21",
+		"nameUk": "Тіньовий Інквізитор",
+		"nameEn": "Shadow Inquisitor",
+		"raceTheme": "Демони",
+		"heroId": "hero_dread_lord",
+		"tierFighters": {
+			"1": ["f_01_09_acolyte_t1"],
+			"2": ["f_02_08_slave_t1"],
+			"3": ["f_03_13_satyr_t1"],
+			"4": ["f_04_03_defender_t1"],
+			"5": ["f_05_04_nightmare_t1"],
+			"6": ["f_06_01_darkseer_t1"]
+		}
+	},
+	{
+		"id": "b_22",
+		"nameUk": "Вогняний Мучитель",
+		"nameEn": "Infernal Tormentor",
+		"raceTheme": "Демони",
+		"heroId": "hero_dread_lord",
+		"tierFighters": {
+			"1": ["f_01_06_hatch_t1"],
+			"2": ["f_02_16_emberfox"],
+			"3": ["f_03_06_phantom_t1"],
+			"4": ["f_04_04_outcast_t1"],
+			"5": ["f_05_13_disciple_t1"],
+			"6": ["f_06_17_lorddeath_t1"]
+		}
+	},
+
+	{
+		"id": "b_23",
+		"nameUk": "Головний Інженер",
+		"nameEn": "Chief Artificer",
+		"raceTheme": "Техніки",
+		"heroId": "hero_mountain_king",
+		"tierFighters": {
+			"1": ["f_01_13_chemist_t1"],
+			"2": ["f_02_03_geo_t1"],
+			"3": ["f_03_10_turret_t1"],
+			"4": ["f_04_11_gyro_t1"],
+			"5": ["f_05_03_cyborg_t1"],
+			"6": ["f_06_09_neotank_t1"]
+		}
+	},
+	{
+		"id": "b_24",
+		"nameUk": "Майстер Механізмів",
+		"nameEn": "Clockwork Savant",
+		"raceTheme": "Техніки",
+		"heroId": "hero_mountain_king",
+		"tierFighters": {
+			"1": ["f_01_16_landmine"],
+			"2": ["f_02_03_geo_t1"],
+			"3": ["f_03_10_turret_t1"],
+			"4": ["f_04_11_gyro_t1"],
+			"5": ["f_05_14_brawler_t1"],
+			"6": ["f_06_10_steamroller_t1"]
+		}
+	},
+	{
+		"id": "b_25",
+		"nameUk": "Авіатор Гільдії",
+		"nameEn": "Skyguild Pilot",
+		"raceTheme": "Техніки",
+		"heroId": "hero_mountain_king",
+		"tierFighters": {
+			"1": ["f_01_13_chemist_t1"],
+			"2": ["f_02_03_geo_t1"],
+			"3": ["f_03_10_turret_t1"],
+			"4": ["f_04_11_gyro_t1"],
+			"5": ["f_05_03_cyborg_t1"],
+			"6": ["f_06_10_steamroller_t1"]
+		}
+	},
+	{
+		"id": "b_26",
+		"nameUk": "Облоговий Майстер",
+		"nameEn": "Siegewright",
+		"raceTheme": "Техніки",
+		"heroId": "hero_mountain_king",
+		"tierFighters": {
+			"1": ["f_01_16_landmine"],
+			"2": ["f_02_03_geo_t1"],
+			"3": ["f_03_07_wagon_t1"],
+			"4": ["f_04_01_leatherman_t1"],
+			"5": ["f_05_14_brawler_t1"],
+			"6": ["f_06_09_neotank_t1"]
+		}
+	},
+
+	{
+		"id": "b_27",
+		"nameUk": "Крижаний Ярл",
+		"nameEn": "Frost Jarl",
+		"raceTheme": "Північ",
+		"heroId": "hero_mountain_king",
+		"tierFighters": {
+			"1": ["f_01_07_tusk_t1"],
+			"2": ["f_02_06_frostwolf_t1"],
+			"3": ["f_03_12_icetroll_t1"],
+			"4": ["f_04_07_polarbear_t1"],
+			"5": ["f_05_09_wendigo_t1"],
+			"6": ["f_06_13_frostdragon_t1"]
+		}
+	},
+	{
+		"id": "b_28",
+		"nameUk": "Вождь Тундри",
+		"nameEn": "Tundra Chieftain",
+		"raceTheme": "Північ",
+		"heroId": "hero_mountain_king",
+		"tierFighters": {
+			"1": ["f_01_07_tusk_t1"],
+			"2": ["f_02_06_frostwolf_t1"],
+			"3": ["f_03_12_icetroll_t1"],
+			"4": ["f_04_07_polarbear_t1"],
+			"5": ["f_05_07_grizzly_t1"],
+			"6": ["f_06_13_frostdragon_t1"]
+		}
+	},
+	{
+		"id": "b_29",
+		"nameUk": "Гірський Берсерк",
+		"nameEn": "Highland Berserker",
+		"raceTheme": "Північ",
+		"heroId": "hero_mountain_king",
+		"tierFighters": {
+			"1": ["f_01_05_recruit_t1"],
+			"2": ["f_02_06_frostwolf_t1"],
+			"3": ["f_03_12_icetroll_t1"],
+			"4": ["f_04_07_polarbear_t1"],
+			"5": ["f_05_09_wendigo_t1"],
+			"6": ["f_06_02_minotaur_t1"]
+		}
+	},
+	{
+		"id": "b_30",
+		"nameUk": "Льодовий Оракул",
+		"nameEn": "Glacier Oracle",
+		"raceTheme": "Північ",
+		"heroId": "hero_sea_gorgon",
+		"tierFighters": {
+			"1": ["f_01_07_tusk_t1"],
+			"2": ["f_02_04_aquaspirit_t1"],
+			"3": ["f_03_12_icetroll_t1"],
+			"4": ["f_04_05_tempest_t1"],
+			"5": ["f_05_07_grizzly_t1"],
+			"6": ["f_06_13_frostdragon_t1"]
+		}
+	},
+
+	{
+		"id": "b_31",
+		"nameUk": "Архонт Зорі",
+		"nameEn": "Dawn Archon",
+		"raceTheme": "Небожителі",
+		"heroId": "hero_paladin",
+		"tierFighters": {
+			"1": ["f_01_08_spark_t1"],
+			"2": ["f_02_02_novice_t1"],
+			"3": ["f_03_14_gateguard_t1"],
+			"4": ["f_04_09_priest_t1"],
+			"5": ["f_05_10_duelist_t1"],
+			"6": ["f_06_07_darkpriest_t1"]
+		}
+	},
+	{
+		"id": "b_32",
+		"nameUk": "Вісник Небес",
+		"nameEn": "Sky Herald",
+		"raceTheme": "Небожителі",
+		"heroId": "hero_archmage",
+		"tierFighters": {
+			"1": ["f_01_08_spark_t1"],
+			"2": ["f_02_02_novice_t1"],
+			"3": ["f_03_04_sprite_t1"],
+			"4": ["f_04_09_priest_t1"],
+			"5": ["f_05_10_duelist_t1"],
+			"6": ["f_06_05_hawk_t1"]
+		}
+	},
+	{
+		"id": "b_33",
+		"nameUk": "Хранитель Врат",
+		"nameEn": "Sanctum Keeper",
+		"raceTheme": "Небожителі",
+		"heroId": "hero_paladin",
+		"tierFighters": {
+			"1": ["f_01_08_spark_t1"],
+			"2": ["f_02_02_novice_t1"],
+			"3": ["f_03_14_gateguard_t1"],
+			"4": ["f_04_02_overseer_t1"],
+			"5": ["f_05_10_duelist_t1"],
+			"6": ["f_06_07_darkpriest_t1"]
+		}
+	},
+	{
+		"id": "b_34",
+		"nameUk": "Зоряний Інквізитор",
+		"nameEn": "Astral Justicar",
+		"raceTheme": "Небожителі",
+		"heroId": "hero_paladin",
+		"tierFighters": {
+			"1": ["f_01_04_militia_t1"],
+			"2": ["f_02_02_novice_t1"],
+			"3": ["f_03_04_sprite_t1"],
+			"4": ["f_04_09_priest_t1"],
+			"5": ["f_05_06_knight_t1"],
+			"6": ["f_06_07_darkpriest_t1"]
+		}
+	},
+
+	{
+		"id": "b_35",
+		"nameUk": "Володар Джунглів",
+		"nameEn": "Jungle Warlord",
+		"raceTheme": "Тролі",
+		"heroId": "hero_steppe_chieftain",
+		"tierFighters": {
+			"1": ["f_01_14_kobold_t1"],
+			"2": ["f_02_15_trollaxe_t1"],
+			"3": ["f_03_05_tribesman_t1"],
+			"4": ["f_04_08_witchdoc_t1"],
+			"5": ["f_05_02_komodo_t1"],
+			"6": ["f_06_03_warchief_t1"]
+		}
+	},
+	{
+		"id": "b_36",
+		"nameUk": "Знахар Тотемів",
+		"nameEn": "Totem Mystic",
+		"raceTheme": "Тролі",
+		"heroId": "hero_grove_warden",
+		"tierFighters": {
+			"1": ["f_01_14_kobold_t1"],
+			"2": ["f_02_15_trollaxe_t1"],
+			"3": ["f_03_05_tribesman_t1"],
+			"4": ["f_04_14_medman_t1"],
+			"5": ["f_05_11_halfbreed_t1"],
+			"6": ["f_06_02_minotaur_t1"]
+		}
+	},
+	{
+		"id": "b_37",
+		"nameUk": "Мисливець Боліт",
+		"nameEn": "Swamp Headhunter",
+		"raceTheme": "Тролі",
+		"heroId": "hero_steppe_chieftain",
+		"tierFighters": {
+			"1": ["f_01_14_kobold_t1"],
+			"2": ["f_02_15_trollaxe_t1"],
+			"3": ["f_03_05_tribesman_t1"],
+			"4": ["f_04_08_witchdoc_t1"],
+			"5": ["f_05_12_wyvern_t1"],
+			"6": ["f_06_04_blademaster_t1"]
+		}
+	},
+	{
+		"id": "b_38",
+		"nameUk": "Шаман Крові",
+		"nameEn": "Blood Totemist",
+		"raceTheme": "Тролі",
+		"heroId": "hero_steppe_chieftain",
+		"tierFighters": {
+			"1": ["f_01_01_claw_t1"],
+			"2": ["f_02_15_trollaxe_t1"],
+			"3": ["f_03_05_tribesman_t1"],
+			"4": ["f_04_14_medman_t1"],
+			"5": ["f_05_02_komodo_t1"],
+			"6": ["f_06_03_warchief_t1"]
+		}
+	},
+
+	{
+		"id": "b_39",
+		"nameUk": "Маг Стихій",
+		"nameEn": "Elemental Evoker",
+		"raceTheme": "Елементалі",
+		"heroId": "hero_archmage",
+		"tierFighters": {
+			"1": ["f_01_15_pebble_t1"],
+			"2": ["f_02_04_aquaspirit_t1"],
+			"3": ["f_03_01_watcher_t1"],
+			"4": ["f_04_12_ignis_t1"],
+			"5": ["f_05_01_druid_t1"],
+			"6": ["f_06_16_scarab_t1"]
+		}
+	},
+	{
+		"id": "b_40",
+		"nameUk": "Володар Каменю",
+		"nameEn": "Stone Shaper",
+		"raceTheme": "Елементалі",
+		"heroId": "hero_archmage",
+		"tierFighters": {
+			"1": ["f_01_15_pebble_t1"],
+			"2": ["f_02_04_aquaspirit_t1"],
+			"3": ["f_03_16_runegolem_t1"],
+			"4": ["f_04_05_tempest_t1"],
+			"5": ["f_05_14_brawler_t1"],
+			"6": ["f_06_16_scarab_t1"]
+		}
+	},
+	{
+		"id": "b_41",
+		"nameUk": "Хранитель Вогню",
+		"nameEn": "Pyre Keeper",
+		"raceTheme": "Елементалі",
+		"heroId": "hero_archmage",
+		"tierFighters": {
+			"1": ["f_01_15_pebble_t1"],
+			"2": ["f_02_16_emberfox"],
+			"3": ["f_03_01_watcher_t1"],
+			"4": ["f_04_12_ignis_t1"],
+			"5": ["f_05_13_disciple_t1"],
+			"6": ["f_06_01_darkseer_t1"]
+		}
+	},
+	{
+		"id": "b_42",
+		"nameUk": "Повелитель Бур",
+		"nameEn": "Tempest Caller",
+		"raceTheme": "Елементалі",
+		"heroId": "hero_sea_gorgon",
+		"tierFighters": {
+			"1": ["f_01_15_pebble_t1"],
+			"2": ["f_02_04_aquaspirit_t1"],
+			"3": ["f_03_16_runegolem_t1"],
+			"4": ["f_04_05_tempest_t1"],
+			"5": ["f_05_01_druid_t1"],
+			"6": ["f_06_11_dragonspawn_t1"]
+		}
+	},
+
+	{
+		"id": "b_43",
+		"nameUk": "Повелитель Звірів",
+		"nameEn": "Beastmaster",
+		"raceTheme": "Тварини",
+		"heroId": "hero_grove_warden",
+		"tierFighters": {
+			"1": ["f_01_01_claw_t1"],
+			"2": ["f_02_10_spitter_t1"],
+			"3": ["f_03_11_harpy_t1"],
+			"4": ["f_04_07_polarbear_t1"],
+			"5": ["f_05_02_komodo_t1"],
+			"6": ["f_06_11_dragonspawn_t1"]
+		}
+	},
+	{
+		"id": "b_44",
+		"nameUk": "Вожак Зграї",
+		"nameEn": "Pack Alpha",
+		"raceTheme": "Тварини",
+		"heroId": "hero_steppe_chieftain",
+		"tierFighters": {
+			"1": ["f_01_10_colt_t1"],
+			"2": ["f_02_06_frostwolf_t1"],
+			"3": ["f_03_09_raider_t1"],
+			"4": ["f_04_07_polarbear_t1"],
+			"5": ["f_05_07_grizzly_t1"],
+			"6": ["f_06_11_dragonspawn_t1"]
+		}
+	},
+	{
+		"id": "b_45",
+		"nameUk": "Виводчик Драконів",
+		"nameEn": "Brood Hatcher",
+		"raceTheme": "Тварини",
+		"heroId": "hero_grove_warden",
+		"tierFighters": {
+			"1": ["f_01_06_hatch_t1"],
+			"2": ["f_02_10_spitter_t1"],
+			"3": ["f_03_11_harpy_t1"],
+			"4": ["f_04_12_ignis_t1"],
+			"5": ["f_05_12_wyvern_t1"],
+			"6": ["f_06_11_dragonspawn_t1"]
+		}
+	},
+	{
+		"id": "b_46",
+		"nameUk": "Степовий Приборкувач",
+		"nameEn": "Wild Tamer",
+		"raceTheme": "Тварини",
+		"heroId": "hero_grove_warden",
+		"tierFighters": {
+			"1": ["f_01_10_colt_t1"],
+			"2": ["f_02_10_spitter_t1"],
+			"3": ["f_03_11_harpy_t1"],
+			"4": ["f_04_08_witchdoc_t1"],
+			"5": ["f_05_12_wyvern_t1"],
+			"6": ["f_06_13_frostdragon_t1"]
+		}
+	},
+
+	{
+		"id": "b_47",
+		"nameUk": "Володар Безодні Морів",
+		"nameEn": "Tide Sovereign",
+		"raceTheme": "Наги",
+		"heroId": "hero_sea_gorgon",
+		"tierFighters": {
+			"1": ["f_01_06_hatch_t1"],
+			"2": ["f_02_07_eggsack_t1"],
+			"3": ["f_03_08_feeder_t1"],
+			"4": ["f_04_13_mermaid_t1"],
+			"5": ["f_05_02_komodo_t1"],
+			"6": ["f_06_12_seagiant_t1"]
+		}
+	},
+	{
+		"id": "b_48",
+		"nameUk": "Жрець Коралів",
+		"nameEn": "Coral Hierophant",
+		"raceTheme": "Наги",
+		"heroId": "hero_sea_gorgon",
+		"tierFighters": {
+			"1": ["f_01_07_tusk_t1"],
+			"2": ["f_02_04_aquaspirit_t1"],
+			"3": ["f_03_08_feeder_t1"],
+			"4": ["f_04_13_mermaid_t1"],
+			"5": ["f_05_04_nightmare_t1"],
+			"6": ["f_06_15_warship_t1"]
+		}
+	},
+	{
+		"id": "b_49",
+		"nameUk": "Капітан Глибин",
+		"nameEn": "Deepsea Admiral",
+		"raceTheme": "Наги",
+		"heroId": "hero_sea_gorgon",
+		"tierFighters": {
+			"1": ["f_01_06_hatch_t1"],
+			"2": ["f_02_07_eggsack_t1"],
+			"3": ["f_03_15_captain_t1"],
+			"4": ["f_04_05_tempest_t1"],
+			"5": ["f_05_12_wyvern_t1"],
+			"6": ["f_06_15_warship_t1"]
+		}
+	},
+	{
+		"id": "b_50",
+		"nameUk": "Захисник Рифу",
+		"nameEn": "Reef Sentinel",
+		"raceTheme": "Наги",
+		"heroId": "hero_sea_gorgon",
+		"tierFighters": {
+			"1": ["f_01_07_tusk_t1"],
+			"2": ["f_02_07_eggsack_t1"],
+			"3": ["f_03_08_feeder_t1"],
+			"4": ["f_04_13_mermaid_t1"],
+			"5": ["f_05_09_wendigo_t1"],
+			"6": ["f_06_12_seagiant_t1"]
+		}
+	},
+	{
+		"id": "b_51",
+		"nameUk": "Хранитель Прибою",
+		"nameEn": "Surf Guardian",
+		"raceTheme": "Наги",
+		"heroId": "hero_sea_gorgon",
+		"tierFighters": {
+			"1": ["f_01_08_spark_t1"],
+			"2": ["f_02_07_eggsack_t1"],
+			"3": ["f_03_08_feeder_t1"],
+			"4": ["f_04_05_tempest_t1"],
+			"5": ["f_05_02_komodo_t1"],
+			"6": ["f_06_12_seagiant_t1"]
+		}
+	},
+
+	{
+		"id": "b_52_prophet",
+		"nameUk": "Пророк (-pr)",
+		"nameEn": "Prophet (-pr)",
+		"raceTheme": "Небожителі",
+		"isProphet": true,
+		"heroId": "hero_archmage",
+		"tierFighters": {
+			"1": ["f_01_01_claw_t1"],
+			"2": ["f_02_01_basher_t1"],
+			"3": ["f_03_01_watcher_t1"],
+			"4": ["f_04_01_leatherman_t1"],
+			"5": ["f_05_01_druid_t1"],
+			"6": ["f_06_02_minotaur_t1"]
+		}
+	},
+	{
+		"id": "b_53_hybrid",
+		"nameUk": "Гібрид (-ph)",
+		"nameEn": "Hybrid (-ph)",
+		"raceTheme": "Елементалі",
+		"isHybrid": true,
+		"heroId": "hero_dread_lord",
+		"tierFighters": {
+			"1": ["f_01_02_bone_t1"],
+			"2": ["f_02_02_novice_t1"],
+			"3": ["f_03_04_sprite_t1"],
+			"4": ["f_04_03_defender_t1"],
+			"5": ["f_05_03_cyborg_t1"],
+			"6": ["f_06_04_blademaster_t1"]
+		}
+	}
+]

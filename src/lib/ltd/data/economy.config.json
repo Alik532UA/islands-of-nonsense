@@ -1,0 +1,53 @@
+{
+	"startGold": 750,
+	"startLumber": 150,
+	"startFoodLimit": 10,
+	"foodCeiling": 250,
+	"farm": {
+		"goldCost": 20,
+		"lumberCost": 60,
+		"foodBonus": 8
+	},
+	"lumberWorker": {
+		"goldCost": 50,
+		"lumberPerWave": 45,
+		"stockpileCapPerWorker": 100,
+		"minStockpileCap": 200
+	},
+	"sellRefundStandard": 0.5,
+	"sellRefundStructureFighter": 0.9,
+	"sellRefundSpecialStructure": 0.75,
+	"waveBonusNormal": [
+		11, 12, 133, 14, 35, 40, 45, 50, 55, 150, 100, 105, 110, 115, 120, 125, 130, 135, 140, 500, 219,
+		248, 263, 295, 326, 376, 400, 440, 460, 550
+	],
+	"waveBonusPR": [
+		11, 12, 13, 14, 34, 37, 39, 42, 45, 75, 55, 58, 64, 70, 76, 84, 86, 101, 112, 145, 99, 112, 110,
+		124, 136, 166, 169, 187, 184, 550
+	],
+	"mobKillGold": [
+		5, 5, 4, 5, 6, 6, 7, 8, 8, 30, 9, 9, 10, 11, 10, 9, 15, 12, 17, 50, 6, 11, 11, 7, 11, 14, 11,
+		18, 11, 50
+	],
+	"kingUpgrades": {
+		"hp5": { "lumberCost": 400, "levels": 5, "incomeBonus": 15, "hpPerLevel": 800 },
+		"hp1": { "lumberCost": 80, "levels": 1, "incomeBonus": 3, "hpPerLevel": 800 },
+		"darkPresence": { "lumberCost": 500, "levels": 5, "incomeBonus": 15, "manaCost": 300 },
+		"ability1": { "lumberCost": 50, "levels": 1, "incomeBonus": 2 },
+		"maxUpgradesRemainingGate": 4
+	},
+	"rewardChoices": {
+		"waves": [5, 10, 15, 20],
+		"goldByWave": { "5": 100, "10": 200, "15": 350, "20": 500 },
+		"lumberByWave": { "5": 120, "10": 240, "15": 400, "20": 600 },
+		"gambleChance": 0.5,
+		"gambleMultiplier": 2.2
+	},
+	"temper": {
+		"unlockWave": 8,
+		"goldCostBase": 120,
+		"hpBonusPctPerLevel": 0.08,
+		"armorBonusPerLevel": 1,
+		"maxLevel": 10
+	}
+}

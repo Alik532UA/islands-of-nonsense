@@ -1,0 +1,62 @@
+[
+	{
+		"cupNumber": 1,
+		"nameUk": "Кубок Швидкості",
+		"nameEn": "Cup of Celerity",
+		"attackSpeedBonus": 0.1,
+		"damagePctBonus": 0,
+		"armorBonus": 0,
+		"regenPctPerSec": 0,
+		"lifestealPct": 0
+	},
+	{
+		"cupNumber": 2,
+		"nameUk": "Кубок Могутності",
+		"nameEn": "Cup of Might",
+		"attackSpeedBonus": 0,
+		"damagePctBonus": 0.08,
+		"armorBonus": 0,
+		"regenPctPerSec": 0,
+		"lifestealPct": 0
+	},
+	{
+		"cupNumber": 3,
+		"nameUk": "Кубок Незламності",
+		"nameEn": "Cup of Bastion",
+		"attackSpeedBonus": 0,
+		"damagePctBonus": 0,
+		"armorBonus": 3,
+		"regenPctPerSec": 0,
+		"lifestealPct": 0
+	},
+	{
+		"cupNumber": 4,
+		"nameUk": "Кубок Відродження",
+		"nameEn": "Cup of Renewal",
+		"attackSpeedBonus": 0,
+		"damagePctBonus": 0,
+		"armorBonus": 0,
+		"regenPctPerSec": 0.005,
+		"lifestealPct": 0
+	},
+	{
+		"cupNumber": 5,
+		"nameUk": "Кубок Жаги Крові",
+		"nameEn": "Cup of Bloodthirst",
+		"attackSpeedBonus": 0,
+		"damagePctBonus": 0,
+		"armorBonus": 0,
+		"regenPctPerSec": 0,
+		"lifestealPct": 0.08
+	},
+	{
+		"cupNumber": 6,
+		"nameUk": "Великий Кубок Чемпіона",
+		"nameEn": "Grand Champion Cup",
+		"attackSpeedBonus": 0.06,
+		"damagePctBonus": 0.06,
+		"armorBonus": 2,
+		"regenPctPerSec": 0,
+		"lifestealPct": 0
+	}
+]

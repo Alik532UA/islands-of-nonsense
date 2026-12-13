@@ -1417,13 +1417,20 @@
 	interface Props {
 		unit?: UnitDefinition | null;
 		building?: BuildingDefinition | null;
+		kind?: SilhouetteKind;
 		accentColor?: string;
 		size?: number;
 	}
 
-	let { unit = null, building = null, accentColor = '#f59e0b', size = 32 }: Props = $props();
+	let {
+		unit = null,
+		building = null,
+		kind: kindOverride,
+		accentColor = '#f59e0b',
+		size = 32
+	}: Props = $props();
 
-	let kind = $derived(resolveUnitSilhouetteKind(unit, building));
+	let kind = $derived(kindOverride ?? resolveUnitSilhouetteKind(unit, building));
 	let renderLegacyIdentityOverlays = $state(false);
 	let shapes = $derived(SILHOUETTES[kind]);
 	let visualAccentColor = $derived(

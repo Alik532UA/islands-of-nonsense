@@ -318,33 +318,47 @@
 		return t('online.spectator.deniedFull');
 	}
 
-	async function handleCreate(config: { isPrivate: boolean; spectatorMode: SpectatorMode }) {
+	async function handleCreate(config: {
+		isPrivate: boolean;
+		spectatorMode: SpectatorMode;
+		gameKind?: 'castleFight' | 'legionTd';
+		ltdPickMode?: 'ap' | 'pr' | 'sd' | 'ar' | 'hp' | 'ph';
+		ltdTeamSize?: number;
+	}) {
 		busy = true;
 		errorMessage = null;
 		try {
 			const { db, uid } = await connect();
 			const entryName = player.forEntry(settings.locale);
 			const seed = Math.floor(Math.random() * 1_000_000);
+			const isLtd = config.gameKind === 'legionTd';
 			const teamSizeWest = 3;
 			const teamSizeEast = 3;
-			const teamSize = 3;
-			const slots = buildRoomSlots(teamSizeWest, teamSizeEast);
+			const effectiveWest = isLtd
+				? Math.max(1, Math.min(4, config.ltdTeamSize ?? 2))
+				: teamSizeWest;
+			const effectiveEast = isLtd
+				? Math.max(1, Math.min(4, config.ltdTeamSize ?? 2))
+				: teamSizeEast;
+			const teamSize = Math.max(effectiveWest, effectiveEast);
+			const slots = buildRoomSlots(effectiveWest, effectiveEast);
 			const roomConfig = {
-				modeId: 'standard',
+				modeId: isLtd ? 'legionTd' : 'standard',
 				teamSize,
-				teamSizeWest,
-				teamSizeEast,
+				teamSizeWest: effectiveWest,
+				teamSizeEast: effectiveEast,
 				slots,
 				allRandom: false,
 				uniqueRaces: false,
-				targetWins: 2,
-				startGold: 500,
+				targetWins: isLtd ? 1 : 2,
+				startGold: isLtd ? 750 : 500,
 				coinMode: 'normal' as const,
 				coinSpawnInterval: 40,
 				coinCount: 1,
-				fogOfWar: true,
+				fogOfWar: !isLtd,
 				isPrivate: config.isPrivate,
-				spectatorMode: config.spectatorMode
+				spectatorMode: config.spectatorMode,
+				...(isLtd ? { ltdPickMode: config.ltdPickMode ?? 'pr', ltdModifiers: 'cc,hg,gg' } : {})
 			};
 			const maxPlayers = countOpenHumanCapacity(roomConfig);
 			const code = await liveNet.createRoom({
@@ -378,7 +392,8 @@
 				});
 			}
 
-			await goto(`${resolve('/play/battle')}?room=${encodeURIComponent(code)}&host=1`);
+			const targetPath = isLtd ? resolve('/play/legion') : resolve('/play/battle');
+			await goto(`${targetPath}?room=${encodeURIComponent(code)}&host=1`);
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : 'Не вдалося створити кімнату';
 		} finally {
@@ -437,7 +452,9 @@
 				}).catch(() => {});
 			}
 
-			await goto(`${resolve('/play/battle')}?room=${encodeURIComponent(normalizedCode)}`);
+			const targetPath =
+				info.config?.modeId === 'legionTd' ? resolve('/play/legion') : resolve('/play/battle');
+			await goto(`${targetPath}?room=${encodeURIComponent(normalizedCode)}`);
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : 'Не вдалося увійти в кімнату';
 		} finally {
@@ -483,7 +500,9 @@
 				);
 			}
 			pendingInvite = null;
-			await goto(`${resolve('/play/battle')}?room=${encodeURIComponent(normalizedCode)}`);
+			const targetPath =
+				info.config?.modeId === 'legionTd' ? resolve('/play/legion') : resolve('/play/battle');
+			await goto(`${targetPath}?room=${encodeURIComponent(normalizedCode)}`);
 		} catch (err) {
 			errorMessage = err instanceof Error ? err.message : 'Не вдалося підключитися спостерігачем';
 		} finally {

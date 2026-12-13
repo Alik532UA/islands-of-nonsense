@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === '0a4335e6982e'"
+				".read": "auth != null && $v === 'fa2f24479039'"
 			}
 		},
 		"rooms": {
@@ -102,6 +102,12 @@
 						},
 						"botDifficulty": {
 							".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 80"
+						},
+						"ltdPickMode": {
+							".validate": "newData.val() === 'ap' || newData.val() === 'pr' || newData.val() === 'sd' || newData.val() === 'ar' || newData.val() === 'hp' || newData.val() === 'ph'"
+						},
+						"ltdModifiers": {
+							".validate": "newData.isString() && newData.val().length <= 32"
 						},
 						"slots": {
 							"$slotKey": {
@@ -229,7 +235,7 @@
 							".validate": "newData.val() === auth.uid"
 						},
 						"type": {
-							".validate": "newData.isString() && (newData.val() === 'BUILD' || newData.val() === 'UPGRADE' || newData.val() === 'SELL' || newData.val() === 'REPAIR' || newData.val() === 'CONTINUE_BUILD' || newData.val() === 'MOVE_WORKER' || newData.val() === 'ORDER_WORKER_MOVE' || newData.val() === 'USE_ABILITY' || newData.val() === 'BUY_ITEM' || newData.val() === 'DROP_ITEM' || newData.val() === 'PICKUP_ITEM' || newData.val() === 'TRANSFER_ITEM' || newData.val() === 'SWAP_ITEM' || newData.val() === 'USE_ITEM' || newData.val() === 'UPGRADE_FORGE' || newData.val() === 'SELECT_COMMANDER' || newData.val() === 'SET_RACE' || newData.val() === 'BRIDGE_REPAIR' || newData.val() === 'RESCUE_STRIKE' || newData.val() === 'CASTLE_SHOT' || newData.val() === 'UPGRADE_CASTLE_CANNON' || newData.val() === 'SURRENDER' || newData.val() === 'PAUSE' || newData.val() === 'RESUME' || newData.val() === 'NEXT_ROUND' || newData.val() === 'RESTART_MATCH' || newData.val() === 'HEARTBEAT' || newData.val() === 'CHECKSUM' || newData.val() === 'RESYNC_REQUEST' || newData.val() === 'RESYNC_BEGIN' || newData.val() === 'RESYNC_CHECKSUM' || newData.val() === 'RESYNC_READY' || newData.val() === 'RESYNC_RESUME' || newData.val() === 'CHAT' || newData.val() === 'lead')"
+							".validate": "newData.isString() && (newData.val() === 'BUILD' || newData.val() === 'UPGRADE' || newData.val() === 'SELL' || newData.val() === 'REPAIR' || newData.val() === 'CONTINUE_BUILD' || newData.val() === 'MOVE_WORKER' || newData.val() === 'ORDER_WORKER_MOVE' || newData.val() === 'USE_ABILITY' || newData.val() === 'BUY_ITEM' || newData.val() === 'DROP_ITEM' || newData.val() === 'PICKUP_ITEM' || newData.val() === 'TRANSFER_ITEM' || newData.val() === 'SWAP_ITEM' || newData.val() === 'USE_ITEM' || newData.val() === 'UPGRADE_FORGE' || newData.val() === 'SELECT_COMMANDER' || newData.val() === 'SET_RACE' || newData.val() === 'BRIDGE_REPAIR' || newData.val() === 'RESCUE_STRIKE' || newData.val() === 'CASTLE_SHOT' || newData.val() === 'UPGRADE_CASTLE_CANNON' || newData.val() === 'SURRENDER' || newData.val() === 'PAUSE' || newData.val() === 'RESUME' || newData.val() === 'NEXT_ROUND' || newData.val() === 'RESTART_MATCH' || newData.val() === 'HEARTBEAT' || newData.val() === 'CHECKSUM' || newData.val() === 'RESYNC_REQUEST' || newData.val() === 'RESYNC_BEGIN' || newData.val() === 'RESYNC_CHECKSUM' || newData.val() === 'RESYNC_READY' || newData.val() === 'RESYNC_RESUME' || newData.val() === 'CHAT' || newData.val() === 'lead' || newData.val() === 'LTD_PICK_BUILDER' || newData.val() === 'LTD_BUY_FIGHTER' || newData.val() === 'LTD_UPGRADE_FIGHTER' || newData.val() === 'LTD_SELL_FIGHTER' || newData.val() === 'LTD_BUILD_FARM' || newData.val() === 'LTD_HIRE_LUMBER' || newData.val() === 'LTD_SEND_MERC' || newData.val() === 'LTD_ALTAR_SET' || newData.val() === 'LTD_KING_SHOP_BUY' || newData.val() === 'LTD_KING_UPGRADE' || newData.val() === 'LTD_KING_SKILL' || newData.val() === 'LTD_CHOOSE_REWARD' || newData.val() === 'LTD_TEMPER_ARMY' || newData.val() === 'LTD_TELEPORT_BUILDER' || newData.val() === 'LTD_TRANSFER_RES' || newData.val() === 'LTD_HIRE_HERO' || newData.val() === 'LTD_START_WAVE' || newData.val() === 'LTD_FINAL_DECISION')"
 						},
 						"at": {
 							".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 60000"

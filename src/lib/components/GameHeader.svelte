@@ -13,7 +13,9 @@
 			page.url.pathname.endsWith('/islands-of-nonsense')
 	);
 	let isHiddenRoute = $derived(
-		page.url.pathname.includes('/play/battle') || page.url.pathname.includes('/assets-showcase')
+		page.url.pathname.includes('/play/battle') ||
+			page.url.pathname.includes('/play/legion') ||
+			page.url.pathname.includes('/assets-showcase')
 	);
 
 	function handleBack(e: MouseEvent) {

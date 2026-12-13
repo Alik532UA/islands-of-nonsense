@@ -117,7 +117,7 @@ function drawSilhouettePath(
 	}
 }
 
-function drawUnitSilhouette(
+export function drawUnitSilhouette(
 	g: Graphics,
 	kind: SilhouetteKind,
 	accentHex: number,

@@ -21,7 +21,9 @@
 	import { createKeySequence, listenForSequences } from '$lib/debug/keySequence';
 
 	let { children }: LayoutProps = $props();
-	let isBattleRoute = $derived(page.url.pathname.includes('/play/battle'));
+	let isBattleRoute = $derived(
+		page.url.pathname.includes('/play/battle') || page.url.pathname.includes('/play/legion')
+	);
 	let BgBattle = $state<Component | null>(null);
 
 	$effect(() => {

@@ -1,0 +1,230 @@
+{
+	"categories": [
+		{
+			"category": 0,
+			"key": "winner",
+			"namesUk": [
+				"Чемпіон Привозу",
+				"Батько-отаман",
+				"Бонд з Фонтану",
+				"Сеньйор-архітектор",
+				"Король Дерибасівської"
+			],
+			"namesEn": [
+				"Grand Market Champion",
+				"Supreme Hetman",
+				"Fountain Secret Agent",
+				"Senior Architect",
+				"King of Main Street"
+			]
+		},
+		{
+			"category": 1,
+			"key": "fastest",
+			"namesUk": [
+				"Спритний малий",
+				"Швидкий, як маршрутка",
+				"Форсаж з Пересипу",
+				"Дедлайн-ніндзя",
+				"Козак-Блискавка"
+			],
+			"namesEn": [
+				"Swift Striker",
+				"Express Shuttle",
+				"Turbo Outrider",
+				"Deadline Ninja",
+				"Lightning Cossack"
+			]
+		},
+		{
+			"category": 2,
+			"key": "mostLeaked",
+			"namesUk": [
+				"Гостинна душа",
+				"Двері навстіж",
+				"Пан Решето",
+				"Продакшн без тестів",
+				"Прохідний двір"
+			],
+			"namesEn": [
+				"Hospitable Soul",
+				"Wide-Open Gates",
+				"Lord Sieve",
+				"Untested Production",
+				"Open Courtyard"
+			]
+		},
+		{
+			"category": 3,
+			"key": "zeroLeaks",
+			"namesUk": [
+				"Залізна брама",
+				"Охайний хазяїн",
+				"Гендальф: не пройдеш",
+				"Нуль багів",
+				"Пильна тітонька з під'їзду"
+			],
+			"namesEn": [
+				"Iron Gatekeeper",
+				"Tidy Master",
+				"You Shall Not Pass",
+				"Zero Bugs",
+				"Watchful Concierge"
+			]
+		},
+		{
+			"category": 4,
+			"key": "boostedWaves",
+			"namesUk": [
+				"Відчайдух",
+				"Деплой у п'ятницю",
+				"Рембо з Таїрова",
+				"Козирний ризикант",
+				"Без бекапу і без страху"
+			],
+			"namesEn": [
+				"Daredevil",
+				"Friday Deployer",
+				"District Commando",
+				"Ace Risk-Taker",
+				"No Backup No Fear"
+			]
+		},
+		{
+			"category": 5,
+			"key": "neverBoosted",
+			"namesUk": [
+				"Боягуз-стратег",
+				"Спочатку бекап",
+				"Я вас прошу, не треба",
+				"Тихий, як штиль",
+				"Заєць з дипломом"
+			],
+			"namesEn": [
+				"Cautious Tactician",
+				"Backup First",
+				"Please No Rush",
+				"Calm Sea Breeze",
+				"Certified Safety Hare"
+			]
+		},
+		{
+			"category": 6,
+			"key": "mostGold",
+			"namesUk": [
+				"Куркуль",
+				"Дядя Скрудж з Молдаванки",
+				"Заначка під матрацом",
+				"Економить токени",
+				"Хрещений бухгалтер"
+			],
+			"namesEn": [
+				"Hoarder",
+				"Old Town Scrooge",
+				"Stash Under Mattress",
+				"Token Saver",
+				"Chief Accountant"
+			]
+		},
+		{
+			"category": 7,
+			"key": "richestArmy",
+			"namesUk": [
+				"Генеральний підрядник",
+				"Прораб всея лінії",
+				"Забудовник",
+				"Воєнком",
+				"Ще один юніт і все"
+			],
+			"namesEn": [
+				"General Contractor",
+				"Lane Foreman",
+				"Master Developer",
+				"Quartermaster",
+				"Just One More Unit"
+			]
+		},
+		{
+			"category": 8,
+			"key": "mostDamage",
+			"namesUk": [
+				"Людина-болгарка",
+				"Термінатор з Чорноморська",
+				"Тарас-розбишака",
+				"Джон Вік з Аркадії",
+				"Лютий вареник"
+			],
+			"namesEn": [
+				"Grinder Man",
+				"Black Sea Terminator",
+				"Taras the Smasher",
+				"Arcade Marksman",
+				"Furious Dumpling"
+			]
+		},
+		{
+			"category": 9,
+			"key": "lastPlace",
+			"namesUk": [
+				"Ще не вечір",
+				"Стажер надії",
+				"Вічний джун",
+				"Філософ поразок",
+				"Я тільки спитати"
+			],
+			"namesEn": [
+				"Night Is Young",
+				"Intern of Hope",
+				"Eternal Junior",
+				"Philosopher of Loss",
+				"Just Asking"
+			]
+		},
+		{
+			"category": 10,
+			"key": "fallback",
+			"namesUk": [
+				"Темна конячка",
+				"Скромний геній",
+				"Мовчазний Грицько",
+				"Працює - не чіпай",
+				"Таємничий пасажир",
+				"Людина-загадка",
+				"Чув дзвін",
+				"Вайбкодер на каві",
+				"Гість з Жмеринки",
+				"Спостерігач ООН",
+				"Той, хто в чаті",
+				"Нейромережа в халаті"
+			],
+			"namesEn": [
+				"Dark Horse",
+				"Humble Genius",
+				"Silent Observer",
+				"Works Dont Touch",
+				"Mystery Passenger",
+				"Enigma",
+				"Heard the Bell",
+				"Coffee Vibecoder",
+				"Surprise Guest",
+				"Neutral Envoy",
+				"Chat Regular",
+				"Bathrobe Neural Net"
+			]
+		}
+	],
+	"leakJokes": [
+		{
+			"uk": "нічого, наступного разу вийде краще (ні).",
+			"en": "no worries, next time will go better (not really)."
+		},
+		{
+			"uk": "монстри вже ставлять вашій лінії 5 зірок: прохід безкоштовний, черги немає.",
+			"en": "monsters already rated your lane 5 stars: free entry, no queue."
+		},
+		{
+			"uk": "це не дірка в обороні, це фіча! Король просить закрити тікет.",
+			"en": "that is not a defense hole, it is a feature! The King asks to close the ticket."
+		}
+	]
+}

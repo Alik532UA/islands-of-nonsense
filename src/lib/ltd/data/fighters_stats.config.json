@@ -1,0 +1,30 @@
+{
+	"formula": {
+		"hpPerGold": 12,
+		"dpsPerGold": 0.9,
+		"meleeRange": 90,
+		"rangedRange": 450,
+		"defaultSpeed": 140,
+		"defaultCooldownMelee": 1.0,
+		"defaultCooldownRanged": 1.1,
+		"roleHpMult": {
+			"melee": 1.15,
+			"ranged": 0.72,
+			"support": 0.85
+		},
+		"roleDpsMult": {
+			"melee": 0.9,
+			"ranged": 1.15,
+			"support": 0.75
+		}
+	},
+	"overrides": {
+		"f_03_06_phantom_t1": { "damageMin": 18, "damageMax": 22, "range": 100 },
+		"f_03_06_phantom_t2": { "damageMin": 34, "damageMax": 42, "range": 100 },
+		"f_03_06_phantom_t3": { "damageMin": 54, "damageMax": 64, "range": 100 },
+		"f_04_08_witchdoc_t2": { "range": 420 },
+		"f_04_10_treetime_t2": { "hp": 3600, "armor": 6 },
+		"f_05_05_butcher_t2": { "hp": 5800, "armor": 7 },
+		"f_06_11_devil_t2": { "hp": 11500, "damageMin": 360, "damageMax": 430, "armor": 9 }
+	}
+}

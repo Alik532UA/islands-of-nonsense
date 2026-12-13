@@ -1,0 +1,169 @@
+[
+	{
+		"id": "blade_1",
+		"kind": "blade",
+		"tier": 1,
+		"goldCost": 300,
+		"nameUk": "Клинок Короля I",
+		"nameEn": "Royal Blade I",
+		"damageBonus": 150
+	},
+	{
+		"id": "blade_2",
+		"kind": "blade",
+		"tier": 2,
+		"goldCost": 600,
+		"nameUk": "Клинок Короля II",
+		"nameEn": "Royal Blade II",
+		"damageBonus": 300
+	},
+	{
+		"id": "blade_3",
+		"kind": "blade",
+		"tier": 3,
+		"goldCost": 1200,
+		"nameUk": "Клинок Короля III",
+		"nameEn": "Royal Blade III",
+		"damageBonus": 900
+	},
+
+	{
+		"id": "shield_1",
+		"kind": "shield",
+		"tier": 1,
+		"goldCost": 300,
+		"nameUk": "Щит Короля I",
+		"nameEn": "Royal Shield I",
+		"armorBonus": 7
+	},
+	{
+		"id": "shield_2",
+		"kind": "shield",
+		"tier": 2,
+		"goldCost": 600,
+		"nameUk": "Щит Короля II",
+		"nameEn": "Royal Shield II",
+		"armorBonus": 15
+	},
+	{
+		"id": "shield_3",
+		"kind": "shield",
+		"tier": 3,
+		"goldCost": 1200,
+		"nameUk": "Щит Короля III",
+		"nameEn": "Royal Shield III",
+		"armorBonus": 30
+	},
+
+	{
+		"id": "heart_1",
+		"kind": "heart",
+		"tier": 1,
+		"goldCost": 300,
+		"nameUk": "Серце Короля I",
+		"nameEn": "Royal Heart I",
+		"hpBonus": 2500
+	},
+	{
+		"id": "heart_2",
+		"kind": "heart",
+		"tier": 2,
+		"goldCost": 600,
+		"nameUk": "Серце Короля II",
+		"nameEn": "Royal Heart II",
+		"hpBonus": 5000
+	},
+	{
+		"id": "heart_3",
+		"kind": "heart",
+		"tier": 3,
+		"goldCost": 1200,
+		"nameUk": "Серце Короля III",
+		"nameEn": "Royal Heart III",
+		"hpBonus": 15000
+	},
+
+	{
+		"id": "gloves_1",
+		"kind": "gloves",
+		"tier": 1,
+		"goldCost": 300,
+		"nameUk": "Рукавиці Короля I",
+		"nameEn": "Royal Gauntlets I",
+		"attackSpeedPct": 0.2
+	},
+	{
+		"id": "gloves_2",
+		"kind": "gloves",
+		"tier": 2,
+		"goldCost": 600,
+		"nameUk": "Рукавиці Короля II",
+		"nameEn": "Royal Gauntlets II",
+		"attackSpeedPct": 0.4
+	},
+	{
+		"id": "gloves_3",
+		"kind": "gloves",
+		"tier": 3,
+		"goldCost": 1200,
+		"nameUk": "Рукавиці Короля III",
+		"nameEn": "Royal Gauntlets III",
+		"attackSpeedPct": 0.8
+	},
+
+	{
+		"id": "mask_1",
+		"kind": "mask",
+		"tier": 1,
+		"goldCost": 300,
+		"nameUk": "Маска Короля I",
+		"nameEn": "Royal Mask I",
+		"lifestealPct": 0.1
+	},
+	{
+		"id": "mask_2",
+		"kind": "mask",
+		"tier": 2,
+		"goldCost": 600,
+		"nameUk": "Маска Короля II",
+		"nameEn": "Royal Mask II",
+		"lifestealPct": 0.2
+	},
+	{
+		"id": "mask_3",
+		"kind": "mask",
+		"tier": 3,
+		"goldCost": 1200,
+		"nameUk": "Маска Короля III",
+		"nameEn": "Royal Mask III",
+		"lifestealPct": 0.35
+	},
+
+	{
+		"id": "chalice_1",
+		"kind": "chalice",
+		"tier": 1,
+		"goldCost": 300,
+		"nameUk": "Кубок Життя I",
+		"nameEn": "Chalice of Life I",
+		"hpRegenPerSec": 30
+	},
+	{
+		"id": "chalice_2",
+		"kind": "chalice",
+		"tier": 2,
+		"goldCost": 600,
+		"nameUk": "Кубок Життя II",
+		"nameEn": "Chalice of Life II",
+		"hpRegenPerSec": 60
+	},
+	{
+		"id": "chalice_3",
+		"kind": "chalice",
+		"tier": 3,
+		"goldCost": 1200,
+		"nameUk": "Кубок Життя III",
+		"nameEn": "Chalice of Life III",
+		"hpRegenPerSec": 150
+	}
+]

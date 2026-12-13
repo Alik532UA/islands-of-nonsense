@@ -5,7 +5,13 @@
 
 	interface Props {
 		busy: boolean;
-		onCreate: (config: { isPrivate: boolean; spectatorMode: SpectatorMode }) => void;
+		onCreate: (config: {
+			isPrivate: boolean;
+			spectatorMode: SpectatorMode;
+			gameKind?: 'castleFight' | 'legionTd';
+			ltdPickMode?: 'ap' | 'pr' | 'sd' | 'ar' | 'hp' | 'ph';
+			ltdTeamSize?: number;
+		}) => void;
 		onBack: () => void;
 	}
 
@@ -13,9 +19,12 @@
 
 	let isPrivate = $state(false);
 	let spectatorMode = $state<SpectatorMode>('anytime');
+	let gameKind = $state<'castleFight' | 'legionTd'>('castleFight');
+	let ltdPickMode = $state<'ap' | 'pr' | 'sd' | 'ar' | 'hp' | 'ph'>('pr');
+	let ltdTeamSize = $state(2);
 
 	function submit() {
-		onCreate({ isPrivate, spectatorMode });
+		onCreate({ isPrivate, spectatorMode, gameKind, ltdPickMode, ltdTeamSize });
 	}
 </script>
 
@@ -40,6 +49,68 @@
 			<UiIcon name="arrowLeft" class="w-5 h-5" />
 		</button>
 	</div>
+
+	<!-- Game Kind (Castle Fight vs Legion TD X20) -->
+	<div class="mb-5">
+		<span class="block text-xs font-semibold text-slate-400 mb-2 uppercase tracking-wider">
+			{t('ltd.gameKind')}
+		</span>
+		<div class="flex gap-2">
+			<button
+				type="button"
+				data-testid="create-kind-cf-btn"
+				class="flex-1 min-h-[42px] py-2 px-3 border rounded-[8px] text-xs font-bold text-center transition-colors cursor-pointer {gameKind ===
+				'castleFight'
+					? 'bg-amber-500/20 border-amber-400 text-amber-200'
+					: 'bg-[#121826] border-slate-700 text-slate-400 hover:border-slate-500'}"
+				onclick={() => (gameKind = 'castleFight')}
+			>
+				{t('ltd.gameKindCf')}
+			</button>
+			<button
+				type="button"
+				data-testid="create-kind-ltd-btn"
+				class="flex-1 min-h-[42px] py-2 px-3 border rounded-[8px] text-xs font-bold text-center transition-colors cursor-pointer {gameKind ===
+				'legionTd'
+					? 'bg-sky-500/20 border-sky-400 text-sky-200'
+					: 'bg-[#121826] border-slate-700 text-slate-400 hover:border-slate-500'}"
+				onclick={() => (gameKind = 'legionTd')}
+			>
+				{t('ltd.gameKindLtd')}
+			</button>
+		</div>
+	</div>
+
+	{#if gameKind === 'legionTd'}
+		<div class="mb-5 grid grid-cols-2 gap-2">
+			<label class="text-xs text-slate-300 font-bold">
+				<span class="block text-[11px] text-slate-400 mb-1">{t('ltd.pickMode')}</span>
+				<select
+					bind:value={ltdPickMode}
+					class="w-full min-h-[40px] px-2.5 rounded-[8px] bg-[#121826] border border-slate-700 text-slate-200"
+				>
+					<option value="pr">{t('ltd.pick.pr')}</option>
+					<option value="ap">{t('ltd.pick.ap')}</option>
+					<option value="ar">{t('ltd.pick.ar')}</option>
+					<option value="sd">{t('ltd.pick.sd')}</option>
+					<option value="hp">{t('ltd.pick.hp')}</option>
+					<option value="ph">{t('ltd.pick.ph')}</option>
+				</select>
+			</label>
+			<label class="text-xs text-slate-300 font-bold">
+				<span class="block text-[11px] text-slate-400 mb-1">{t('ltd.format')}</span>
+				<select
+					bind:value={ltdTeamSize}
+					class="w-full min-h-[40px] px-2.5 rounded-[8px] bg-[#121826] border border-slate-700 text-slate-200"
+				>
+					<option value={1}>1v1</option>
+					<option value={2}>2v2</option>
+					<option value={3}>3v3</option>
+					<option value={4}>4v4</option>
+				</select>
+			</label>
+		</div>
+	{/if}
 
 	<!-- Room Access (Public vs Private) -->
 	<div class="mb-6">

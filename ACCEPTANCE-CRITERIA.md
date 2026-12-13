@@ -277,7 +277,7 @@
 - **Коли (When)**: Ініціалізуються команди та боти оновлюються в симуляції.
 - **Тоді (Then)**: Кожен бот керує виключно власним робітником і слотом, боти отримують унікальні раси без повторень у `botVsBot`, а темп рішень масштабується зі складністю.
 - **Реалізація**: `src/lib/engine/botAI.ts`, `src/lib/engine/simulation.ts`
-- **Верифікація**: `src/lib/engine/botIndependence.test.ts`, `src/lib/engine/botDifficulty.test.ts`, `src/lib/engine/matchConfig.test.ts`
+- **Верифікація**: `src/lib/engine/botIndependence.test.ts`, `src/lib/engine/botDifficulty.test.ts`, `src/lib/engine/matchConfig.test.ts`, `src/lib/ltd/bot/ltdBotAI.test.ts`
 
 ---
 
@@ -351,7 +351,7 @@
 - **Коли (When)**: Виконується крок розділення натовпу або стартує новий раунд після перемоги в попередньому.
 - **Тоді (Then)**: Юніти зберігають мінімальну дистанцію між собою та обходять споруди, а при переході в новий раунд карта, будівлі, юніти, рятівні удари й ресурси чисто скидаються зі збереженням рахунку серії.
 - **Реалізація**: `src/lib/engine/spatialGrid.ts`, `src/lib/engine/combatSystem.ts`, `src/lib/engine/simulation.ts`
-- **Верифікація**: `src/lib/engine/crowdPhysics.test.ts`, `src/lib/engine/matchRounds.test.ts`, `src/lib/engine/teamBattle.test.ts`, `src/lib/engine/workerNavigation.test.ts`
+- **Верифікація**: `src/lib/engine/crowdPhysics.test.ts`, `src/lib/engine/matchRounds.test.ts`, `src/lib/engine/teamBattle.test.ts`, `src/lib/engine/workerNavigation.test.ts`, `src/lib/ltd/data/ltdData.test.ts`, `src/lib/ltd/engine/combatEngine.test.ts`, `src/lib/ltd/engine/ltdSimulation.test.ts`, `src/lib/ltd/engine/eventsAndBoss.test.ts`
 
 ### [AC-COMBAT-8] Нейтральні боси та детермінований аудит балансу рас (±12%)
 
@@ -599,7 +599,7 @@
 - **Надійність**: Контрольні суми спільного тіку передаються із рознесенням за слотами; повторні запити відновлення обмежено на рівні кімнати до одного на 5 секунд. Спостерігач із локальною розбіжністю відтворює стан без паузи для гравців. Гравець або спостерігач, що підключається під час відновлення, отримує повну історію та приєднується до поточного бар'єра; завершені бар'єри відновлюють часові прив'язки без повторного запуску. Таймаут продовжується лише за наявності прогресу replay і обмежений 30 секундами бездіяльності. Якщо присутність підтвердила відсутність гравця протягом 5 секунд, відновлення завершується з помилкою; повторна спроба доступна після повернення, але матч не продовжується без цього гравця.
 - **Межі гарантій**: Контрольна сума не є криптографічним доказом, а клієнтська перевірка готовності не замінює серверну античит-перевірку.
 - **Реалізація**: `src/lib/net/matchSync.ts`, `src/lib/net/clockLeadTracker.ts`, `src/lib/net/moveApplier.ts`, `src/lib/net/recoverySnapshotStore.ts`, `src/lib/net/checksumTracker.ts`, `src/lib/net/recoveryHistory.ts`, `src/lib/net/simulationChecksum.ts`, `src/lib/net/actionValidation.ts`, `src/lib/engine/simulationSnapshot.ts`, `src/lib/engine/battleLoop.ts`
-- **Верифікація**: `src/lib/net/matchSync.test.ts`, `src/lib/net/clockLeadTracker.test.ts`, `src/lib/net/moveApplier.test.ts`, `src/lib/net/recoverySnapshotStore.test.ts`, `src/lib/net/onlineSyncParity.test.ts`, `src/lib/net/simulationChecksum.test.ts`, `src/lib/engine/determinism.test.ts`, `src/lib/engine/simulationSnapshot.test.ts`, `src/lib/engine/battleLoop.test.ts`, `src/lib/net/actionValidation.test.ts`, `tests/recovery-dialog.spec.ts`
+- **Верифікація**: `src/lib/net/matchSync.test.ts`, `src/lib/net/clockLeadTracker.test.ts`, `src/lib/net/moveApplier.test.ts`, `src/lib/net/recoverySnapshotStore.test.ts`, `src/lib/net/onlineSyncParity.test.ts`, `src/lib/net/simulationChecksum.test.ts`, `src/lib/engine/determinism.test.ts`, `src/lib/engine/simulationSnapshot.test.ts`, `src/lib/engine/battleLoop.test.ts`, `src/lib/net/actionValidation.test.ts`, `src/lib/ltd/net/ltdMatchSync.test.ts`, `tests/recovery-dialog.spec.ts`
 
 ### [AC-ONLINE-3] Повна двостороння симетрія West vs East в онлайн-матчах
 
@@ -777,7 +777,7 @@
 - **Коли (When)**: Рендериться будь-яка пара расових будівель, робітників або бойових юнітів західної чи східної команди.
 - **Тоді (Then)**: Жодні дві расові сутності в межах набору не мають однакового візуалу, а східні й західні юніти розвернуті обличчям і зброєю у напрямку атаки.
 - **Реалізація**: `src/lib/renderer/unitModels.ts`, `src/lib/renderer/workerModels.ts`, `src/lib/renderer/buildingModels.ts`
-- **Верифікація**: `src/lib/renderer/unitModelsUnique.test.ts`, `src/lib/renderer/buildingModelsUnique.test.ts`, `src/lib/renderer/unitModels.test.ts`, `src/lib/renderer/workerModels.test.ts`, `src/lib/renderer/unitFacing.test.ts`
+- **Верифікація**: `src/lib/renderer/unitModelsUnique.test.ts`, `src/lib/renderer/buildingModelsUnique.test.ts`, `src/lib/renderer/unitModels.test.ts`, `src/lib/renderer/workerModels.test.ts`, `src/lib/renderer/unitFacing.test.ts`, `src/lib/ltd/renderer/ltdRenderer.test.ts`
 
 ### [AC-VISUAL-8] Перемикач графічних стилів `2.5d` та `hd-webp (beta)`
 
@@ -851,7 +851,7 @@
 - **Коли (When)**: HP власного замку падає нижче 25% або рендеряться маршрути `/`, `/play`, `/online`, `/account`.
 - **Тоді (Then)**: Скрінрідер отримує `assertive` попередження для сторони гравця, модалки не виходять за межі екрана, а Axe фіксує 0 порушень доступності та 100% доступних імен кнопок.
 - **Реалізація**: `src/lib/components/SettingsModal.svelte`, `src/lib/components/MatchConfigModal.svelte`, `src/lib/services/battleAnnouncer.svelte.ts`
-- **Верифікація**: `src/lib/components/modalViewportOverflow.test.ts`, `src/lib/components/settingsModal.test.ts`, `src/lib/components/matchSetupLobby.test.ts`, `src/lib/services/battleAnnouncer.test.ts`, `tests/a11y.spec.ts`
+- **Верифікація**: `src/lib/components/modalViewportOverflow.test.ts`, `src/lib/components/settingsModal.test.ts`, `src/lib/components/matchSetupLobby.test.ts`, `src/lib/services/battleAnnouncer.test.ts`, `tests/a11y.spec.ts`, `tests/legion-td.spec.ts`
 
 ### [AC-UI-6] Глобальний перемикач повного екрана, тости та браузерні сповіщення
 

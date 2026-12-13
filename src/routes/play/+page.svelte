@@ -59,6 +59,9 @@
 	let dailyBoardOpen = $state(false);
 	let dailyBoardRows = $state<DailyEntry[]>([]);
 	let dailyBoardLoading = $state(false);
+	let ltdPickMode = $state<'pr' | 'ap' | 'ar' | 'sd' | 'hp' | 'ph'>('pr');
+	let ltdTeamSize = $state(2);
+	let ltdBotDifficulty = $state(15);
 
 	async function toggleDailyBoard() {
 		dailyBoardOpen = !dailyBoardOpen;
@@ -235,6 +238,15 @@
 		let targetUrl = resolve('/play/battle');
 		if (urlParam) targetUrl += `?mode=${urlParam}`;
 		goto(targetUrl);
+	}
+
+	function launchLegionTd() {
+		const params = new URLSearchParams({
+			pick: ltdPickMode,
+			teamSize: String(ltdTeamSize),
+			diff: String(ltdBotDifficulty)
+		});
+		goto(`${resolve('/play/legion')}?${params.toString()}`);
 	}
 
 	function startVsBotQuick() {
@@ -905,6 +917,73 @@
 					{/if}
 				</div>
 			{/if}
+		</div>
+
+		<!-- Legion TD X20 Mode Card -->
+		<div class="w-full max-w-7xl px-2 mt-3 shrink-0" data-testid="play-legion-banner">
+			<div
+				class="bg-[var(--color-bg-card,#131826)]/95 border border-sky-500/45 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-lg"
+			>
+				<div class="flex items-center gap-3 min-w-0">
+					<div
+						class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-400/50 flex items-center justify-center shrink-0"
+					>
+						<UiIcon name="swords" class="w-5 h-5 text-sky-300" />
+					</div>
+					<div class="min-w-0">
+						<div class="text-xs font-black uppercase tracking-wider text-sky-300">
+							{t('ltd.title')}
+						</div>
+						<div class="text-[11px] text-slate-300 truncate mt-0.5">
+							{t('ltd.subtitle')}
+						</div>
+					</div>
+				</div>
+
+				<div class="flex flex-wrap items-center gap-2 shrink-0">
+					<select
+						bind:value={ltdPickMode}
+						aria-label={t('ltd.pickMode')}
+						class="min-h-[38px] px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+					>
+						<option value="pr">{t('ltd.pick.pr')}</option>
+						<option value="ap">{t('ltd.pick.ap')}</option>
+						<option value="ar">{t('ltd.pick.ar')}</option>
+						<option value="sd">{t('ltd.pick.sd')}</option>
+						<option value="hp">{t('ltd.pick.hp')}</option>
+						<option value="ph">{t('ltd.pick.ph')}</option>
+					</select>
+					<select
+						bind:value={ltdTeamSize}
+						aria-label={t('ltd.format')}
+						class="min-h-[38px] px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+					>
+						<option value={1}>1v1</option>
+						<option value={2}>2v2</option>
+						<option value={3}>3v3</option>
+						<option value={4}>4v4</option>
+					</select>
+					<select
+						bind:value={ltdBotDifficulty}
+						aria-label={t('play.label.difficulty')}
+						class="min-h-[38px] px-2.5 py-1 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 cursor-pointer"
+					>
+						<option value={0}>{t('play.diff.easy')}</option>
+						<option value={15}>{t('play.diff.normal')}</option>
+						<option value={30}>{t('play.diff.hard')}</option>
+						<option value={80}>{t('play.diff.insane')}</option>
+					</select>
+					<button
+						type="button"
+						onclick={launchLegionTd}
+						class="min-h-[40px] px-4 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow"
+						data-testid="play-legion-btn"
+					>
+						<UiIcon name="play" class="w-3.5 h-3.5 fill-current" />
+						<span>{t('ltd.playBtn')}</span>
+					</button>
+				</div>
+			</div>
 		</div>
 
 		<!-- Bottom Spacer: 2.5 parts so drawer fits below without screen overflow -->
