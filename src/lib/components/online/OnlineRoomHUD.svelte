@@ -703,6 +703,8 @@
 				const { db } = await connect();
 				await removeFromLobby(db, roomCode).catch(() => {});
 				await liveNet.closeRoom(roomCode).catch(() => {});
+			} else {
+				await liveNet.leaveRoom(roomCode).catch(() => {});
 			}
 		} finally {
 			await goto(resolve('/online'));

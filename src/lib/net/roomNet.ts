@@ -30,6 +30,7 @@ export interface RoomNet {
 	peekMembers(code: string): Promise<Member[] | null>;
 	roomTransport(code: string): Promise<RoomTransport>;
 	closeRoom(code: string): Promise<void>;
+	leaveRoom(code: string): Promise<void>;
 	sendChatMessage(
 		code: string,
 		senderName: string,
@@ -62,6 +63,7 @@ export const liveNet: RoomNet = {
 	peekMembers: async (code) => (await import('./rtdbRoom')).peekMembers(code),
 	roomTransport: async (code) => (await import('./rtdbRoom')).roomTransport(code),
 	closeRoom: async (code) => (await import('./rtdbRoom')).closeRoom(code),
+	leaveRoom: async (code) => (await import('./rtdbRoom')).leaveRoom(code),
 	sendChatMessage: async (code, senderName, text, options) =>
 		(await import('./rtdbRoom')).sendChatMessage(code, senderName, text, options),
 	me: async () => (await (await import('./firebase')).connect()).uid,

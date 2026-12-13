@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { buildSeekTicket, seekMatch } from './seek';
 import { isCompatibleLobbyRoom, RULES_VERSION } from './lobby';
 import type { Database } from 'firebase/database';
@@ -82,5 +84,11 @@ describe('seek matchmaking & RTDB schema compliance', () => {
 				now
 			)
 		).toBe(false);
+	});
+
+	it('uses event-driven onValue subscription instead of a polling loop while waiting for peer host', () => {
+		const source = readFileSync(resolve(process.cwd(), 'src/lib/net/seek.ts'), 'utf8');
+		expect(source).toContain('onValue(');
+		expect(source).not.toContain('POLL_STEP_MS');
 	});
 });

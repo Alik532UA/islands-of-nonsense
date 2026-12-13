@@ -1,6 +1,7 @@
 import { validatePlayerMove } from '$lib/net/actionValidation';
 import type { Move, MovePayload, RoomTransport } from '$lib/net/roomTypes';
-import type { LtdSimulation } from '../engine/ltdSimulation';
+import { LTD_SIM_TICK_DT } from '../constants';
+import type { LtdSimulation, LtdSimulationSnapshot } from '../engine/ltdSimulation';
 import { applyLtdSimulationMove } from './ltdMoveApplier';
 
 export function computeLtdSimChecksum(sim: LtdSimulation): string {
@@ -32,7 +33,9 @@ export interface LtdMatchSyncOptions {
 	localSlot: number;
 	uidToSlot: Record<string, number>;
 	commandLeadTicks?: number;
+	stepDt?: number;
 	onDesync?: (info: { tick: number; localChecksum: string; remoteChecksum: string }) => void;
+	onResync?: (info: { fromTick: number; toTick: number; checksum: string }) => void;
 	onGone?: (reason: string) => void;
 }
 
@@ -49,10 +52,16 @@ export class LtdMatchSync {
 	private nextSeq = 1;
 	private processedSeqs = new Set<number>();
 	private pendingMoves: Move[] = [];
+	private appliedMoves: Move[] = [];
 	private checkpoints = new Map<number, string>();
+	private snapshots = new Map<number, LtdSimulationSnapshot>();
+	private initialSnapshot: LtdSimulationSnapshot;
+	private lastSnapshotTick = 0;
 	private commandLeadTicks: number;
+	private stepDt: number;
 	private unwatch: (() => void) | null = null;
 	private onDesync?: LtdMatchSyncOptions['onDesync'];
+	private onResync?: LtdMatchSyncOptions['onResync'];
 
 	constructor(options: LtdMatchSyncOptions) {
 		this.sim = options.sim;
@@ -60,7 +69,11 @@ export class LtdMatchSync {
 		this.localUid = options.localUid;
 		this.localSlot = options.localSlot;
 		this.commandLeadTicks = options.commandLeadTicks ?? 2;
+		this.stepDt = options.stepDt ?? LTD_SIM_TICK_DT;
 		this.onDesync = options.onDesync;
+		this.onResync = options.onResync;
+		this.initialSnapshot = options.sim.exportSnapshot();
+		this.lastSnapshotTick = options.sim.tick;
 		for (const [uid, slot] of Object.entries(options.uidToSlot)) {
 			this.uidToSlot.set(uid, slot);
 		}
@@ -93,6 +106,10 @@ export class LtdMatchSync {
 					const local = this.checkpoints.get(tTick);
 					if (local && local !== remote) {
 						this.onDesync?.({ tick: tTick, localChecksum: local, remoteChecksum: remote });
+						const recovered = this.recoverFromTick(tTick);
+						if (recovered) {
+							this.onResync?.(recovered);
+						}
 					}
 				}
 				continue;
@@ -139,8 +156,62 @@ export class LtdMatchSync {
 		ready.sort((a, b) => (a.payload?.tick ?? 0) - (b.payload?.tick ?? 0) || a.seq - b.seq);
 		for (const m of ready) {
 			applyLtdSimulationMove(this.sim, m, this.uidToSlot);
+			this.appliedMoves.push(m);
+		}
+		if (this.sim.tick - this.lastSnapshotTick >= 20) {
+			this.snapshots.set(this.sim.tick, this.sim.exportSnapshot());
+			this.lastSnapshotTick = this.sim.tick;
+			if (this.snapshots.size > 6) {
+				const oldestKey = this.snapshots.keys().next().value;
+				if (oldestKey !== undefined) this.snapshots.delete(oldestKey);
+			}
 		}
 		return ready.length;
+	}
+
+	/**
+	 * Rolls back to the latest verified snapshot strictly before `mismatchTick` (or initial snapshot)
+	 * and deterministically replays commands up to the current tick to heal transient divergence.
+	 */
+	public recoverFromTick(
+		mismatchTick: number
+	): { fromTick: number; toTick: number; checksum: string } | null {
+		const targetTick = this.sim.tick;
+		for (const sTick of [...this.snapshots.keys()]) {
+			if (sTick >= mismatchTick) this.snapshots.delete(sTick);
+		}
+
+		let baseSnapshot = this.initialSnapshot;
+		for (const [sTick, snap] of this.snapshots.entries()) {
+			if (sTick < mismatchTick && sTick >= baseSnapshot.tick) {
+				baseSnapshot = snap;
+			}
+		}
+
+		this.sim.restoreSnapshot(baseSnapshot);
+		const replayMoves = this.appliedMoves
+			.filter(
+				(m) => (m.payload?.tick ?? 0) >= baseSnapshot.tick && (m.payload?.tick ?? 0) <= targetTick
+			)
+			.sort((a, b) => (a.payload?.tick ?? 0) - (b.payload?.tick ?? 0) || a.seq - b.seq);
+
+		let idx = 0;
+		while (this.sim.tick < targetTick) {
+			while (idx < replayMoves.length && (replayMoves[idx].payload?.tick ?? 0) <= this.sim.tick) {
+				applyLtdSimulationMove(this.sim, replayMoves[idx], this.uidToSlot);
+				idx++;
+			}
+			this.sim.step(this.stepDt);
+		}
+		while (idx < replayMoves.length && (replayMoves[idx].payload?.tick ?? 0) <= targetTick) {
+			applyLtdSimulationMove(this.sim, replayMoves[idx], this.uidToSlot);
+			idx++;
+		}
+
+		const checksum = computeLtdSimChecksum(this.sim);
+		this.checkpoints.set(this.sim.tick, checksum);
+		this.lastSnapshotTick = this.sim.tick;
+		return { fromTick: baseSnapshot.tick, toTick: targetTick, checksum };
 	}
 
 	public recordCheckpointChecksum(): string {

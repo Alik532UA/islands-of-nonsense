@@ -618,6 +618,15 @@ export async function kickMember(code: string, targetUid: string): Promise<void>
 }
 
 /**
+ * Removes only the local signed-in member from `rooms/{code}/members/{uid}` when leaving voluntarily.
+ */
+export async function leaveRoom(code: string): Promise<void> {
+	const { db, uid } = await connect();
+	const { ref, remove } = await import('firebase/database');
+	await remove(ref(db, `rooms/${code}/members/${uid}`));
+}
+
+/**
  * Sends an atomic, RTDB-rate-limited room chat message (simultaneously updates members/$uid/lastChatAt).
  */
 export async function sendChatMessage(

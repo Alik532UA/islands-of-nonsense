@@ -23,6 +23,11 @@ export interface SeekDeps {
 	joinRoom?: typeof joinRoom;
 	publishToLobby?: typeof publishToLobby;
 	updateLobbyPlayers?: typeof updateLobbyPlayers;
+	waitForPeerRoom?: (
+		peerUid: string,
+		waitMs: number,
+		signal?: AbortSignal
+	) => Promise<LobbyRoom | null>;
 	now?: () => number;
 }
 
@@ -31,8 +36,7 @@ export interface SeekOptions {
 }
 
 const SEEK_WINDOW_MS = 20_000;
-const POLL_WAIT_MS = 3_000;
-const POLL_STEP_MS = 400;
+const PEER_WAIT_MS = 3_000;
 
 function teamSizeForSeekFormat(format: SeekFormat): 1 | 2 | 3 {
 	if (format === '3v3') return 3;
@@ -92,8 +96,18 @@ export async function seekMatch(
 	const format: SeekFormat = options.format ?? '1v1';
 	const teamSize = teamSizeForSeekFormat(format);
 	const dbModule = await import('firebase/database');
-	const { ref, get, set, remove, onDisconnect, serverTimestamp, query, orderByChild, limitToLast } =
-		dbModule;
+	const {
+		ref,
+		get,
+		set,
+		remove,
+		onValue,
+		onDisconnect,
+		serverTimestamp,
+		query,
+		orderByChild,
+		limitToLast
+	} = dbModule;
 
 	const doCreateRoom = deps.createRoom ?? (await import('./rtdbRoom')).createRoom;
 	const doJoinRoom = deps.joinRoom ?? (await import('./rtdbRoom')).joinRoom;
@@ -156,35 +170,65 @@ export async function seekMatch(
 			}
 		}
 
-		// If peer exists and peer has lexicographically smaller UID, wait briefly for their room in lobby
+		// If peer exists and peer has lexicographically smaller UID, subscribe to lobby updates for their room
 		if (peerUid && player.uid > peerUid) {
-			const deadline = nowFn() + POLL_WAIT_MS;
-			while (nowFn() < deadline) {
-				if (signal?.aborted) throw new Error('Search cancelled');
-				await new Promise((r) => setTimeout(r, POLL_STEP_MS));
-				if (signal?.aborted) throw new Error('Search cancelled');
-				const checkLobby = await get(lobbyRef);
-				if (checkLobby.exists()) {
-					const matchRoom = Object.values(checkLobby.val() as Record<string, LobbyRoom>).find(
+			const findMatchingRoom = (raw: Record<string, LobbyRoom> | null): LobbyRoom | null => {
+				if (!raw) return null;
+				return (
+					Object.values(raw).find(
 						(r) =>
 							r &&
 							r.hostUid === peerUid &&
 							r.rulesVersion === RULES_VERSION &&
 							r.players < r.maxPlayers
-					);
-					if (matchRoom) {
-						await cleanupTicket();
-						await doJoinRoom(matchRoom.code, {
-							name: player.name,
-							role: 'player',
-							country: player.country,
-							avatar: player.avatar,
-							team: 'east'
-						});
-						await doUpdatePlayers(db, matchRoom.code, matchRoom.players + 1).catch(() => {});
-						return { code: matchRoom.code, isHost: false };
-					}
-				}
+					) ?? null
+				);
+			};
+
+			const matchRoom = deps.waitForPeerRoom
+				? await deps.waitForPeerRoom(peerUid, PEER_WAIT_MS, signal)
+				: await new Promise<LobbyRoom | null>((resolve, reject) => {
+						let settled = false;
+						let unsub: () => void = () => {};
+						const finish = (room: LobbyRoom | null, err?: Error) => {
+							if (settled) return;
+							settled = true;
+							clearTimeout(timer);
+							signal?.removeEventListener('abort', onAbort);
+							unsub();
+							if (err) reject(err);
+							else resolve(room);
+						};
+						const onAbort = () => finish(null, new Error('Search cancelled'));
+						const timer = setTimeout(() => finish(null), PEER_WAIT_MS);
+						if (signal?.aborted) {
+							onAbort();
+							return;
+						}
+						signal?.addEventListener('abort', onAbort, { once: true });
+						unsub = onValue(
+							lobbyRef,
+							(snap) => {
+								const found = snap.exists()
+									? findMatchingRoom(snap.val() as Record<string, LobbyRoom>)
+									: null;
+								if (found) finish(found);
+							},
+							() => finish(null)
+						);
+					});
+
+			if (matchRoom) {
+				await cleanupTicket();
+				await doJoinRoom(matchRoom.code, {
+					name: player.name,
+					role: 'player',
+					country: player.country,
+					avatar: player.avatar,
+					team: 'east'
+				});
+				await doUpdatePlayers(db, matchRoom.code, matchRoom.players + 1).catch(() => {});
+				return { code: matchRoom.code, isHost: false };
 			}
 		}
 
