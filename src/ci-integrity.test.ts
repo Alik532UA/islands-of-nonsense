@@ -91,11 +91,11 @@ describe('CI & Testing Integrity Invariants (CI-CD-AND-TOOLS-v10)', () => {
 		const verified = new Set([
 			'actions/checkout@v7',
 			'actions/setup-node@v7',
-			'actions/setup-java@v5',
+			'actions/setup-java@v6',
 			'actions/upload-artifact@v7',
 			'actions/upload-pages-artifact@v5',
 			'actions/deploy-pages@v5',
-			'actions/github-script@v8'
+			'actions/github-script@v9'
 		]);
 		for (const wf of workflows) {
 			const content = fs.readFileSync(path.join(wfDir, wf), 'utf-8');
