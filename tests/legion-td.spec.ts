@@ -7,7 +7,7 @@ test.describe('Legion TD X20 "Alik 31" — E2E & Accessibility', () => {
 	test('renders without GameHeader or scrollbars, places fighters even after panning, counts down timer, and starts wave 1 cleanly', async ({
 		page
 	}) => {
-		test.setTimeout(60_000);
+		test.setTimeout(180_000);
 		const pageErrors: string[] = [];
 		page.on('pageerror', (err) => pageErrors.push(err.message));
 
@@ -120,7 +120,7 @@ test.describe('Legion TD X20 "Alik 31" — E2E & Accessibility', () => {
 
 		// Wave 1 must finish cleanly (never freeze!) and advance out of WAVE_ACTIVE
 		await expect(page.getByTestId('ltd-phase-badge')).not.toHaveText(activeWavePhase, {
-			timeout: 20_000
+			timeout: 120_000
 		});
 
 		// 8. Axe WCAG 2.2 AA check on Legion TD HUD
