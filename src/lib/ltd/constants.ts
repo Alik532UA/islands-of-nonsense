@@ -1,4 +1,4 @@
-export const LTD_SIM_TICK_DT = 0.1; // 100 ms deterministic core step
+export const LTD_SIM_TICK_DT = 0.05; // 20 Hz deterministic core step (interpolated to 60 FPS in renderer)
 export const LTD_EVENT_AGGREGATION_WINDOW = 0.1; // 100 ms combat aggregation
 
 export const LTD_START_GOLD = 750;

@@ -107,6 +107,9 @@ export interface LtdLeakedMob {
 	unit: LtdCombatant;
 	worldX: number;
 	worldY: number;
+	prevWorldX: number;
+	prevWorldY: number;
+	facing: 1 | -1;
 	waypointStage: 'lane_exit' | 'king';
 	atKing: boolean;
 }
@@ -248,6 +251,8 @@ export class LtdSimulation implements DeterministicGameSim<LtdSimulationSnapshot
 				altar: { nextBoostPct: 0, autoEnabled: false, usedInMatch: false },
 				mercQueue: [],
 				builderPos: { x: LTD_LANE_WIDTH / 2, y: LTD_LANE_BUILD_HEIGHT - 160 },
+				prevBuilderPos: { x: LTD_LANE_WIDTH / 2, y: LTD_LANE_BUILD_HEIGHT - 160 },
+				builderFacing: slotSpec.team === 'west' ? 1 : -1,
 				builderState: 'idle',
 				builderTargetFighterId: null,
 				builderQueue: [],
@@ -439,6 +444,8 @@ export class LtdSimulation implements DeterministicGameSim<LtdSimulationSnapshot
 	private updateBuilders(dt: number): void {
 		for (const p of this.allPlayers) {
 			if (p.eliminated || p.disconnected) continue;
+			p.prevBuilderPos.x = p.builderPos.x;
+			p.prevBuilderPos.y = p.builderPos.y;
 
 			let target = p.builderTargetFighterId
 				? p.fighters.find((f) => f.instanceId === p.builderTargetFighterId && f.isUnderConstruction)
@@ -453,6 +460,9 @@ export class LtdSimulation implements DeterministicGameSim<LtdSimulationSnapshot
 			const dx = site.x - p.builderPos.x;
 			const dy = site.y - p.builderPos.y;
 			const dist = Math.hypot(dx, dy);
+			if (Math.abs(dx) > 2) {
+				p.builderFacing = dx >= 0 ? 1 : -1;
+			}
 
 			if (dist > LTD_BUILDER_BUILD_RADIUS) {
 				p.builderState = 'moving';
@@ -762,6 +772,8 @@ export class LtdSimulation implements DeterministicGameSim<LtdSimulationSnapshot
 		const maxY = Math.max(minY, LTD_LANE_BUILD_HEIGHT - LTD_BUILDER_TELEPORT_WALL_MARGIN);
 		player.builderPos.x = Math.max(minX, Math.min(maxX, Math.round(worldX)));
 		player.builderPos.y = Math.max(minY, Math.min(maxY, Math.round(worldY)));
+		player.prevBuilderPos.x = player.builderPos.x;
+		player.prevBuilderPos.y = player.builderPos.y;
 		this.stateVersion++;
 		return true;
 	}
@@ -894,6 +906,11 @@ export class LtdSimulation implements DeterministicGameSim<LtdSimulationSnapshot
 
 	private isMatchOver(): boolean {
 		return Boolean(this.winner) || this.phase === 'MATCH_OVER';
+	}
+
+	public getInterpolationAlpha(): number {
+		if (!this.isRunning || this.isMatchOver()) return 1;
+		return Math.max(0, Math.min(1, this.stepAccumulator / LTD_SIM_TICK_DT));
 	}
 
 	public step(dt: number): void {
@@ -1340,6 +1357,9 @@ export class LtdSimulation implements DeterministicGameSim<LtdSimulationSnapshot
 							unit: m,
 							worldX: wx,
 							worldY: wy,
+							prevWorldX: wx,
+							prevWorldY: wy,
+							facing: m.facing ?? 1,
 							waypointStage: wy < exitY ? 'lane_exit' : 'king',
 							atKing: false
 						};
@@ -1372,11 +1392,14 @@ export class LtdSimulation implements DeterministicGameSim<LtdSimulationSnapshot
 
 				const atKingMobs: LtdLeakedMob[] = [];
 				for (const leak of aliveLeaks) {
+					leak.prevWorldX = leak.worldX;
+					leak.prevWorldY = leak.worldY;
 					if (!leak.atKing) {
 						const tx = leak.waypointStage === 'lane_exit' ? laneExitX : kingPos.x;
 						const ty = leak.waypointStage === 'lane_exit' ? laneExitY : kingPos.y;
 						const dx = tx - leak.worldX;
 						const dy = ty - leak.worldY;
+						if (Math.abs(dx) > 0.2) leak.facing = dx >= 0 ? 1 : -1;
 						const dist = Math.hypot(dx, dy);
 						const marchSpeed = Math.max(220, leak.unit.baseSpeed * 1.65);
 						const stepDist = Math.min(dist, marchSpeed * dt);

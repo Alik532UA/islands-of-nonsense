@@ -9,11 +9,14 @@ import {
 	LTD_LANE_BUILD_HEIGHT,
 	LTD_LANE_WIDTH
 } from '../constants';
-import { LTD_FIGHTERS_MAP, LTD_HEROES_MAP } from '../data/ltdData';
-import type { LtdCombatant, LtdPlayerState } from '../types';
+import { LTD_BUILDERS_MAP, LTD_FIGHTERS_MAP, LTD_HEROES_MAP } from '../data/ltdData';
+import type { LtdCombatant, LtdCombatVisualEvent, LtdPlayerState } from '../types';
 import type { LtdSimulation } from '../engine/ltdSimulation';
+import type { AttackType, MatchTeam } from '$lib/engine/types';
 import { ci, el, ln, pg, rc, rr } from '$lib/renderer/gfx';
 import { drawUnitSilhouette } from '$lib/renderer/unitModels';
+import { drawRaceWorkerModel } from '$lib/renderer/workerModels';
+import { stepSmoothCameraPan, type CameraPanInput } from '$lib/renderer/cameraPan';
 import {
 	getArenaCenterWorldPos,
 	getKingWorldPos,
@@ -42,6 +45,47 @@ export interface LtdRendererOptions {
 
 const STONE_COLORS = [0x92785c, 0x806950, 0x9c8366, 0x765f47, 0xa48d70];
 
+interface VisualProjectile {
+	startX: number;
+	startY: number;
+	targetX: number;
+	targetY: number;
+	progress: number;
+	duration: number;
+	attackType: AttackType;
+	side: MatchTeam | 'neutral';
+}
+
+interface VisualSlash {
+	x: number;
+	y: number;
+	toX: number;
+	toY: number;
+	timer: number;
+	maxTimer: number;
+	color: number;
+}
+
+interface VisualLightning {
+	x1: number;
+	y1: number;
+	x2: number;
+	y2: number;
+	timer: number;
+	maxTimer: number;
+}
+
+interface VisualDeath {
+	x: number;
+	y: number;
+	timer: number;
+	maxTimer: number;
+	colorHex: number;
+}
+
+function lerp(a: number, b: number, t: number): number {
+	return a + (b - a) * t;
+}
 function hash2d(x: number, y: number, seed: number): number {
 	const v = Math.sin(x * 12.9898 + y * 78.233 + seed * 137.5) * 43758.5453;
 	return v - Math.floor(v);
@@ -71,13 +115,21 @@ export class LtdArenaRenderer {
 	private camStartY = 0;
 	private hasDragged = false;
 	private destroyed = false;
-	private lastRenderTime = 0;
-	private lastWaterTime = 0;
+	private lastFrameTime = 0;
 	private hoveredCell: { gridX: number; gridY: number } | null = null;
 	private lastGridSignature = '';
 	private selectedInstanceId: string | null = null;
+	private keyPan: CameraPanInput = { left: false, right: false, up: false, down: false };
+	private camVelX = 0;
+	private camVelY = 0;
+	private projectiles: VisualProjectile[] = [];
+	private slashes: VisualSlash[] = [];
+	private lightnings: VisualLightning[] = [];
+	private deaths: VisualDeath[] = [];
 	private boundPointerMove: ((e: PointerEvent) => void) | null = null;
 	private boundPointerUp: ((e: PointerEvent) => void) | null = null;
+	private boundKeyDown: ((e: KeyboardEvent) => void) | null = null;
+	private boundKeyUp: ((e: KeyboardEvent) => void) | null = null;
 
 	constructor(opts: LtdRendererOptions) {
 		this.opts = opts;
@@ -110,11 +162,16 @@ export class LtdArenaRenderer {
 		this.drawStaticTerrain();
 		this.focusLocalLane();
 		this.bindInput();
+		this.lastFrameTime = performance.now();
 		this.app.ticker.add(() => this.renderFrame());
 	}
 
 	public setSimulation(sim: LtdSimulation): void {
 		this.sim = sim;
+		this.projectiles = [];
+		this.slashes = [];
+		this.lightnings = [];
+		this.deaths = [];
 		this.drawStaticTerrain();
 		this.focusLocalLane();
 	}
@@ -285,11 +342,42 @@ export class LtdArenaRenderer {
 			'wheel',
 			(e) => {
 				e.preventDefault();
-				const factor = e.deltaY < 0 ? 1.12 : 0.89;
+				const rect = canvas.getBoundingClientRect();
+				const sx = e.clientX - rect.left - rect.width / 2;
+				const sy = e.clientY - rect.top - rect.height / 2;
+				const worldBeforeX = this.cameraX + sx / this.zoom;
+				const worldBeforeY = this.cameraY + sy / this.zoom;
+
+				const factor = e.deltaY < 0 ? 1.13 : 0.885;
 				this.zoom = Math.max(this.minZoom, Math.min(this.maxZoom, this.zoom * factor));
+
+				this.cameraX = Math.max(0, Math.min(LTD_WORLD_WIDTH, worldBeforeX - sx / this.zoom));
+				this.cameraY = Math.max(0, Math.min(LTD_WORLD_HEIGHT, worldBeforeY - sy / this.zoom));
 			},
 			{ passive: false }
 		);
+
+		this.boundKeyDown = (e: KeyboardEvent) => {
+			if (
+				e.target instanceof HTMLInputElement ||
+				e.target instanceof HTMLTextAreaElement ||
+				e.target instanceof HTMLSelectElement
+			) {
+				return;
+			}
+			if (e.key === 'ArrowLeft') this.keyPan.left = true;
+			else if (e.key === 'ArrowRight') this.keyPan.right = true;
+			else if (e.key === 'ArrowUp') this.keyPan.up = true;
+			else if (e.key === 'ArrowDown') this.keyPan.down = true;
+		};
+		this.boundKeyUp = (e: KeyboardEvent) => {
+			if (e.key === 'ArrowLeft') this.keyPan.left = false;
+			else if (e.key === 'ArrowRight') this.keyPan.right = false;
+			else if (e.key === 'ArrowUp') this.keyPan.up = false;
+			else if (e.key === 'ArrowDown') this.keyPan.down = false;
+		};
+		window.addEventListener('keydown', this.boundKeyDown);
+		window.addEventListener('keyup', this.boundKeyUp);
 	}
 
 	private drawCobbleRoad(
@@ -594,14 +682,29 @@ export class LtdArenaRenderer {
 	private renderFrame(): void {
 		if (this.destroyed) return;
 		const now = performance.now();
-		if (now - this.lastRenderTime < 28) return;
-		this.lastRenderTime = now;
-
+		const dt = Math.min(0.05, Math.max(0.001, (now - this.lastFrameTime) / 1000));
+		this.lastFrameTime = now;
 		const timeSec = now / 1000;
-		if (now - this.lastWaterTime > 90) {
-			this.lastWaterTime = now;
-			this.drawDynamicWater(timeSec);
+
+		if (!this.isDragging) {
+			const edgeInput: CameraPanInput = { left: false, right: false, up: false, down: false };
+			const nextCam = stepSmoothCameraPan(
+				{ x: this.cameraX, y: this.cameraY, vx: this.camVelX, vy: this.camVelY },
+				this.keyPan,
+				edgeInput,
+				this.zoom,
+				dt
+			);
+			this.cameraX = Math.max(0, Math.min(LTD_WORLD_WIDTH, nextCam.x));
+			this.cameraY = Math.max(0, Math.min(LTD_WORLD_HEIGHT, nextCam.y));
+			this.camVelX = nextCam.vx;
+			this.camVelY = nextCam.vy;
+		} else {
+			this.camVelX = 0;
+			this.camVelY = 0;
 		}
+
+		this.drawDynamicWater(timeSec);
 
 		const w = this.app.screen.width;
 		const h = this.app.screen.height;
@@ -612,7 +715,8 @@ export class LtdArenaRenderer {
 		this.worldContainer.scale.set(this.zoom);
 
 		this.drawInteractiveGrid();
-		this.drawUnitsAndKings(timeSec);
+		this.drainCombatVisuals();
+		this.drawUnitsAndKings(timeSec, dt);
 	}
 
 	private drawInteractiveGrid(): void {
@@ -683,29 +787,249 @@ export class LtdArenaRenderer {
 		}
 	}
 
-	private drawUnitsAndKings(timeSec: number): void {
+	private ingestVisualEvent(ev: LtdCombatVisualEvent, ox: number, oy: number, ySign: 1 | -1): void {
+		const x1 = ox + ev.fromX;
+		const y1 = oy + ySign * ev.fromY;
+		const x2 = ox + ev.toX;
+		const y2 = oy + ySign * ev.toY;
+		if (!this.isInView(x1, y1, 320) && !this.isInView(x2, y2, 320)) return;
+
+		if (ev.kind === 'projectile') {
+			if (this.projectiles.length < 180) {
+				const dist = Math.hypot(x2 - x1, y2 - y1);
+				this.projectiles.push({
+					startX: x1,
+					startY: y1,
+					targetX: x2,
+					targetY: y2,
+					progress: 0,
+					duration: Math.max(0.14, Math.min(0.38, dist / 950)),
+					attackType: ev.attackType ?? 'pierce',
+					side: ev.side ?? 'west'
+				});
+			}
+		} else if (ev.kind === 'slash') {
+			if (this.slashes.length < 120) {
+				this.slashes.push({
+					x: x1,
+					y: y1,
+					toX: x2,
+					toY: y2,
+					timer: 0.2,
+					maxTimer: 0.2,
+					color: ev.side === 'west' ? 0xbae6fd : 0xfda4af
+				});
+			}
+		} else if (ev.kind === 'lightning') {
+			if (this.lightnings.length < 60) {
+				this.lightnings.push({ x1, y1, x2, y2, timer: 0.22, maxTimer: 0.22 });
+			}
+		} else if (ev.kind === 'death') {
+			if (this.deaths.length < 140) {
+				this.deaths.push({
+					x: x1,
+					y: y1,
+					timer: 0.55,
+					maxTimer: 0.55,
+					colorHex: ev.side === 'west' ? 0x38bdf8 : 0xfb7185
+				});
+			}
+		}
+	}
+
+	private drainCombatVisuals(): void {
+		if (this.sim.phase === 'WAVE_ACTIVE') {
+			for (const runtime of this.sim.laneSessions.values()) {
+				const events = runtime.session.drainVisualEvents();
+				if (events.length === 0) continue;
+				const owner = this.sim.getPlayerBySlot(runtime.ownerSlot);
+				if (!owner) continue;
+				const teamMembers = this.sim.allPlayers.filter((m) => m.team === owner.team);
+				const idx = Math.max(0, teamMembers.indexOf(owner));
+				const origin = getLaneOrigin(owner.laneId, owner.team, idx);
+				const laneCenterX = origin.x + origin.w / 2;
+				const laneRefY = origin.y + 180;
+				for (const ev of events) {
+					this.ingestVisualEvent(ev, laneCenterX, laneRefY, -1);
+				}
+			}
+		}
+		if (this.sim.activeArenaSession) {
+			const events = this.sim.activeArenaSession.drainVisualEvents();
+			if (events.length > 0) {
+				const center = getArenaCenterWorldPos();
+				for (const ev of events) {
+					this.ingestVisualEvent(ev, center.x, center.y, 1);
+				}
+			}
+		}
+	}
+
+	private stepAndDrawVisualEffects(vfx: Graphics, dt: number, timeSec: number): void {
+		const simDt = dt * Math.max(0.5, this.sim.speed);
+
+		// 1. Collapsing bodies & rising spirit wisps on death
+		for (let i = this.deaths.length - 1; i >= 0; i--) {
+			const d = this.deaths[i];
+			d.timer -= simDt;
+			if (d.timer <= 0) {
+				this.deaths.splice(i, 1);
+				continue;
+			}
+			const ratio = Math.max(0, Math.min(1, d.timer / d.maxTimer));
+			const prog = 1 - ratio;
+			el(
+				vfx,
+				d.x,
+				d.y + 4 + prog * 3,
+				12 + prog * 5,
+				Math.max(2, 7 * ratio),
+				d.colorHex,
+				undefined,
+				ratio * 0.55
+			);
+			ci(
+				vfx,
+				d.x,
+				d.y - 6 - prog * 24,
+				Math.max(1.5, 4.5 * ratio),
+				0xe2e8f0,
+				undefined,
+				ratio * 0.8
+			);
+		}
+
+		// 2. Melee slash arcs
+		for (let i = this.slashes.length - 1; i >= 0; i--) {
+			const s = this.slashes[i];
+			s.timer -= simDt;
+			if (s.timer <= 0) {
+				this.slashes.splice(i, 1);
+				continue;
+			}
+			const alpha = Math.max(0, s.timer / s.maxTimer);
+			const ang = Math.atan2(s.toY - s.y, s.toX - s.x);
+			const mx = (s.x + s.toX) * 0.5;
+			const my = (s.y + s.toY) * 0.5;
+			vfx.beginPath();
+			vfx.arc(mx, my, 16, ang - 0.85, ang + 0.85);
+			vfx.stroke({ color: s.color, width: 3.2, alpha: alpha * 0.9 });
+		}
+
+		// 3. Flying projectiles (arrows, magic orbs, siege cannonballs)
+		for (let i = this.projectiles.length - 1; i >= 0; i--) {
+			const p = this.projectiles[i];
+			p.progress += simDt / p.duration;
+			if (p.progress >= 1) {
+				ci(
+					vfx,
+					p.targetX,
+					p.targetY,
+					10,
+					p.attackType === 'magic' ? 0xc084fc : 0xfef08a,
+					undefined,
+					0.45
+				);
+				this.projectiles.splice(i, 1);
+				continue;
+			}
+			const t = p.progress;
+			const arc = p.attackType === 'siege' ? 42 : p.attackType === 'pierce' ? 18 : 10;
+			const z = 4 * arc * t * (1 - t);
+			const px = lerp(p.startX, p.targetX, t);
+			const py = lerp(p.startY, p.targetY, t) - z;
+			el(vfx, px, py + z + 3, 4, 2, 0x000000, undefined, 0.3);
+
+			if (p.attackType === 'magic') {
+				ci(vfx, px, py, 8, 0xa855f7, undefined, 0.32);
+				ci(vfx, px, py, 4.5, 0xe9d5ff);
+				ci(
+					vfx,
+					px + Math.cos(timeSec * 18) * 5,
+					py + Math.sin(timeSec * 18) * 5,
+					1.8,
+					0xffffff,
+					undefined,
+					0.85
+				);
+			} else if (p.attackType === 'siege') {
+				ci(vfx, px, py, 6, 0x334155, { color: 0xf97316, width: 1.5 });
+				ci(vfx, px, py, 2.5, 0xf97316);
+			} else {
+				const ang = Math.atan2(p.targetY - p.startY, p.targetX - p.startX);
+				ln(
+					vfx,
+					[
+						px - Math.cos(ang) * 7,
+						py - Math.sin(ang) * 7,
+						px + Math.cos(ang) * 7,
+						py + Math.sin(ang) * 7
+					],
+					p.side === 'west' ? 0xfef08a : 0xfca5a5,
+					2.2,
+					0.95
+				);
+			}
+		}
+
+		// 4. Chain lightning arcs
+		for (let i = this.lightnings.length - 1; i >= 0; i--) {
+			const l = this.lightnings[i];
+			l.timer -= simDt;
+			if (l.timer <= 0) {
+				this.lightnings.splice(i, 1);
+				continue;
+			}
+			const alpha = Math.max(0, l.timer / l.maxTimer);
+			const mx = (l.x1 + l.x2) * 0.5 + Math.sin(timeSec * 45 + i) * 14;
+			const my = (l.y1 + l.y2) * 0.5 + Math.cos(timeSec * 45 + i) * 14;
+			ln(vfx, [l.x1, l.y1, mx, my, l.x2, l.y2], 0x38bdf8, 3, alpha);
+			ln(vfx, [l.x1, l.y1, mx, my, l.x2, l.y2], 0xe0f2fe, 1.4, alpha);
+		}
+	}
+
+	private drawUnitsAndKings(timeSec: number, dt: number): void {
 		const g = this.unitsLayer;
 		const vfx = this.vfxLayer;
 		g.clear();
 		vfx.clear();
+		const alpha = this.sim.getInterpolationAlpha();
 
-		// 1. Draw Builders & Placed Base Fighters
+		// 1. Draw Builders (animated race worker model) & Placed Base Fighters
 		for (const p of this.sim.allPlayers) {
 			if (p.eliminated || p.disconnected) continue;
 			const teamMembers = this.sim.allPlayers.filter((m) => m.team === p.team);
 			const idx = Math.max(0, teamMembers.indexOf(p));
 			const origin = getLaneOrigin(p.laneId, p.team, idx);
 
-			// Builder movement path / construction FX
-			const bx = origin.x + p.builderPos.x;
-			const by = origin.y + p.builderPos.y;
+			// Ambient animated portal & altar shimmer
+			const portalX = origin.x + origin.w / 2;
+			const portalY = origin.y + 92;
+			if (this.isInView(portalX, portalY, 120)) {
+				const pPulse = 28 + Math.sin(timeSec * 3.5 + p.slot) * 4;
+				ci(vfx, portalX, portalY, pPulse, undefined, { color: 0x38bdf8, width: 2, alpha: 0.45 });
+			}
+			const altarX = origin.x + origin.w - 80;
+			const altarY = origin.y + 110;
+			if (this.isInView(altarX, altarY, 120)) {
+				const aPulse = 22 + Math.sin(timeSec * 4 + p.slot) * 3;
+				ci(vfx, altarX, altarY, aPulse, undefined, {
+					color: p.altar.nextBoostPct > 0 ? 0xfacc15 : 0xa78bfa,
+					width: 2,
+					alpha: 0.55
+				});
+			}
+
+			// Interpolated Builder position at 60 FPS
+			const bx = origin.x + lerp(p.prevBuilderPos?.x ?? p.builderPos.x, p.builderPos.x, alpha);
+			const by = origin.y + lerp(p.prevBuilderPos?.y ?? p.builderPos.y, p.builderPos.y, alpha);
 			const targetPf = p.builderTargetFighterId
 				? p.fighters.find((f) => f.instanceId === p.builderTargetFighterId)
 				: undefined;
 			if (targetPf) {
 				const sitePos = gridCellToWorld(origin.x, origin.y, targetPf.gridX, targetPf.gridY);
 				if (p.builderState === 'moving') {
-					ln(vfx, [bx, by, sitePos.x, sitePos.y], 0xfde047, 2, 0.4);
+					ln(vfx, [bx, by, sitePos.x, sitePos.y], 0xfde047, 2, 0.35);
 					ci(vfx, sitePos.x, sitePos.y, 18 + Math.sin(timeSec * 8) * 3, undefined, {
 						color: 0xfde047,
 						width: 2,
@@ -718,24 +1042,34 @@ export class LtdArenaRenderer {
 				}
 			}
 
-			// Builder unit rendered with real silhouette
-			const bArch = resolveUnitVisualArchetype(p.builderId, 'Альянс', 'support', 2);
-			ci(g, bx, by + 6, 17, p.color.num, { color: 0xfef08a, width: 2 }, 0.28);
-			const bobY = p.builderState === 'moving' ? Math.sin(timeSec * 16) * 2.5 : 0;
-			drawUnitSilhouette(
-				g,
-				bArch.silhouetteKind,
-				p.color.num,
-				bx,
-				by + bobY,
-				0.92,
-				p.team === 'west' ? 1 : -1
-			);
-			if (this.sim.activeCupNumber && p.eventWins > 0) {
-				pg(vfx, [bx - 8, by - 26, bx, by - 36, bx + 8, by - 26], 0xfacc15, {
-					color: 0x713f12,
-					width: 1.5
+			if (this.isInView(bx, by, 140)) {
+				const builderDef = LTD_BUILDERS_MAP.get(p.builderId);
+				const bob = Math.sin(timeSec * (p.builderState === 'moving' ? 11 : 4) + p.slot) * 2.2;
+				el(g, bx, by + 16, 20, 9.5, undefined, {
+					color: p.team === 'west' ? 0x38bdf8 : 0xf43f5e,
+					width: 2,
+					alpha: 0.75
 				});
+				el(g, bx + 2, by + 16, 15, 7, 0x000000, undefined, 0.4);
+				drawRaceWorkerModel({
+					g,
+					wx: bx,
+					wy: by,
+					bob,
+					facing: p.builderFacing ?? (p.team === 'west' ? 1 : -1),
+					isMoving: p.builderState === 'moving',
+					isSwinging: p.builderState === 'building',
+					slot: p.slot,
+					time: timeSec,
+					playerColor: p.color.num,
+					race: builderDef?.raceTheme ?? 'Альянс'
+				});
+				if (this.sim.activeCupNumber && p.eventWins > 0) {
+					pg(vfx, [bx - 8, by - 28, bx, by - 38, bx + 8, by - 28], 0xfacc15, {
+						color: 0x713f12,
+						width: 1.5
+					});
+				}
 			}
 
 			// Placed fighters on base (hidden only while actively fighting wave on lane)
@@ -744,13 +1078,14 @@ export class LtdArenaRenderer {
 				for (const pf of p.fighters) {
 					const pos = gridCellToWorld(origin.x, origin.y, pf.gridX, pf.gridY);
 					const isSel = this.selectedInstanceId === pf.instanceId;
+					const idleBob = Math.sin(timeSec * 3.2 + pf.gridX * 0.7 + pf.gridY * 0.5) * 1.3;
 					this.drawFighterSprite(
 						g,
 						vfx,
 						p,
 						pf.defId,
 						pos.x,
-						pos.y,
+						pos.y + idleBob,
 						isSel,
 						Boolean(pf.isUnderConstruction),
 						pf.buildProgress ?? 0,
@@ -760,7 +1095,7 @@ export class LtdArenaRenderer {
 			}
 		}
 
-		// 2. Draw Active Lane Wave Combatants & Leaked Mobs marching to King
+		// 2. Draw Active Lane Wave Combatants & Leaked Mobs marching to King (60 FPS interpolated)
 		if (this.sim.phase === 'WAVE_ACTIVE') {
 			for (const runtime of this.sim.laneSessions.values()) {
 				const owner = this.sim.getPlayerBySlot(runtime.ownerSlot);
@@ -775,39 +1110,48 @@ export class LtdArenaRenderer {
 					for (let i = 0; i < runtime.session.units.length; i++) {
 						const u = runtime.session.units[i];
 						if (!u.alive) continue;
-						this.drawCombatant(g, u, laneCenterX + u.x, laneRefY - u.y);
+						const ux = lerp(u.prevX ?? u.x, u.x, alpha);
+						const uy = lerp(u.prevY ?? u.y, u.y, alpha);
+						this.drawCombatant(g, u, laneCenterX + ux, laneRefY - uy, timeSec);
 					}
 				} else if (runtime.leakedToKing.length === 0) {
-					// Defenders cleared their wave; show surviving defenders until wave completes
 					for (let i = 0; i < runtime.session.units.length; i++) {
 						const u = runtime.session.units[i];
 						if (!u.alive || u.side !== 'west') continue;
-						this.drawCombatant(g, u, laneCenterX + u.x, laneRefY - u.y);
+						const ux = lerp(u.prevX ?? u.x, u.x, alpha);
+						const uy = lerp(u.prevY ?? u.y, u.y, alpha);
+						this.drawCombatant(g, u, laneCenterX + ux, laneRefY - uy, timeSec);
 					}
 				}
 
 				for (let i = 0; i < runtime.leakedToKing.length; i++) {
 					const leak = runtime.leakedToKing[i];
 					if (!leak.unit.alive) continue;
-					this.drawCombatant(g, leak.unit, leak.worldX, leak.worldY);
+					const lx = lerp(leak.prevWorldX ?? leak.worldX, leak.worldX, alpha);
+					const ly = lerp(leak.prevWorldY ?? leak.worldY, leak.worldY, alpha);
+					leak.unit.isMoving = !leak.atKing;
+					leak.unit.facing = leak.facing;
+					this.drawCombatant(g, leak.unit, lx, ly, timeSec);
 				}
 			}
 
 			// King attack beam VFX against leaked mobs
 			for (const fx of this.sim.kingAttackFx) {
 				const col = fx.team === 'west' ? 0x38bdf8 : 0xfb7185;
-				ln(vfx, [fx.fromX, fx.fromY, fx.toX, fx.toY], col, 4, 0.9);
-				ci(vfx, fx.toX, fx.toY, 18, { color: col, alpha: 0.35 }, { color: 0xfef08a, width: 2 });
+				ln(vfx, [fx.fromX, fx.fromY, fx.toX, fx.toY], col, 4.5, 0.9);
+				ci(vfx, fx.toX, fx.toY, 20, { color: col, alpha: 0.38 }, { color: 0xfef08a, width: 2 });
 			}
 		}
 
-		// 3. Draw Active Event / Raid Boss / Final Arena Combatants
+		// 3. Draw Active Event / Raid Boss / Final Arena Combatants (60 FPS interpolated)
 		if (this.sim.activeArenaSession) {
 			const center = getArenaCenterWorldPos();
 			for (let i = 0; i < this.sim.activeArenaSession.units.length; i++) {
 				const u = this.sim.activeArenaSession.units[i];
 				if (!u.alive) continue;
-				this.drawCombatant(g, u, center.x + u.x, center.y + u.y);
+				const ux = lerp(u.prevX ?? u.x, u.x, alpha);
+				const uy = lerp(u.prevY ?? u.y, u.y, alpha);
+				this.drawCombatant(g, u, center.x + ux, center.y + uy, timeSec);
 			}
 			if (this.sim.activeArenaSession.bossAoeTargetPos) {
 				const bp = this.sim.activeArenaSession.bossAoeTargetPos;
@@ -823,20 +1167,24 @@ export class LtdArenaRenderer {
 			}
 		}
 
-		// 4. Draw Kings (2.5D Citadel Thrones with Banners & HP Bars)
+		// 4. Step and render 60 FPS Projectiles, Slash Arcs, Lightning & Death Spirits
+		this.stepAndDrawVisualEffects(vfx, dt, timeSec);
+
+		// 5. Draw Kings (2.5D Citadel Thrones with Banners & HP Bars)
 		for (const team of ['west', 'east'] as const) {
 			const king = this.sim.kings[team];
 			const kp = getKingWorldPos(team, this.getTeamLaneCount(team));
+			if (!this.isInView(kp.x, kp.y, 240)) continue;
 			const hpRatio = Math.max(0, Math.min(1, king.hp / Math.max(1, king.maxHp)));
 			const darkBuff = king.darkForcesActiveTimer > 0;
 			const bannerColor = darkBuff ? 0x9333ea : team === 'west' ? 0x2563eb : 0xdc2626;
 			const glowColor = darkBuff ? 0xc084fc : team === 'west' ? 0x38bdf8 : 0xfb7185;
+			const corePulse = 7 + Math.sin(timeSec * 4) * 1.8;
 
 			// Shadow & outer citadel keep base
 			el(g, kp.x, kp.y + 18, 72, 32, 0x000000, undefined, 0.4);
 			rr(g, kp.x - 54, kp.y - 42, 108, 84, 16, 0x334155, { color: 0xfbbf24, width: 3 });
 			rr(g, kp.x - 38, kp.y - 54, 76, 76, 12, 0x1e293b, { color: bannerColor, width: 3 });
-			// Corner bastions
 			for (const [bx, by] of [
 				[kp.x - 46, kp.y - 36],
 				[kp.x + 46, kp.y - 36],
@@ -845,14 +1193,13 @@ export class LtdArenaRenderer {
 			]) {
 				ci(g, bx, by, 14, 0x475569, { color: 0x0f172a, width: 2 });
 			}
-			// Royal Crystal Core
 			pg(
 				g,
 				[kp.x, kp.y - 38, kp.x + 22, kp.y - 14, kp.x, kp.y + 12, kp.x - 22, kp.y - 14],
 				bannerColor,
 				{ color: glowColor, width: 2 }
 			);
-			ci(g, kp.x, kp.y - 14, 8, 0xfef08a);
+			ci(g, kp.x, kp.y - 14, corePulse, 0xfef08a);
 
 			// Crisp HP Bar above Citadel
 			rc(g, kp.x - 68, kp.y - 78, 136, 12, 0x0c1017, { color: 0x544738, width: 1.5 });
@@ -928,7 +1275,13 @@ export class LtdArenaRenderer {
 		}
 	}
 
-	private drawCombatant(g: Graphics, u: LtdCombatant, wx: number, wy: number): void {
+	private drawCombatant(
+		g: Graphics,
+		u: LtdCombatant,
+		wx: number,
+		wy: number,
+		timeSec: number
+	): void {
 		if (!this.isInView(wx, wy, 140)) return;
 		const f = LTD_FIGHTERS_MAP.get(u.defId);
 		const raceTheme = f?.raceTheme ?? (u.isBoss ? 'Демони' : u.isMob ? 'Нежить' : 'Альянс');
@@ -943,19 +1296,32 @@ export class LtdArenaRenderer {
 
 		const spriteScale = u.isBoss ? 1.95 : u.isHero ? 1.15 : u.isMob ? 0.76 : 0.78;
 		const accentHex = u.isBoss ? 0xf43f5e : u.side === 'west' ? 0x38bdf8 : 0xfb7185;
-		const dir = u.side === 'west' ? 1 : -1;
-
-		drawUnitSilhouette(g, arch.silhouetteKind, accentHex, wx, wy, spriteScale, dir);
+		const dir = u.facing ?? (u.side === 'west' ? 1 : -1);
+		const phase = wx * 0.05 + wy * 0.03;
+		const walkBob = u.isMoving
+			? Math.abs(Math.sin(timeSec * 12 + phase)) * 3.2
+			: Math.sin(timeSec * 3.5 + phase) * 0.8;
+		const atkLunge =
+			u.attackAnimTimer && u.attackAnimTimer > 0 ? dir * (u.attackAnimTimer / 0.28) * 7.5 : 0;
+		const drawX = wx + atkLunge;
+		const drawY = wy - walkBob;
 
 		const r = Math.round(14 * spriteScale);
+		el(g, wx, wy + r * 0.65, r * 1.1, r * 0.48, undefined, {
+			color: u.side === 'west' ? 0x38bdf8 : 0xf43f5e,
+			width: 1.4,
+			alpha: 0.42
+		});
+		drawUnitSilhouette(g, arch.silhouetteKind, accentHex, drawX, drawY, spriteScale, dir);
+
 		const hpPct = Math.max(0, Math.min(1, u.hp / Math.max(1, u.maxHp)));
 		if (hpPct < 1 || u.isBoss || u.isHero) {
 			const bw = u.isBoss ? 92 : 28;
-			rc(g, wx - bw / 2, wy - r - 12, bw, 5, 0x0f172a, { color: 0x334155, width: 1 });
+			rc(g, drawX - bw / 2, drawY - r - 12, bw, 5, 0x0f172a, { color: 0x334155, width: 1 });
 			rc(
 				g,
-				wx - bw / 2 + 1,
-				wy - r - 11,
+				drawX - bw / 2 + 1,
+				drawY - r - 11,
 				Math.round((bw - 2) * hpPct),
 				3,
 				u.side === 'west' ? 0x22c55e : 0xef4444
@@ -972,6 +1338,14 @@ export class LtdArenaRenderer {
 		if (this.boundPointerUp) {
 			window.removeEventListener('pointerup', this.boundPointerUp);
 			this.boundPointerUp = null;
+		}
+		if (this.boundKeyDown) {
+			window.removeEventListener('keydown', this.boundKeyDown);
+			this.boundKeyDown = null;
+		}
+		if (this.boundKeyUp) {
+			window.removeEventListener('keyup', this.boundKeyUp);
+			this.boundKeyUp = null;
 		}
 		try {
 			this.app.destroy();

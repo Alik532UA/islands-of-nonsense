@@ -354,6 +354,11 @@ export interface LtdCombatant {
 	laneId: number;
 	x: number;
 	y: number;
+	prevX?: number;
+	prevY?: number;
+	facing?: 1 | -1;
+	isMoving?: boolean;
+	attackAnimTimer?: number;
 	hp: number;
 	maxHp: number;
 	shieldHp: number;
@@ -460,6 +465,8 @@ export interface LtdPlayerState {
 	altar: LtdAltarState;
 	mercQueue: string[];
 	builderPos: { x: number; y: number };
+	prevBuilderPos: { x: number; y: number };
+	builderFacing: 1 | -1;
 	builderState: 'idle' | 'moving' | 'building';
 	builderTargetFighterId: string | null;
 	builderQueue: string[];
@@ -496,6 +503,18 @@ export interface LtdEventState {
 	bossEnraged: boolean;
 	bossAoeTimer: number;
 	bossAoeTargetPos: { x: number; y: number } | null;
+}
+
+export interface LtdCombatVisualEvent {
+	id: number;
+	kind: 'projectile' | 'slash' | 'lightning' | 'death' | 'heal';
+	fromX: number;
+	fromY: number;
+	toX: number;
+	toY: number;
+	attackType?: AttackType;
+	side?: MatchTeam | 'neutral';
+	bountyGold?: number;
 }
 
 export interface LtdCombatLogEntry {

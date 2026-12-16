@@ -16,6 +16,7 @@ import { LTD_BOSS_CONFIG, resolveFighterStats } from '../data/ltdData';
 import type {
 	LtdAbilitySpec,
 	LtdCombatLogEntry,
+	LtdCombatVisualEvent,
 	LtdCombatant,
 	LtdCupDef,
 	LtdFighterDef
@@ -32,6 +33,7 @@ export interface LtdFightOptions {
 	applyRangedDelay?: boolean;
 	laneId?: number;
 	recordLog?: boolean;
+	recordVisuals?: boolean;
 }
 
 export interface LtdFightResult {
@@ -78,6 +80,11 @@ export function buildFighterCombatant(input: LtdCombatantFactoryInput): LtdComba
 		laneId: input.laneId,
 		x: input.x,
 		y: input.y,
+		prevX: input.x,
+		prevY: input.y,
+		facing: input.side === 'west' ? 1 : -1,
+		isMoving: false,
+		attackAnimTimer: 0,
 		hp,
 		maxHp: hp,
 		shieldHp: 0,
@@ -234,6 +241,7 @@ export class LtdCombatSession {
 	public cupDisabled: boolean;
 	public bossMode: boolean;
 	public recordLog: boolean;
+	public recordVisuals: boolean;
 
 	public damageBySide: Record<MatchTeam, number> = { west: 0, east: 0 };
 	public damageBySlot: Record<number, number> = {};
@@ -242,9 +250,11 @@ export class LtdCombatSession {
 	public rangedInFrontCount = 0;
 	public totalRangedChecked = 0;
 	public log: LtdCombatLogEntry[] = [];
+	public visualEvents: LtdCombatVisualEvent[] = [];
 
 	private abilityCooldowns = new Map<string, number>();
 	private summonSeq = 1;
+	private visualSeq = 1;
 	private bossAoeTimer = LTD_BOSS_CONFIG.aoePauseByPhaseSec.above66;
 	private bossEnraged = false;
 	public bossAoeTargetPos: { x: number; y: number } | null = null;
@@ -257,9 +267,13 @@ export class LtdCombatSession {
 		this.cupDisabled = Boolean(options.cupDisabled);
 		this.bossMode = Boolean(options.bossMode);
 		this.recordLog = options.recordLog !== false;
+		this.recordVisuals = options.recordVisuals !== false;
 
 		applyHeroSynergies(this.units);
 		for (const u of this.units) {
+			if (u.prevX === undefined) u.prevX = u.x;
+			if (u.prevY === undefined) u.prevY = u.y;
+			if (u.facing === undefined) u.facing = u.side === 'west' ? 1 : -1;
 			if (u.side === 'west' || u.side === 'east') {
 				this.initialHpBySide[u.side] += u.hp;
 			}
@@ -284,6 +298,16 @@ export class LtdCombatSession {
 				if (inFront) this.rangedInFrontCount++;
 			}
 		}
+	}
+
+	public drainVisualEvents(): LtdCombatVisualEvent[] {
+		if (this.visualEvents.length === 0) return [];
+		return this.visualEvents.splice(0, this.visualEvents.length);
+	}
+
+	private pushVisual(ev: Omit<LtdCombatVisualEvent, 'id'>): void {
+		if (!this.recordVisuals || this.visualEvents.length >= 120) return;
+		this.visualEvents.push({ id: this.visualSeq++, ...ev });
 	}
 
 	private recordEvent(
@@ -387,6 +411,15 @@ export class LtdCombatSession {
 		unit.hp = 0;
 		if (killer) killer.kills++;
 		this.recordEvent('DEATH', killer?.instanceId ?? 'env', unit.instanceId, 0, unit.ownerSlot);
+		this.pushVisual({
+			kind: 'death',
+			fromX: unit.x,
+			fromY: unit.y,
+			toX: unit.x,
+			toY: unit.y,
+			side: unit.side,
+			bountyGold: unit.side === 'east' ? unit.bountyGold : 0
+		});
 
 		// Death summon (e.g. Armored Clockwork spawns pilot)
 		for (const ab of unit.abilities) {
@@ -467,6 +500,12 @@ export class LtdCombatSession {
 		for (let i = 0; i < timerUnitCount; i++) {
 			const u = this.units[i];
 			if (!u.alive) continue;
+			u.prevX = u.x;
+			u.prevY = u.y;
+			u.isMoving = false;
+			if (u.attackAnimTimer && u.attackAnimTimer > 0) {
+				u.attackAnimTimer = Math.max(0, u.attackAnimTimer - dt);
+			}
 			const mods = getMods(u);
 
 			if (u.rangeDelayRemaining > 0)
@@ -625,6 +664,10 @@ export class LtdCombatSession {
 		// Apply movements simultaneously
 		for (let i = 0; i < moveUpdates.length; i++) {
 			const m = moveUpdates[i];
+			m.unit.isMoving = true;
+			if (Math.abs(m.dx) > 0.15) {
+				m.unit.facing = m.dx >= 0 ? 1 : -1;
+			}
 			m.unit.x += m.dx;
 			m.unit.y += m.dy;
 		}
@@ -771,6 +814,20 @@ export class LtdCombatSession {
 		attackerMods: ReturnType<typeof computeUnitModifiers>,
 		modsMap: Map<string, ReturnType<typeof computeUnitModifiers>>
 	): void {
+		attacker.attackAnimTimer = 0.28;
+		if (Math.abs(target.x - attacker.x) > 2) {
+			attacker.facing = target.x >= attacker.x ? 1 : -1;
+		}
+		this.pushVisual({
+			kind: attacker.range > 150 || attacker.role === 'ranged' ? 'projectile' : 'slash',
+			fromX: attacker.x,
+			fromY: attacker.y,
+			toX: target.x,
+			toY: target.y,
+			attackType: attacker.attackType,
+			side: attacker.side
+		});
+
 		const targetMods = modsMap.get(target.instanceId);
 		const evasion = targetMods?.evasionPct ?? target.evasionPct;
 		if (evasion > 0 && this.rng.chance(evasion)) {
@@ -913,6 +970,14 @@ export class LtdCombatSession {
 				)
 				.slice(0, (cl.maxTargets ?? 3) - 1);
 			let boltDmg = cl.bonusDamage ?? 60;
+			this.pushVisual({
+				kind: 'lightning',
+				fromX: attacker.x,
+				fromY: attacker.y,
+				toX: target.x,
+				toY: target.y,
+				side: attacker.side
+			});
 			this.applyDamageToTarget(
 				attacker,
 				target,
@@ -921,8 +986,18 @@ export class LtdCombatSession {
 				targetMods?.armorBonus ?? 0,
 				true
 			);
+			let prevTarget = target;
 			for (const bTarget of targets) {
 				boltDmg *= 0.85;
+				this.pushVisual({
+					kind: 'lightning',
+					fromX: prevTarget.x,
+					fromY: prevTarget.y,
+					toX: bTarget.x,
+					toY: bTarget.y,
+					side: attacker.side
+				});
+				prevTarget = bTarget;
 				this.applyDamageToTarget(
 					attacker,
 					bTarget,
@@ -998,6 +1073,7 @@ export function fight(
 	options: LtdFightOptions
 ): LtdFightResult {
 	const session = new LtdCombatSession([...armyA, ...armyB], options);
+	session.recordVisuals = false;
 	const maxSteps =
 		Math.ceil((options.timeLimitSec ?? LTD_EVENT_FIGHT_LIMIT_SEC) / LTD_SIM_TICK_DT) + 5;
 	for (let i = 0; i < maxSteps && !session.finished; i++) {

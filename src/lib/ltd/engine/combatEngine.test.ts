@@ -80,7 +80,7 @@ describe('Legion TD Combat Engine (Phase 2)', () => {
 		const westRate = westWins / Math.max(1, westWins + eastWins);
 		expect(westRate).toBeGreaterThanOrEqual(0.45);
 		expect(westRate).toBeLessThanOrEqual(0.55);
-	}, 15000);
+	}, 30000);
 
 	it('maintains 38-unit test army formation (<=0.3% ranged inversion, <=60s fight) and exact damage/HP accounting', () => {
 		const west = buildTestArmy('west', 1);
@@ -313,5 +313,70 @@ describe('Legion TD Combat Engine (Phase 2)', () => {
 		const res = fight(west, east, { seed: 1337, timeLimitSec: 40 });
 		expect(res.ticks).toBeGreaterThan(5);
 		expect(res.log.some((e) => e.type === 'SUMMON')).toBe(true);
+	});
+
+	it('tracks sub-tick prevX/prevY, facing, and visual combat events without affecting determinism', () => {
+		const meleeDef = LTD_FIGHTERS_MAP.get('f_05_05_butcher_t2')!;
+		const rangedDef = LTD_FIGHTERS_MAP.get('f_01_02_bone_t3')!;
+		const makeSides = () => ({
+			west: [
+				buildFighterCombatant({
+					instanceId: 'w_melee',
+					def: meleeDef,
+					ownerSlot: 1,
+					side: 'west',
+					laneId: 1,
+					x: -80,
+					y: -150
+				}),
+				buildFighterCombatant({
+					instanceId: 'w_ranged',
+					def: rangedDef,
+					ownerSlot: 1,
+					side: 'west',
+					laneId: 1,
+					x: 40,
+					y: -220
+				})
+			],
+			east: [
+				buildFighterCombatant({
+					instanceId: 'e_melee',
+					def: meleeDef,
+					ownerSlot: 2,
+					side: 'east',
+					laneId: 1,
+					x: 80,
+					y: 150
+				})
+			]
+		});
+
+		const s1 = makeSides();
+		const s2 = makeSides();
+		const sessionWithVfx = new LtdCombatSession([...s1.west, ...s1.east], { seed: 42 });
+		const sessionNoVfx = new LtdCombatSession([...s2.west, ...s2.east], { seed: 42 });
+		sessionNoVfx.recordVisuals = false;
+
+		const kinds = new Set<string>();
+		let sawMovementInterpolation = false;
+		for (let i = 0; i < 400 && !sessionWithVfx.finished; i++) {
+			sessionWithVfx.step(0.05);
+			sessionNoVfx.step(0.05);
+			for (const u of sessionWithVfx.units) {
+				if (u.hp > 0 && u.isMoving && (u.prevX !== u.x || u.prevY !== u.y)) {
+					sawMovementInterpolation = true;
+				}
+			}
+			for (const ev of sessionWithVfx.drainVisualEvents()) {
+				kinds.add(ev.kind);
+			}
+		}
+
+		expect(sawMovementInterpolation).toBe(true);
+		expect(kinds.has('projectile') || kinds.has('slash')).toBe(true);
+		expect(kinds.has('death')).toBe(true);
+		expect(sessionNoVfx.drainVisualEvents().length).toBe(0);
+		expect(sessionWithVfx.getResult().logHash).toBe(sessionNoVfx.getResult().logHash);
 	});
 });

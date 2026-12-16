@@ -234,4 +234,15 @@ describe('Legion TD Simulation, Economy, Altar & King Shop (Phase 3)', () => {
 			expect(sawLeakMarch).toBe(true);
 		}
 	});
+
+	it('exposes bounded sub-tick interpolation alpha for 60 FPS rendering', () => {
+		const sim = createSim(1);
+		expect(sim.getInterpolationAlpha()).toBe(0);
+		sim.step(0.025);
+		const alpha = sim.getInterpolationAlpha();
+		expect(alpha).toBeGreaterThan(0.45);
+		expect(alpha).toBeLessThan(0.55);
+		sim.step(0.025);
+		expect(sim.getInterpolationAlpha()).toBeLessThan(0.1);
+	});
 });
