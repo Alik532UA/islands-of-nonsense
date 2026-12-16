@@ -69,8 +69,8 @@
 		"vitest": "^4.1.12"
 	},
 	"dependencies": {
-		"@lucide/svelte": "^1.86.0",
-		"firebase": "^13.4.0",
+		"@lucide/svelte": "^1.91.0",
+		"firebase": "^13.5.0",
 		"pixi.js": "^8.23.0"
 	},
 	"overrides": {
