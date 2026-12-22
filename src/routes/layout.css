@@ -238,7 +238,6 @@ html[data-custom-cursor] canvas {
 		),
 		rgba(18, 25, 42, 0.78);
 	backdrop-filter: blur(14px) saturate(140%);
-	-webkit-backdrop-filter: blur(14px) saturate(140%);
 	border: 1.5px solid rgba(255, 232, 185, 0.22);
 	color: #f8fafc;
 	box-shadow:
@@ -300,7 +299,6 @@ html[data-custom-cursor] canvas {
 		var(--lg-surface-bg, rgba(18, 24, 40, 0.72));
 	border: 1px solid var(--lg-surface-border, rgba(255, 255, 255, 0.16));
 	backdrop-filter: blur(12px) saturate(135%);
-	-webkit-backdrop-filter: blur(12px) saturate(135%);
 	box-shadow:
 		0 6px 18px rgba(0, 0, 0, 0.24),
 		inset 0 1px 0 var(--lg-surface-highlight, rgba(255, 255, 255, 0.18));
@@ -357,7 +355,6 @@ html[data-custom-cursor] canvas {
 		),
 		var(--lg-header-bg, rgba(11, 15, 25, 0.74));
 	backdrop-filter: blur(14px) saturate(140%);
-	-webkit-backdrop-filter: blur(14px) saturate(140%);
 	border-bottom: 1px solid
 		var(--lg-surface-border, var(--color-header-border, rgba(255, 255, 255, 0.12)));
 	box-shadow:
@@ -408,7 +405,6 @@ html[data-custom-cursor] canvas {
 		),
 		rgba(13, 18, 30, 0.74) !important;
 	backdrop-filter: blur(12px) saturate(140%);
-	-webkit-backdrop-filter: blur(12px) saturate(140%);
 	box-shadow:
 		0 10px 28px rgba(0, 0, 0, 0.6),
 		inset 0 1px 0 rgba(255, 245, 220, 0.24),
@@ -426,7 +422,6 @@ html[data-custom-cursor] canvas {
 		),
 		rgba(14, 19, 32, 0.84) !important;
 	backdrop-filter: blur(16px) saturate(145%);
-	-webkit-backdrop-filter: blur(16px) saturate(145%);
 	box-shadow:
 		0 24px 64px rgba(0, 0, 0, 0.78),
 		inset 0 1px 0 rgba(255, 248, 225, 0.28),
@@ -461,7 +456,6 @@ html[data-custom-cursor] canvas {
 		linear-gradient(155deg, rgba(255, 255, 255, 0.09) 0%, rgba(9, 13, 22, 0.2) 100%),
 		rgba(12, 16, 27, 0.88) !important;
 	backdrop-filter: blur(10px) saturate(135%);
-	-webkit-backdrop-filter: blur(10px) saturate(135%);
 	box-shadow:
 		0 12px 32px rgba(0, 0, 0, 0.72),
 		inset 0 1px 0 rgba(255, 245, 220, 0.22);
@@ -474,7 +468,6 @@ html[data-custom-cursor] canvas {
 		rgba(4, 6, 12, 0.78)
 	) !important;
 	backdrop-filter: blur(6px) saturate(120%);
-	-webkit-backdrop-filter: blur(6px) saturate(120%);
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -486,7 +479,6 @@ html[data-custom-cursor] canvas {
 	.menu-btn--game,
 	.menu-btn--link {
 		backdrop-filter: none !important;
-		-webkit-backdrop-filter: none !important;
 	}
 
 	.lg-hud-panel,

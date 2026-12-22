@@ -275,7 +275,6 @@
 			),
 			var(--lg-surface-bg, var(--color-surface, rgba(15, 23, 42, 0.84)));
 		backdrop-filter: blur(16px) saturate(140%);
-		-webkit-backdrop-filter: blur(16px) saturate(140%);
 		color: var(--color-text, #f8fafc);
 		border: 1px solid var(--lg-surface-border, var(--color-border, rgba(255, 255, 255, 0.18)));
 		box-shadow:

@@ -218,7 +218,10 @@ export function getInlineScriptHashes(): `sha256-${string}`[] {
 
 export default defineConfig(({ mode }) => ({
 	build: {
-		target: 'esnext'
+		target: 'esnext',
+		// Для CSS — конкретні браузери: з `esnext` збирач не додає `-webkit-backdrop-filter`,
+		// а написаний руками викидає, і Safari до 18-ї лишається без блюру.
+		cssTarget: ['chrome123', 'edge123', 'firefox120', 'safari17.5']
 	},
 	server: {
 		port: 5174,
