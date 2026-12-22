@@ -145,6 +145,7 @@ test.describe('Islands of Nonsense — Comprehensive E2E Verification', () => {
 	test('updates RadialMenu gold and lumber live in sync with TopBar without reopening', async ({
 		page
 	}) => {
+		test.setTimeout(90_000);
 		await startSingleplayerBattle(page);
 
 		await page.getByTestId('hud-quick-build-army-btn').click();
@@ -157,6 +158,8 @@ test.describe('Islands of Nonsense — Comprehensive E2E Verification', () => {
 
 		const topBar = page.getByTestId('top-bar');
 		// Wait for passive income tick while RadialMenu stays open
+		// Дохід капає за ігровим часом, а в CI без відеокарти він іде повільніше за
+		// справжній: 15 секунд там вистачало впритул.
 		await expect
 			.poll(
 				async () => {
@@ -164,7 +167,7 @@ test.describe('Islands of Nonsense — Comprehensive E2E Verification', () => {
 					const topMatch = topText.match(/\b(\d+)\b/);
 					return topMatch ? Number(topMatch[1]) : 0;
 				},
-				{ timeout: 15000 }
+				{ timeout: 40_000 }
 			)
 			.toBeGreaterThan(initialGold);
 
