@@ -17,6 +17,29 @@ async function startSingleplayerBattle(page: Page) {
 }
 
 test.describe('Islands of Nonsense — Comprehensive E2E Verification', () => {
+	test('header title never covers the header buttons', async ({ page }) => {
+		for (const width of [360, 390, 640, 768, 1280]) {
+			await page.setViewportSize({ width, height: 844 });
+			await page.goto(`${BASE}/online`);
+			const header = page.getByTestId('game-header');
+			await expect(header).toBeVisible();
+			const covered = await header.evaluate((el) => {
+				const title = el
+					.querySelector('[data-testid="game-header-title"]')!
+					.parentElement!.getBoundingClientRect();
+				// On a phone the title is kept for screen readers only.
+				if (title.width <= 1) return [];
+				return [...el.querySelectorAll('a, button')]
+					.filter((b) => {
+						const r = b.getBoundingClientRect();
+						return r.left < title.right && r.right > title.left;
+					})
+					.map((b) => b.getAttribute('data-testid'));
+			});
+			expect(covered, `width ${width}`).toEqual([]);
+		}
+	});
+
 	test('renders main landing menu with Play, Play Online, and Order links without errors', async ({
 		page
 	}) => {

@@ -39,7 +39,7 @@
 	const availableSpeeds = [1, 2, 4];
 
 	const dockClass =
-		'lg-hud-panel rounded-b-xl rounded-t-none border-b-2 border-x-2 border-t-0 border-[#544738]/80 px-1.5 py-1 pointer-events-auto flex items-center gap-1 shrink-0';
+		'lg-hud-panel rounded-b-xl rounded-t-none border-b-2 border-x-2 border-t-0 border-[#544738]/80 px-0.5 sm:px-1.5 py-1 pointer-events-auto flex items-center gap-0.5 sm:gap-1 shrink-0';
 	const baseBtnClass =
 		'relative flex items-center justify-center w-8 h-8 [@media(pointer:coarse)]:min-w-[44px] [@media(pointer:coarse)]:min-h-[44px] rounded-lg border text-xs font-semibold transition-all duration-150 cursor-pointer active:scale-95 shadow-sm shrink-0 touch-manipulation';
 	const neutralBtnClass = `${baseBtnClass} lg-hud-pill border-white/15 hover:border-amber-400/75 text-slate-100 hover:text-amber-300`;
@@ -95,14 +95,16 @@
 </script>
 
 <header
-	class="absolute top-0 left-0 right-0 px-2 {isOnline
+	class="absolute top-0 left-0 right-0 px-1 sm:px-2 {isOnline
 		? 'pr-[245px] sm:pr-[315px]'
 		: ''} flex flex-wrap xl:flex-nowrap items-start justify-between gap-1.5 text-white select-none z-30 pointer-events-none min-w-0 overflow-visible"
 	style:z-index={speedMenu.isOpen ? speedMenu.zIndex : undefined}
 	data-testid="ltd-topbar"
 >
 	<!-- 1. LEFT: Navigation & Preferences (identical to Castle Fight TopBar) -->
-	<div class="flex items-start gap-1.5 shrink-0 pointer-events-none">
+	<div
+		class="flex flex-wrap sm:flex-nowrap items-start gap-1.5 max-w-full sm:max-w-none sm:shrink-0 pointer-events-none"
+	>
 		<div class={dockClass}>
 			<div class="relative group/tip flex items-center">
 				<a
@@ -219,7 +221,9 @@
 	</div>
 
 	<!-- 2. CENTER: Resources + Wave/Phase Clock Dock -->
-	<div class="flex items-start gap-1.5 shrink-0 pointer-events-none">
+	<div
+		class="flex flex-wrap sm:flex-nowrap items-start gap-1.5 max-w-full sm:max-w-none sm:shrink-0 pointer-events-none"
+	>
 		{#if localPlayer}
 			<div
 				class="lg-hud-panel rounded-b-xl rounded-t-none border-b-2 border-x-2 border-t-0 border-[#544738]/80 px-2.5 py-1 pointer-events-auto flex items-center gap-2 shrink-0"
@@ -329,7 +333,9 @@
 	</div>
 
 	<!-- 3. RIGHT: Speed, Early Wave Start & West vs East King HP Meters -->
-	<div class="flex items-start gap-1.5 shrink-0 pointer-events-none">
+	<div
+		class="flex flex-wrap sm:flex-nowrap items-start gap-1.5 max-w-full sm:max-w-none sm:shrink-0 pointer-events-none"
+	>
 		{#if !isOnline}
 			<div
 				class="relative {dockClass}"
@@ -400,7 +406,7 @@
 			class="lg-hud-panel rounded-b-xl rounded-t-none border-b-2 border-x-2 border-t-0 border-[#544738]/80 px-2.5 py-1 pointer-events-auto flex items-center gap-2 shrink-0"
 		>
 			<div
-				class="w-20 2xl:w-28 h-8 flex flex-col justify-center"
+				class="w-16 sm:w-20 2xl:w-28 h-8 flex flex-col justify-center"
 				title="{t('ltd.westKing')}: {westHp} · {t('ltd.healsLeft', { n: westHeals })}"
 			>
 				<div class="flex justify-between items-center text-[9px] font-bold mb-0.5 gap-1">
@@ -419,7 +425,7 @@
 			</div>
 
 			<div
-				class="w-20 2xl:w-28 h-8 flex flex-col justify-center"
+				class="w-16 sm:w-20 2xl:w-28 h-8 flex flex-col justify-center"
 				title="{t('ltd.eastKing')}: {eastHp} · {t('ltd.healsLeft', { n: eastHeals })}"
 			>
 				<div class="flex justify-between items-center text-[9px] font-bold mb-0.5 gap-1">

@@ -56,12 +56,11 @@
 			</a>
 		</div>
 
-		<!-- Centered non-clickable page title without icon -->
-		<div
-			class="absolute left-1/2 -translate-x-1/2 flex items-center justify-center pointer-events-none select-none text-center px-4"
-		>
+		<!-- Non-clickable page title: its own grid column, so it can never cover the buttons -->
+		<div class="game-header__title pointer-events-none select-none text-center">
 			<span
-				class="font-black text-amber-300 text-sm md:text-base tracking-wider uppercase truncate max-w-[200px] sm:max-w-xs md:max-w-md"
+				class="block font-black text-amber-300 text-sm md:text-base tracking-wider uppercase truncate"
+				data-testid="game-header-title"
 			>
 				{settings.headerTitle || t('menu.title')}
 			</span>

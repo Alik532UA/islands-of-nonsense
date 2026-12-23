@@ -4,6 +4,27 @@ import AxeBuilder from '@axe-core/playwright';
 const BASE = process.env.BASE_PATH ?? '/islands-of-nonsense';
 
 test.describe('Legion TD X20 "Alik 31" — E2E & Accessibility', () => {
+	test('top bar fits a phone screen: nothing is cut off at the edges', async ({ page }) => {
+		for (const width of [360, 390]) {
+			await page.setViewportSize({ width, height: 844 });
+			await page.goto(`${BASE}/play/legion`);
+			const topbar = page.getByTestId('ltd-topbar');
+			await expect(topbar).toBeVisible({ timeout: 15_000 });
+			const cut = await topbar.evaluate((el) =>
+				[...el.querySelectorAll('a, button, [data-testid]')]
+					.filter((n) => {
+						const r = n.getBoundingClientRect();
+						return r.width > 0 && (r.left < 0 || r.right > innerWidth);
+					})
+					.map((n) => n.getAttribute('data-testid') ?? n.getAttribute('aria-label'))
+			);
+			expect(cut, `width ${width}`).toEqual([]);
+			// Wrapped rows must not reach down to the side docks.
+			const bar = await topbar.boundingBox();
+			expect(bar!.height, `width ${width}`).toBeLessThan(200);
+		}
+	});
+
 	test('renders without GameHeader or scrollbars, places fighters even after panning, counts down timer, and starts wave 1 cleanly', async ({
 		page
 	}) => {
