@@ -6,7 +6,7 @@
 	import { t } from '$lib/i18n';
 	import { settings } from '$lib/services/settings.svelte';
 	import { PlayerIdentity } from '$lib/controllers/playerIdentity.svelte';
-	import { connect } from '$lib/net/firebase';
+	import { connect, serverTime } from '$lib/net/firebase';
 	import {
 		dismissInboxItem,
 		followUser,
@@ -170,7 +170,7 @@
 				let filterSeq = 0;
 				const filterAndSetLobbyRooms = async (candidates: LobbyRoom[]) => {
 					const mySeq = ++filterSeq;
-					const now = Date.now();
+					const now = await serverTime();
 					const legacyCandidates = candidates.filter((r) => needsLobbyLivenessCheck(r));
 					let getFn: (typeof import('firebase/database'))['get'] | null = null;
 					let refFn: (typeof import('firebase/database'))['ref'] | null = null;

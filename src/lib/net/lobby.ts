@@ -6,6 +6,7 @@ import {
 	type RoomStatus,
 	type SpectatorMode
 } from './roomTypes';
+import { serverNow } from './firebase';
 import { RULES_VERSION, RULES_STAMP } from './rulesVersion';
 
 export const GAME_ID = 'castlefight';
@@ -163,7 +164,7 @@ export function subscribeLobby(
 				onRooms([]);
 				return;
 			}
-			const now = Date.now();
+			const now = serverNow();
 			const val = snapshot.val() as Record<string, LobbyRoom>;
 			const list: LobbyRoom[] = [];
 			for (const room of Object.values(val)) {

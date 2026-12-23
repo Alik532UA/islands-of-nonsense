@@ -1,4 +1,5 @@
 import type { Database } from 'firebase/database';
+import { serverTime } from './firebase';
 import { GAME_ID, RULES_VERSION, publishToLobby, updateLobbyPlayers } from './lobby';
 import { buildRoomSlots } from './onlineMatchSetup';
 import type { createRoom, joinRoom } from './rtdbRoom';
@@ -28,7 +29,7 @@ export interface SeekDeps {
 		waitMs: number,
 		signal?: AbortSignal
 	) => Promise<LobbyRoom | null>;
-	now?: () => number;
+	now?: () => number | Promise<number>;
 }
 
 export interface SeekOptions {
@@ -115,7 +116,7 @@ export async function seekMatch(
 	const doJoinRoom = deps.joinRoom ?? (await import('./rtdbRoom')).joinRoom;
 	const doPublish = deps.publishToLobby ?? publishToLobby;
 	const doUpdatePlayers = deps.updateLobbyPlayers ?? updateLobbyPlayers;
-	const nowFn = deps.now ?? Date.now;
+	const nowFn = deps.now ?? serverTime;
 
 	if (signal?.aborted) throw new Error('Search cancelled');
 
@@ -129,7 +130,7 @@ export async function seekMatch(
 		const open = findJoinableLobbyRoom(
 			lobbySnap.val() as Record<string, LobbyRoom>,
 			player.uid,
-			nowFn(),
+			await nowFn(),
 			format
 		);
 		if (open) {
@@ -164,7 +165,7 @@ export async function seekMatch(
 
 	try {
 		const queueSnap = await get(queueRef);
-		const now = nowFn();
+		const now = await nowFn();
 		let peerUid: string | null = null;
 		if (queueSnap.exists()) {
 			const raw = queueSnap.val() as Record<string, { uid: string; at?: number }>;

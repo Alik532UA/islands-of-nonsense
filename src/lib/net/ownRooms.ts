@@ -1,4 +1,4 @@
-import { connect } from './firebase';
+import { connect, serverTime } from './firebase';
 import { logService } from '$lib/services/logService.svelte';
 import { countOpenHumanCapacity } from './onlineMatchSetup';
 import type { RoomConfig } from './roomTypes';
@@ -65,9 +65,11 @@ export async function forgetOwnRoom(code: string): Promise<void> {
 /**
  * Cleans up stale rooms owned by the current user before creating a new room.
  */
-export async function pruneOwnRooms(now: number = Date.now()): Promise<number> {
+export async function pruneOwnRooms(at?: number): Promise<number> {
 	try {
 		const { uid, db } = await connect();
+		// Server time: by a device clock that runs ahead, live rooms look abandoned.
+		const now = at ?? (await serverTime());
 		const { get, ref, remove } = await import('firebase/database');
 		const indexSnap = await get(ref(db, `myRooms/${uid}`));
 		if (!indexSnap.exists()) return 0;
@@ -116,9 +118,10 @@ export async function pruneOwnRooms(now: number = Date.now()): Promise<number> {
 /**
  * Lists active (`lobby` or `playing`) rooms hosted by the current user for quick resume/close.
  */
-export async function listOwnRooms(now: number = Date.now()): Promise<OwnActiveRoom[]> {
+export async function listOwnRooms(at?: number): Promise<OwnActiveRoom[]> {
 	try {
 		const { uid, db } = await connect();
+		const now = at ?? (await serverTime());
 		const { get, ref, remove } = await import('firebase/database');
 		const indexSnap = await get(ref(db, `myRooms/${uid}`));
 		if (!indexSnap.exists()) return [];
