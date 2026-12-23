@@ -417,8 +417,9 @@ export class MatchSync {
 				}
 			}
 		}
+		const rosterMissing = this.uidToSlot.size === 0;
 		for (const m of members) {
-			if (this.uidToSlot.size === 0 && typeof m.slot === 'number') {
+			if (rosterMissing && typeof m.slot === 'number') {
 				this.uidToSlot.set(m.uid, m.slot);
 			}
 			if (this.onPeerStatusChange && m.uid !== this.localUid) {

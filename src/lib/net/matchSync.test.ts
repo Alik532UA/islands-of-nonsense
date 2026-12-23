@@ -32,6 +32,21 @@ describe('MatchSync', () => {
 		room = new LocalRoom(defaultInfo, defaultMembers);
 	});
 
+	it('takes every seat from the members when no roster was given', () => {
+		const seated = new LocalRoom(
+			defaultInfo,
+			defaultMembers.map((member, i) => ({ ...member, slot: i + 1 }))
+		);
+		const sync = new MatchSync({
+			sim: simA,
+			transport: seated.transport({ as: 'player_a' }),
+			localUid: 'player_a',
+			localTeam: 'west'
+		});
+		expect(sync.getForensicLog()).toContain('uidToSlot={"player_a":1,"player_b":2}');
+		sync.dispose();
+	});
+
 	it('synchronizes BUILD commands between both clients', async () => {
 		const syncA = new MatchSync({
 			sim: simA,
