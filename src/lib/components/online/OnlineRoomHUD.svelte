@@ -34,7 +34,8 @@
 		getSlotKey,
 		getSlotNumber,
 		normalizeRoomSlots,
-		pickFirstAvailableSeat
+		pickFirstAvailableSeat,
+		resolveSeatConflicts
 	} from '$lib/net/onlineMatchSetup';
 	import {
 		MAX_ROOM_SPECTATORS,
@@ -57,6 +58,7 @@
 	import OnlineConfigModal from './OnlineConfigModal.svelte';
 	import OnlineRoomChatBox, { type OnlineChatMessage } from './OnlineRoomChatBox.svelte';
 	import OnlineSpectatorsPanel from './OnlineSpectatorsPanel.svelte';
+	import { logService } from '$lib/services/logService.svelte';
 	import OnlineHudPill from './OnlineHudPill.svelte';
 	import { computeSlotOccupants, computeTeamActiveCounts } from './onlineLobbyHelpers';
 
@@ -145,7 +147,10 @@
 	let roomSlots = $derived(normalizeRoomSlots(roomInfo?.config));
 	let slotOccupants = $derived(computeSlotOccupants(members, roomSlots));
 	let teamActiveCounts = $derived(computeTeamActiveCounts(slotOccupants, roomSlots));
-	let canStartMatch = $derived(teamActiveCounts.west > 0 && teamActiveCounts.east > 0);
+	let seatConflicts = $derived(resolveSeatConflicts(members, roomInfo?.config));
+	let canStartMatch = $derived(
+		teamActiveCounts.west > 0 && teamActiveCounts.east > 0 && seatConflicts.size === 0
+	);
 	let activeSlotCount = $derived(teamActiveCounts.west + teamActiveCounts.east);
 	let bannedRacesList = $derived(
 		Array.isArray(roomInfo?.config?.bannedRaces) ? roomInfo.config.bannedRaces : []
@@ -278,6 +283,7 @@
 						roomInfo = snap.info;
 						members = snap.members;
 						maxMoveSeq = snap.moves.reduce((acc, m) => Math.max(acc, m.seq), 0);
+						void yieldDoubleSeat();
 						const amMember = Boolean(uid && snap.members.some((m) => m.uid === uid));
 						if (amMember) {
 							hasSeenSelfMember = true;
@@ -376,6 +382,32 @@
 			maxPlayers: Math.max(2, maxOpen),
 			spectators: specCount
 		}).catch(() => {});
+	}
+
+	let yieldingSeat = false;
+
+	/** Somebody took the same seat first: move to a free one, or watch, or leave. */
+	async function yieldDoubleSeat() {
+		if (yieldingSeat || !isLobby || !localUid || !seatConflicts.has(localUid)) return;
+		const seat = seatConflicts.get(localUid);
+		yieldingSeat = true;
+		try {
+			if (seat) {
+				await liveNet.updateMe(roomCode, { team: seat.team, slot: seat.slot });
+				toast.info(t('online.hud.seatTaken'));
+			} else if (canSwitchToSpectator) {
+				await handleToggleSpectatorRole();
+				toast.info(t('online.hud.roomFull'));
+			} else {
+				leavingIntentional = true;
+				await liveNet.leaveRoom(roomCode);
+				roomError = t('online.hud.roomFull');
+			}
+		} catch (err) {
+			logService.warn('network', 'double seat not resolved', { reason: String(err) });
+		} finally {
+			yieldingSeat = false;
+		}
 	}
 
 	async function handleToggleSpectatorRole() {

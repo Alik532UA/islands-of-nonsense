@@ -247,6 +247,8 @@ export const uk = {
 	'account.auth.haveAccount': 'Вже є акаунт? Увійти',
 	'account.auth.passwordHint': 'Мінімум 6 символів',
 	'account.auth.signOut': 'Вийти',
+	'account.auth.signOutUnsaved':
+		'Не вдалося зберегти прогрес у хмарі. Якщо вийти зараз, він зникне з цього пристрою. Щоб усе одно вийти, натисніть «Вийти» ще раз.',
 	'account.auth.forgotBtn': 'Забули пароль?',
 	'account.auth.resetSent': 'Лист для скидання пароля надіслано!',
 	'account.auth.changePassTitle': 'Зміна пароля',
@@ -495,6 +497,8 @@ export const uk = {
 	'online.spectator.deniedDisabled': 'Господар заборонив режим глядачів у цій кімнаті',
 	'online.spectator.deniedLobbyOnly': 'У цій кімнаті глядачі могли приєднатися лише до початку гри',
 	'online.spectator.deniedFull': 'Ліміт глядачів у кімнаті вичерпано',
+	'online.hud.seatTaken': 'Це місце щойно зайняв інший гравець, тож вас пересаджено',
+	'online.hud.roomFull': 'Останнє місце щойно зайняв інший гравець',
 	'online.spectator.visionAll': 'Вся карта',
 	'online.spectator.chatOnlyNotice': 'Чат глядачів: під час бою гравці не бачать ваші повідомлення',
 	'online.spectatorsPolicy': 'Глядачі',

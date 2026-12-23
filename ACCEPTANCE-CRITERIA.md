@@ -639,7 +639,7 @@
 - **Коли (When)**: Виконується обробник фіксації результату матчу.
 - **Тоді (Then)**: Прогрес, нагороди та рейтинг нараховуються строго один раз за матч без дублювання при повторному рендері.
 - **Реалізація**: `src/lib/services/matchProgress.svelte.ts`, `src/lib/services/rewardsService.svelte.ts`, `src/lib/net/leaders.ts`
-- **Верифікація**: `src/lib/services/matchProgress.test.ts`, `src/lib/services/rewardsService.test.ts`, `src/lib/net/leaders.test.ts`
+- **Верифікація**: `src/lib/services/matchProgress.test.ts`, `src/lib/controllers/account.progress.test.ts`, `src/lib/services/rewardsService.test.ts`, `src/lib/net/leaders.test.ts`
 
 ### [AC-ONLINE-7] Безпечне відновлення з'єднання, локальний раннер і звільнення ресурсів
 
@@ -659,7 +659,7 @@
 - **Коли (When)**: Створюється seek-квиток, спрацьовує відключення чи виконується фільтрація/очищення кімнат.
 - **Тоді (Then)**: Квиток містить лише дозволені схемою поля, `AbortSignal` миттєво скасовує пошук, присутність оновлюється чисто, а застарілі кімнати виключаються/прибираються.
 - **Реалізація**: `src/lib/net/seek.ts`, `src/lib/net/presence.ts`, `src/lib/net/roomShape.ts`, `src/lib/net/ownRooms.ts`, `scripts/sweep-rooms.mjs`
-- **Верифікація**: `src/lib/net/seek.test.ts`, `src/lib/net/presence.test.ts`, `src/lib/net/roomShape.test.ts`, `src/lib/net/ownRooms.test.ts`
+- **Верифікація**: `src/lib/net/seek.test.ts`, `src/lib/net/presence.test.ts`, `src/lib/net/resolveSeatConflicts.test.ts`, `src/lib/net/roomShape.test.ts`, `src/lib/net/ownRooms.test.ts`
 
 ---
 

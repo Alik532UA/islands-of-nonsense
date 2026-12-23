@@ -244,37 +244,58 @@ function serializeHistoryForCloud(
 	return Object.keys(out).length > 0 ? out : undefined;
 }
 
+/**
+ * Player data from the cloud. `null` means exactly "nothing there yet".
+ *
+ * Throws on failure: treating a refused read as an empty cloud made the caller
+ * write local data over the real one.
+ */
 export async function readPlay(): Promise<PlayData | null> {
+	const { uid, db } = await connect();
+	const { get, ref } = await import('firebase/database');
+	const snapshot = await get(ref(db, `users/${uid}/play`));
+	return snapshot.exists() ? sanitize(snapshot.val()) : null;
+}
+
+function serializeForCloud(data: PlayData, at: object): Record<string, unknown> {
+	const historyMap = serializeHistoryForCloud(data.history);
+	return {
+		score: count(data.score),
+		winStreak: count(data.winStreak),
+		bestWinStreak: count(data.bestWinStreak),
+		games: serializeGamesForCloud(data.games),
+		...(historyMap ? { history: historyMap } : {}),
+		at
+	};
+}
+
+/**
+ * Changes the cloud copy in a transaction and returns what is stored now, or `null`
+ * when nothing was written. `change` may run several times, first with `null`: the
+ * database repeats it until the value it was given is the current one.
+ */
+export async function updatePlay(
+	change: (cloud: PlayData | null) => PlayData
+): Promise<PlayData | null> {
 	try {
-		const { uid, db } = await connect();
-		const { get, ref } = await import('firebase/database');
-		const snapshot = await get(ref(db, `users/${uid}/play`));
-		return snapshot.exists() ? sanitize(snapshot.val()) : null;
+		const { auth, uid, db } = await connect();
+		if (auth.currentUser?.isAnonymous ?? true) return null;
+		const { ref, runTransaction, serverTimestamp } = await import('firebase/database');
+		const result = await runTransaction(
+			ref(db, `users/${uid}/play`),
+			(raw: unknown) => serializeForCloud(change(sanitize(raw)), serverTimestamp()),
+			{ applyLocally: false }
+		);
+		return result.committed ? sanitize(result.snapshot.val()) : null;
 	} catch (error) {
-		logService.warn('network', 'play data not read', { reason: String(error) });
+		logService.warn('network', 'play data not written', { reason: String(error) });
 		return null;
 	}
 }
 
+/** Merges `data` into the cloud copy. A device that is behind never lowers it. */
 export async function writePlay(data: PlayData): Promise<boolean> {
-	try {
-		const { auth, uid, db } = await connect();
-		if (auth.currentUser?.isAnonymous ?? true) return false;
-		const { ref, serverTimestamp, set } = await import('firebase/database');
-		const historyMap = serializeHistoryForCloud(data.history);
-		await set(ref(db, `users/${uid}/play`), {
-			score: count(data.score),
-			winStreak: count(data.winStreak),
-			bestWinStreak: count(data.bestWinStreak),
-			games: serializeGamesForCloud(data.games),
-			...(historyMap ? { history: historyMap } : {}),
-			at: serverTimestamp()
-		});
-		return true;
-	} catch (error) {
-		logService.warn('network', 'play data not written', { reason: String(error) });
-		return false;
-	}
+	return (await updatePlay((cloud) => mergePlay(data, cloud))) !== null;
 }
 
 export async function watchPlay(onData: (data: PlayData | null) => void): Promise<() => void> {

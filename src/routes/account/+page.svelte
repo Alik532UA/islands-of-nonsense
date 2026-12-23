@@ -211,8 +211,11 @@
 		}
 	}
 
+	/** Progress did not reach the cloud: the next press signs out without it. */
+	let signOutUnsaved = $state(false);
+
 	async function handleSignOut() {
-		await controller.signOut();
+		signOutUnsaved = !(await controller.signOut(signOutUnsaved)) && !controller.error;
 	}
 
 	async function handleResetPassword() {
@@ -498,6 +501,11 @@
 								<span>{t('account.auth.signOut')}</span>
 							</button>
 						</div>
+						{#if signOutUnsaved}
+							<p role="alert" data-testid="sign-out-unsaved" class="text-xs text-rose-300">
+								{t('account.auth.signOutUnsaved')}
+							</p>
+						{/if}
 
 						{#if controller.email}
 							<form

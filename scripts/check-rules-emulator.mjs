@@ -89,6 +89,8 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'profile-handle-mismatch', allow: false },
 	{ id: 'play-negative-score', allow: false },
 	{ id: 'play-valid-score', allow: true },
+	{ id: 'rewards-valid-write', allow: true },
+	{ id: 'rewards-unknown-total', allow: false },
 	{ id: 'leaders-unbounded-read', allow: false },
 	{ id: 'leaders-bounded-read', allow: true },
 	{ id: 'leaders-score-inflate-deny', allow: false },
@@ -760,6 +762,16 @@ async function runSuite() {
 			auth: host.idToken,
 			body: { score: 1500, games: { 'islands-of-nonsense': { wins: 3, losses: 1, score: 1500 } } }
 		})
+	);
+	const rewards = (totals) => ({
+		auth: host.idToken,
+		body: { xp: 100, level: 2, totals: { kills: 5, castleDamage: 10, ...totals } }
+	});
+	await record('rewards-valid-write', true, () =>
+		rtdbRequest('PUT', `/users/${hostUid}/rewards`, rewards({ bestMatchKills: 5 }))
+	);
+	await record('rewards-unknown-total', false, () =>
+		rtdbRequest('PUT', `/users/${hostUid}/rewards`, rewards({ gold: 5 }))
 	);
 	await record('leaders-score-inflate-deny', false, () =>
 		rtdbRequest('PUT', `/leaders/${hostUid}`, {

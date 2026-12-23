@@ -129,44 +129,71 @@ export function mergeRewards(local: RewardsData | null, cloud: RewardsData | nul
 	};
 }
 
-export async function readRewards(targetUid?: string): Promise<RewardsData | null> {
+/** Own rewards from the cloud. `null` means "nothing there yet"; a failed read throws. */
+export async function readOwnRewards(): Promise<RewardsData | null> {
+	const { uid } = await connect();
+	return fetchRewards(uid);
+}
+
+async function fetchRewards(uid: string): Promise<RewardsData | null> {
+	const { db } = await connect();
+	const { get, ref } = await import('firebase/database');
+	const snap = await get(ref(db, `users/${uid}/rewards`));
+	return snap.exists() ? sanitizeRewards(snap.val()) : null;
+}
+
+/** Another player's rewards, for display only: a failed read is just an empty card. */
+export async function readRewards(targetUid: string): Promise<RewardsData | null> {
 	try {
-		const { uid, db } = await connect();
-		const { get, ref } = await import('firebase/database');
-		const snap = await get(ref(db, `users/${targetUid ?? uid}/rewards`));
-		return snap.exists() ? sanitizeRewards(snap.val()) : null;
+		return await fetchRewards(targetUid);
 	} catch (error) {
 		logService.warn('network', 'rewards not read', { reason: String(error) });
 		return null;
 	}
 }
 
-export async function writeRewards(data: RewardsData): Promise<boolean> {
+function serializeForCloud(data: RewardsData, at: object): Record<string, unknown> {
+	const clean = sanitizeRewards(data);
+	return {
+		xp: clean.xp,
+		level: clean.level,
+		dailyStreak: clean.dailyStreak,
+		bestDailyStreak: clean.bestDailyStreak,
+		...(clean.lastPlayDay ? { lastPlayDay: clean.lastPlayDay } : {}),
+		...(clean.equippedTitle ? { equippedTitle: clean.equippedTitle } : {}),
+		...(Object.keys(clean.unlocked).length > 0 ? { unlocked: clean.unlocked } : {}),
+		totals: {
+			kills: clean.totals.kills,
+			castleDamage: clean.totals.castleDamage,
+			bestMatchKills: clean.totals.bestMatchKills ?? 0,
+			...(Object.keys(clean.totals.racesWon).length > 0 ? { racesWon: clean.totals.racesWon } : {})
+		},
+		at
+	};
+}
+
+/** Changes the cloud rewards in a transaction; see `updatePlay` in `play.ts`. */
+export async function updateRewards(
+	change: (cloud: RewardsData | null) => RewardsData
+): Promise<RewardsData | null> {
 	try {
 		const { auth, uid, db } = await connect();
-		if (auth.currentUser?.isAnonymous ?? true) return false;
-		const { ref, serverTimestamp, set } = await import('firebase/database');
-		const clean = sanitizeRewards(data);
-		await set(ref(db, `users/${uid}/rewards`), {
-			xp: clean.xp,
-			level: clean.level,
-			dailyStreak: clean.dailyStreak,
-			bestDailyStreak: clean.bestDailyStreak,
-			...(clean.lastPlayDay ? { lastPlayDay: clean.lastPlayDay } : {}),
-			...(clean.equippedTitle ? { equippedTitle: clean.equippedTitle } : {}),
-			...(Object.keys(clean.unlocked).length > 0 ? { unlocked: clean.unlocked } : {}),
-			totals: {
-				kills: clean.totals.kills,
-				castleDamage: clean.totals.castleDamage,
-				...(Object.keys(clean.totals.racesWon).length > 0
-					? { racesWon: clean.totals.racesWon }
-					: {})
-			},
-			at: serverTimestamp()
-		});
-		return true;
+		if (auth.currentUser?.isAnonymous ?? true) return null;
+		const { ref, runTransaction, serverTimestamp } = await import('firebase/database');
+		const result = await runTransaction(
+			ref(db, `users/${uid}/rewards`),
+			(raw: unknown) =>
+				serializeForCloud(change(raw ? sanitizeRewards(raw) : null), serverTimestamp()),
+			{ applyLocally: false }
+		);
+		return result.committed ? sanitizeRewards(result.snapshot.val()) : null;
 	} catch (error) {
 		logService.warn('network', 'rewards not written', { reason: String(error) });
-		return false;
+		return null;
 	}
+}
+
+/** Merges `data` into the cloud rewards. */
+export async function writeRewards(data: RewardsData): Promise<boolean> {
+	return (await updateRewards((cloud) => mergeRewards(data, cloud))) !== null;
 }

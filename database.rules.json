@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === 'bc0a6950dc99'"
+				".read": "auth != null && $v === 'dad23b4a8482'"
 			}
 		},
 		"rooms": {
@@ -617,6 +617,9 @@
 						},
 						"castleDamage": {
 							".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000000"
+						},
+						"bestMatchKills": {
+							".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000000"
 						},
 						"racesWon": {
 							"$raceKey": {

@@ -1,33 +1,54 @@
 import type { Database } from 'firebase/database';
 import { connect } from './firebase';
+import { logService } from '$lib/services/logService.svelte';
 
 /**
- * Manages player presence in a match room.
+ * How many holders keep each presence node. The lobby and the battle hold the same node,
+ * and the one that leaves first must not take the player offline.
+ */
+const holders = new Map<string, number>();
+
+/**
+ * Manages player presence in a match room. The returned cleanup removes the node: rules
+ * let nobody take over a room whose host is still marked as online.
  */
 export function keepPresence(db: Database, roomCode: string, uid: string): () => void {
+	const path = `rooms/${roomCode}/presence/${uid}`;
 	let cancelled = false;
-	let unsubscribe = () => {};
+	let release = () => {};
 
-	void import('firebase/database').then(({ ref, onValue, set, onDisconnect, serverTimestamp }) => {
-		if (cancelled) return;
-		const connectedRef = ref(db, '.info/connected');
-		const userPresenceRef = ref(db, `rooms/${roomCode}/presence/${uid}`);
+	void import('firebase/database').then(
+		({ ref, onValue, set, remove, onDisconnect, serverTimestamp }) => {
+			if (cancelled) return;
+			const node = ref(db, path);
+			const failed = (error: unknown) =>
+				logService.warn('network', 'room presence not updated', { reason: String(error) });
 
-		unsubscribe = onValue(connectedRef, (snap) => {
-			if (snap.val() === true) {
-				const disconnect = onDisconnect(userPresenceRef);
-				void disconnect.remove();
-				void set(userPresenceRef, {
-					online: true,
-					lastSeen: serverTimestamp()
-				});
-			}
-		});
-	});
+			holders.set(path, (holders.get(path) ?? 0) + 1);
+			const unsubscribe = onValue(ref(db, '.info/connected'), (snap) => {
+				if (snap.val() !== true) return;
+				onDisconnect(node).remove().catch(failed);
+				set(node, { online: true, lastSeen: serverTimestamp() }).catch(failed);
+			});
+
+			release = () => {
+				unsubscribe();
+				const left = (holders.get(path) ?? 1) - 1;
+				if (left > 0) {
+					holders.set(path, left);
+					return;
+				}
+				holders.delete(path);
+				onDisconnect(node).cancel().catch(failed);
+				remove(node).catch(failed);
+			};
+		}
+	);
 
 	return () => {
+		if (cancelled) return;
 		cancelled = true;
-		unsubscribe();
+		release();
 	};
 }
 

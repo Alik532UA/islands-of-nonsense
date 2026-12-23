@@ -23,6 +23,9 @@ import {
 } from '$lib/net/leaders';
 import {
 	buildLeaderStats,
+	claimLocalProgress,
+	clearLocalProgress,
+	flushProgress,
 	getLocalPlayData,
 	saveLocalPlayData
 } from '$lib/services/matchProgress.svelte';
@@ -53,14 +56,25 @@ export class AccountController {
 				this.profile = prof;
 			}
 
+			if (this.state === 'linked') claimLocalProgress(info.uid);
 			const local = getLocalPlayData();
-			const cloud = this.state === 'linked' ? await readPlay() : null;
+			let cloud: PlayData | null = null;
+			let cloudKnown = this.state === 'linked';
+			if (cloudKnown) {
+				try {
+					cloud = await readPlay();
+				} catch (err) {
+					// Unknown is not empty: show local data and write nothing.
+					cloudKnown = false;
+					logService.warn('account', 'play data not read', { reason: String(err) });
+				}
+			}
 			const merged = mergePlay(local, cloud);
 			this.playData = merged;
 			saveLocalPlayData(merged);
 
 			if (
-				this.state === 'linked' &&
+				cloudKnown &&
 				merged.score > 0 &&
 				(!cloud ||
 					merged.score > cloud.score ||
@@ -117,6 +131,7 @@ export class AccountController {
 		try {
 			await linkEmail(email, pass);
 			this.state = 'linked';
+			if (this.uid) claimLocalProgress(this.uid);
 			this.email = email;
 			if (this.playData.score > 0) {
 				void writePlay(this.playData);
@@ -160,14 +175,24 @@ export class AccountController {
 		}
 	}
 
-	async signOut(): Promise<void> {
+	/**
+	 * Signs out and removes the account's progress from this device.
+	 *
+	 * `false`: the progress could not be saved, so nothing has been removed and the
+	 * account is still signed in. `discardUnsaved` is the player's answer to that.
+	 */
+	async signOut(discardUnsaved = false): Promise<boolean> {
 		this.busy = true;
 		try {
+			if (this.state === 'linked' && !discardUnsaved && !(await flushProgress())) return false;
 			await authSignOut();
+			clearLocalProgress();
 			this.profile = null;
 			await this.load();
+			return true;
 		} catch (err) {
 			this.error = (err as Error).message;
+			return false;
 		} finally {
 			this.busy = false;
 		}

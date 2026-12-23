@@ -5,6 +5,7 @@ import {
 	GAME_SOLO_ID,
 	MATCH_HISTORY_LIMIT,
 	mergePlay,
+	updatePlay,
 	writePlay,
 	type GameRecord,
 	type MatchHistoryEntry,
@@ -12,6 +13,7 @@ import {
 } from '$lib/net/play';
 import { publishLeader, type LeaderStatsSummary } from '$lib/net/leaders';
 import { currentUserInfo, readProfile } from '$lib/net/account';
+import { writeRewards } from '$lib/net/rewards';
 import { rewardsStore, type MatchRewardSummary } from './rewardsService.svelte';
 import { storage } from './storage';
 import { logService } from './logService.svelte';
@@ -19,6 +21,8 @@ import { logService } from './logService.svelte';
 export const LOCAL_PLAY_KEY = 'play_data';
 export const HIGH_SCORE_KEY = 'high_score';
 export const MATCH_HISTORY_KEY = 'match_history';
+/** Whose progress is stored on this device. Missing: nobody's yet, i.e. a guest's. */
+export const PROGRESS_OWNER_KEY = 'play_owner_uid';
 
 export interface FinishedMatchInput {
 	matchKey: string;
@@ -75,6 +79,36 @@ export function saveLocalPlayData(data: PlayData): void {
 	storage.setJSON(LOCAL_PLAY_KEY, clean);
 	storage.setJSON(MATCH_HISTORY_KEY, clean.history ?? []);
 	storage.set(HIGH_SCORE_KEY, String(clean.games[GAME_ID]?.wins ?? 0));
+}
+
+export function clearLocalProgress(): void {
+	for (const key of [LOCAL_PLAY_KEY, HIGH_SCORE_KEY, MATCH_HISTORY_KEY, PROGRESS_OWNER_KEY]) {
+		storage.remove(key);
+	}
+	rewardsStore.clearLocal();
+}
+
+/**
+ * Binds local progress to the account that has just signed in.
+ *
+ * A guest's progress goes into the account. Another account's does not: it would hand
+ * its score and rewards to whoever signs in next on the same device.
+ */
+export function claimLocalProgress(uid: string): void {
+	const owner = storage.get(PROGRESS_OWNER_KEY);
+	if (owner && owner !== uid) clearLocalProgress();
+	storage.set(PROGRESS_OWNER_KEY, uid);
+}
+
+/** Saves everything local to the cloud. `false`: something is still only on this device. */
+export async function flushProgress(timeoutMs = 5000): Promise<boolean> {
+	const save = async (): Promise<boolean> => {
+		const play = getLocalPlayData();
+		if (play.score > 0 && !(await writePlay(play))) return false;
+		return rewardsStore.data.xp === 0 || writeRewards(rewardsStore.data);
+	};
+	const timeout = new Promise<false>((done) => setTimeout(() => done(false), timeoutMs));
+	return Promise.race([save(), timeout]);
 }
 
 export function buildLeaderStats(playData: PlayData): LeaderStatsSummary {
@@ -164,7 +198,9 @@ export async function recordFinishedMatch(
 	recordedMatchKeys.add(input.matchKey);
 
 	const current = getLocalPlayData();
-	const { playData, entry, scoreDelta } = applyMatchToPlayData(current, input);
+	const applied = applyMatchToPlayData(current, input);
+	const { entry, scoreDelta } = applied;
+	let { playData } = applied;
 	saveLocalPlayData(playData);
 
 	const rewardSummary = await rewardsStore.processMatch(playData, {
@@ -179,7 +215,15 @@ export async function recordFinishedMatch(
 	try {
 		const info = await currentUserInfo();
 		if (!info.isAnonymous) {
-			syncedCloud = await writePlay(playData);
+			// The match is counted on top of the cloud copy: this device may be behind.
+			const stored = await updatePlay(
+				(cloud) => applyMatchToPlayData(mergePlay(current, cloud), input).playData
+			);
+			if (stored) {
+				syncedCloud = true;
+				playData = mergePlay(getLocalPlayData(), stored);
+				saveLocalPlayData(playData);
+			}
 			const profile = await readProfile();
 			if (profile && playData.score > 0) {
 				await publishLeader(profile, playData.score, buildLeaderStats(playData));

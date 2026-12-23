@@ -160,6 +160,42 @@ export function pickFirstAvailableSeat(
 	};
 }
 
+type SeatedMember = Pick<Member, 'uid' | 'order' | 'role' | 'team' | 'slot'>;
+
+/**
+ * Who has to give up a seat taken twice, and where to.
+ *
+ * Two people joining at once read the same free seat, and security rules cannot compare
+ * neighbours. Every client computes the same answer from the same member list, so each
+ * one moves only itself: the earlier member keeps the seat, `null` means no seat is left.
+ */
+export function resolveSeatConflicts(
+	members: readonly SeatedMember[],
+	config?: Partial<RoomConfig>
+): Map<string, { team: 'west' | 'east'; slot: number } | null> {
+	const seated = members
+		.filter((m) => m.role === 'player' && typeof m.slot === 'number')
+		.sort((a, b) => a.order - b.order || (a.uid < b.uid ? -1 : 1));
+	const slots = normalizeRoomSlots(config);
+	const taken = new Set<number>();
+	const losers = seated.filter((m) => {
+		if (taken.has(m.slot as number)) return true;
+		taken.add(m.slot as number);
+		return false;
+	});
+
+	const moves = new Map<string, { team: 'west' | 'east'; slot: number } | null>();
+	for (const loser of losers) {
+		const occupied = [...taken].map((slot) => ({ slot }));
+		const seat = pickFirstAvailableSeat(occupied, loser.team === 'east' ? 'east' : 'west', config);
+		const isOpen = slots[getSlotKey(seat.team, Math.ceil(seat.slot / 2))].kind === 'open';
+		const free = isOpen && !taken.has(seat.slot);
+		moves.set(loser.uid, free ? seat : null);
+		if (free) taken.add(seat.slot);
+	}
+	return moves;
+}
+
 function buildCustomSlotsFromRoom(
 	info: RoomInfo,
 	members: readonly Member[],

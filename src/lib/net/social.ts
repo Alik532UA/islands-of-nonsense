@@ -371,11 +371,10 @@ export async function trackGlobalPresence(info: {
 }): Promise<() => void> {
 	try {
 		const { uid, db } = await connect();
-		const { onDisconnect, ref, remove, serverTimestamp, set } = await import('firebase/database');
+		const { onDisconnect, onValue, ref, remove, serverTimestamp, set } =
+			await import('firebase/database');
 		const node = ref(db, `presenceGlobal/${uid}`);
-		const disc = onDisconnect(node);
-		await disc.remove();
-		await set(node, {
+		const row = {
 			uid,
 			name: info.name.slice(0, 48),
 			...(info.handle ? { handle: info.handle.slice(0, 20) } : {}),
@@ -383,10 +382,20 @@ export async function trackGlobalPresence(info: {
 			...(info.avatar ? { avatar: info.avatar } : {}),
 			...(info.roomCode ? { roomCode: info.roomCode } : {}),
 			at: serverTimestamp()
+		};
+		const failed = (error: unknown) =>
+			logService.warn('network', 'global presence not updated', { reason: String(error) });
+		// The server removes the row when the connection drops, so it is written again on
+		// every reconnect, not once.
+		const unsubscribe = onValue(ref(db, '.info/connected'), (snap) => {
+			if (snap.val() !== true) return;
+			onDisconnect(node).remove().catch(failed);
+			set(node, row).catch(failed);
 		});
 		return () => {
-			void disc.cancel();
-			void remove(node);
+			unsubscribe();
+			onDisconnect(node).cancel().catch(failed);
+			remove(node).catch(failed);
 		};
 	} catch {
 		return () => {};

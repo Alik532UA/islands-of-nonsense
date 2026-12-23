@@ -247,6 +247,8 @@ export const en = {
 	'account.auth.haveAccount': 'Already have an account? Sign In',
 	'account.auth.passwordHint': 'Minimum 6 characters',
 	'account.auth.signOut': 'Log Out',
+	'account.auth.signOutUnsaved':
+		'Your progress could not be saved to the cloud. If you log out now, it will be removed from this device. Press “Log Out” again to leave anyway.',
 	'account.auth.forgotBtn': 'Forgot password?',
 	'account.auth.resetSent': 'Password reset email sent!',
 	'account.auth.changePassTitle': 'Change Password',
@@ -415,6 +417,8 @@ export const en = {
 	'online.spectator.deniedDisabled': 'Host has disabled spectators for this room',
 	'online.spectator.deniedLobbyOnly': 'Spectators were only allowed before the match started',
 	'online.spectator.deniedFull': 'Spectator limit has been reached for this room',
+	'online.hud.seatTaken': 'Another player has just taken that seat, so you were moved',
+	'online.hud.roomFull': 'Another player has just taken the last seat',
 	'online.spectator.visionAll': 'Full Map',
 	'online.spectator.chatOnlyNotice':
 		'Spectator chat: active players cannot see your messages during battle',

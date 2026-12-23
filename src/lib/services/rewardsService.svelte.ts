@@ -4,8 +4,9 @@ import { GAME_ID, GAME_ONLINE_ID, type PlayData } from '$lib/net/play';
 import {
 	EMPTY_REWARDS,
 	mergeRewards,
-	readRewards,
+	readOwnRewards,
 	sanitizeRewards,
+	updateRewards,
 	writeRewards,
 	type RewardsData
 } from '$lib/net/rewards';
@@ -162,6 +163,13 @@ class RewardsStore {
 		storage.setJSON(REWARDS_STORAGE_KEY, this.data);
 	}
 
+	/** The account left this device: its rewards must not reach the next one. */
+	clearLocal(): void {
+		storage.remove(REWARDS_STORAGE_KEY);
+		this.reloadLocal();
+		this.markSeen();
+	}
+
 	markSeen(): void {
 		this.unseenCount = 0;
 		storage.set(REWARDS_UNSEEN_KEY, '0');
@@ -171,7 +179,7 @@ class RewardsStore {
 		this.reloadLocal();
 		const info = await currentUserInfo().catch(() => ({ isAnonymous: true, uid: '' }));
 		if (info.isAnonymous) return;
-		const cloud = await readRewards();
+		const cloud = await readOwnRewards();
 		const merged = mergeRewards(this.data, cloud);
 		this.saveLocal(merged);
 		if (
@@ -187,7 +195,8 @@ class RewardsStore {
 		if (!hasUnlockedGrant(this.data, 'title', titleId)) return false;
 		const next: RewardsData = { ...this.data, equippedTitle: titleId };
 		this.saveLocal(next);
-		await writeRewards(next);
+		// The merge keeps the cloud title, so the one just chosen is set after it.
+		await updateRewards((cloud) => ({ ...mergeRewards(next, cloud), equippedTitle: titleId }));
 		return true;
 	}
 
@@ -202,7 +211,9 @@ class RewardsStore {
 		}
 	): Promise<MatchRewardSummary> {
 		this.reloadLocal();
-		const summary = applyMatchRewards(this.data, playData, input);
+		const before = this.data;
+		const nowMs = Date.now();
+		const summary = applyMatchRewards(before, playData, input, nowMs);
 		this.saveLocal(summary.rewards);
 
 		if (summary.newlyUnlocked.length > 0) {
@@ -218,7 +229,12 @@ class RewardsStore {
 
 		const info = await currentUserInfo().catch(() => ({ isAnonymous: true }));
 		if (!info.isAnonymous) {
-			void writeRewards(summary.rewards);
+			// The match is counted on top of the cloud copy: this device may be behind.
+			void updateRewards(
+				(cloud) => applyMatchRewards(mergeRewards(before, cloud), playData, input, nowMs).rewards
+			).then((stored) => {
+				if (stored) this.saveLocal(mergeRewards(this.data, stored));
+			});
 		}
 		return summary;
 	}

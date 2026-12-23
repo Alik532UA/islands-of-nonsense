@@ -1,12 +1,6 @@
 import { connect, forget } from './firebase';
 import { logService } from '$lib/services/logService.svelte';
-import { storage } from '$lib/services/storage';
-import {
-	HIGH_SCORE_KEY,
-	LOCAL_PLAY_KEY,
-	MATCH_HISTORY_KEY
-} from '$lib/services/matchProgress.svelte';
-import { REWARDS_STORAGE_KEY } from '$lib/services/rewardsService.svelte';
+import { clearLocalProgress } from '$lib/services/matchProgress.svelte';
 
 export interface EraseSnapshot {
 	uid: string;
@@ -94,10 +88,7 @@ export async function eraseMyData(): Promise<boolean> {
 		});
 		await update(ref(db), patch);
 
-		storage.remove(LOCAL_PLAY_KEY);
-		storage.remove(HIGH_SCORE_KEY);
-		storage.remove(MATCH_HISTORY_KEY);
-		storage.remove(REWARDS_STORAGE_KEY);
+		clearLocalProgress();
 		return true;
 	} catch (error) {
 		logService.warn('account', 'erase user data failed', { reason: String(error) });
