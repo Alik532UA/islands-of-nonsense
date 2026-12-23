@@ -375,6 +375,8 @@ export const uk = {
 	'social.tab.followers': 'Підписники',
 	'social.tab.discovery': 'Зараз онлайн',
 	'social.emptyList': 'Список поки порожній.',
+	'social.loadFailed': 'Не вдалося прочитати список друзів.',
+	'social.retry': 'Спробувати ще раз',
 	'social.mutualBadge': 'Взаємно',
 	'social.friendBadge': 'Друг',
 	'social.viewProfile': 'Переглянути профіль',

@@ -142,6 +142,7 @@
 			}
 			if (controller.state === 'linked') {
 				void loadSocialLists().then((res) => {
+					if (!res) return;
 					friendUids = res.mutual.map((u) => u.uid);
 					followingUids = res.following.map((u) => u.uid);
 					void controller.loadLeaders(friendUids);
@@ -253,6 +254,7 @@
 			void controller.loadLeaders(friendUids);
 			if (controller.state === 'linked') {
 				void loadSocialLists().then((res) => {
+					if (!res) return;
 					friendUids = res.mutual.map((u) => u.uid);
 					followingUids = res.following.map((u) => u.uid);
 					void controller.loadLeaders(friendUids);

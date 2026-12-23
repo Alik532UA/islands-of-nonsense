@@ -375,6 +375,8 @@ export const en = {
 	'social.tab.followers': 'Followers',
 	'social.tab.discovery': 'Online Now',
 	'social.emptyList': 'Nothing here yet.',
+	'social.loadFailed': 'Your friends list could not be loaded.',
+	'social.retry': 'Try again',
 	'social.mutualBadge': 'Mutual',
 	'social.friendBadge': 'Friend',
 	'social.viewProfile': 'View profile',

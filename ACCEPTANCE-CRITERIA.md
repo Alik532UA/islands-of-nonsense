@@ -629,7 +629,7 @@
 - **Коли (When)**: Надходить нове повідомлення чату чи емоція при згорнутому вікні чату.
 - **Тоді (Then)**: Лічильник непрочитаних оновлюється у вбудованій кнопці `TopBar` без перекриття сусідніх тултіпів та елементів керування.
 - **Реалізація**: `src/lib/net/chat.ts`, `src/lib/net/social.ts`, `src/lib/components/TopBar.svelte`
-- **Верифікація**: `src/lib/net/chat.test.ts`, `src/lib/net/social.test.ts`, `src/lib/net/onlineRoomUxAndSync.test.ts`
+- **Верифікація**: `src/lib/net/chat.test.ts`, `src/lib/net/social.test.ts`, `src/lib/net/socialLists.test.ts`, `src/lib/net/onlineRoomUxAndSync.test.ts`
 
 ### [AC-ONLINE-6] Збереження прогресу матчу та нагород після онлайн-бою
 

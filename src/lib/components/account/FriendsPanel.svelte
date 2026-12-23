@@ -42,6 +42,7 @@
 	let following = $state<SocialUser[]>([]);
 	let followers = $state<SocialUser[]>([]);
 	let mutual = $state<SocialUser[]>([]);
+	let listsFailed = $state(false);
 	let onlineUsers = $state<SocialUser[]>([]);
 	let inbox = $state<InboxItem[]>([]);
 	let privacy = $state<SocialPrivacy>({ ...DEFAULT_PRIVACY });
@@ -53,6 +54,8 @@
 	async function refreshLists() {
 		if (accountState !== 'linked') return;
 		const lists = await loadSocialLists();
+		listsFailed = lists === null;
+		if (!lists) return;
 		following = lists.following;
 		followers = lists.followers;
 		mutual = lists.mutual;
@@ -315,8 +318,28 @@
 			{/each}
 		</div>
 
+		{#if listsFailed}
+			<div
+				role="alert"
+				class="p-3 flex items-center justify-between gap-3 text-xs text-slate-200 bg-slate-950/40 rounded-2xl border border-amber-500/40"
+				data-testid="friends-load-error"
+			>
+				<span>{t('social.loadFailed')}</span>
+				<button
+					type="button"
+					onclick={() => void refreshLists()}
+					class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold cursor-pointer"
+					data-testid="friends-retry-btn"
+				>
+					{t('social.retry')}
+				</button>
+			</div>
+		{/if}
+
 		<!-- Users List -->
-		{#if activeList.length === 0}
+		{#if activeList.length === 0 && listsFailed && listTab !== 'discovery'}
+			<!-- Про збій уже сказано вище; «порожньо» тут було б неправдою. -->
+		{:else if activeList.length === 0}
 			<div
 				class="py-8 text-center text-xs text-slate-500 bg-slate-950/40 rounded-2xl border border-slate-800"
 			>

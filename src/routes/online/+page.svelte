@@ -148,6 +148,7 @@
 						});
 					});
 					void loadSocialLists().then((res) => {
+						if (!res) return;
 						friendUids = res.mutual.map((u) => u.uid);
 						followingUids = res.following.map((u) => u.uid);
 					});
@@ -869,6 +870,7 @@
 				const ok = await followUser(targetUid, myProfile);
 				if (ok) {
 					const lists = await loadSocialLists();
+					if (!lists) return;
 					followingUids = lists.following.map((u) => u.uid);
 					friendUids = lists.mutual.map((u) => u.uid);
 				}

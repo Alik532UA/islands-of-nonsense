@@ -213,6 +213,7 @@
 						});
 					});
 					void loadSocialLists().then((lists) => {
+						if (!lists) return;
 						myFriends = lists.following;
 						myMutualFriends = lists.mutual;
 					});
@@ -1503,6 +1504,7 @@
 				const ok = await followUser(uid, myProfile);
 				if (ok) {
 					const lists = await loadSocialLists();
+					if (!lists) return;
 					myFriends = lists.following;
 					myMutualFriends = lists.mutual;
 				}

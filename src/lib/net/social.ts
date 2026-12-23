@@ -180,11 +180,15 @@ async function resolveUsers(uids: readonly string[]): Promise<SocialUser[]> {
 	return settled.filter((u): u is SocialUser => u !== null);
 }
 
+/**
+ * `null` — списки не прочиталися. Це не «друзів немає»: хто показує списки, має
+ * лишити попередні, а не стерти їх порожніми.
+ */
 export async function loadSocialLists(): Promise<{
 	following: SocialUser[];
 	followers: SocialUser[];
 	mutual: SocialUser[];
-}> {
+} | null> {
 	try {
 		const { uid, db } = await connect();
 		const { get, ref } = await import('firebase/database');
@@ -203,8 +207,9 @@ export async function loadSocialLists(): Promise<{
 		const followers = frUids.map((id) => byUid.get(id)).filter((u): u is SocialUser => Boolean(u));
 
 		return markMutualConnections(following, followers);
-	} catch {
-		return { following: [], followers: [], mutual: [] };
+	} catch (error) {
+		logService.warn('social', 'loadSocialLists failed', { reason: String(error) });
+		return null;
 	}
 }
 
