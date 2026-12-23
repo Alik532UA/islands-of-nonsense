@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === '9d237b15b7ed'"
+				".read": "auth != null && $v === 'db39773afccd'"
 			}
 		},
 		"rooms": {
@@ -710,6 +710,20 @@
 						}
 					}
 				},
+				"dmPeers": {
+					".read": "auth != null && $uid === auth.uid",
+					"$peerUid": {
+						".write": "auth != null && $uid === auth.uid",
+						".validate": "$peerUid.length <= 128 && newData.val() === true"
+					}
+				},
+				"desyncLogs": {
+					".read": "auth != null && $uid === auth.uid",
+					"$logKey": {
+						".write": "auth != null && $uid === auth.uid",
+						".validate": "$logKey.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}_[0-9A-Z]{2,6}_[0-9]{1,15}$/) && newData.val() === true"
+					}
+				},
 				"$other": {
 					".validate": false
 				}
@@ -797,9 +811,10 @@
 			}
 		},
 		"globalChat": {
-			".read": "auth != null && query.limitToLast <= 50",
+			".read": "auth != null && ((query.orderByChild === 'senderUid' && query.equalTo === auth.uid) || query.limitToLast <= 50)",
+			".indexOn": ["senderUid"],
 			"$msgId": {
-				".write": "auth != null && !data.exists() && newData.exists() && newData.child('senderUid').val() === auth.uid && newData.parent().parent().child('chatCooldowns').child(auth.uid).val() === newData.child('at').val() && (!data.parent().parent().child('chatCooldowns').child(auth.uid).exists() || data.parent().parent().child('chatCooldowns').child(auth.uid).val() <= now - 800)",
+				".write": "auth != null && ((data.child('senderUid').val() === auth.uid && !newData.exists()) || (!data.exists() && newData.exists() && newData.child('senderUid').val() === auth.uid && newData.parent().parent().child('chatCooldowns').child(auth.uid).val() === newData.child('at').val() && (!data.parent().parent().child('chatCooldowns').child(auth.uid).exists() || data.parent().parent().child('chatCooldowns').child(auth.uid).val() <= now - 800)))",
 				".validate": "newData.hasChildren(['senderUid', 'text', 'at'])",
 				"senderUid": {
 					".validate": "newData.val() === auth.uid"
@@ -832,7 +847,7 @@
 				".read": "auth != null && ($threadId.beginsWith(auth.uid + '__') || $threadId.endsWith('__' + auth.uid))",
 				"messages": {
 					"$msgId": {
-						".write": "auth != null && !data.exists() && newData.exists() && ($threadId.beginsWith(auth.uid + '__') || $threadId.endsWith('__' + auth.uid)) && newData.child('senderUid').val() === auth.uid",
+						".write": "auth != null && ($threadId.beginsWith(auth.uid + '__') || $threadId.endsWith('__' + auth.uid)) && (newData.exists() ? !data.exists() && newData.child('senderUid').val() === auth.uid : data.child('senderUid').val() === auth.uid)",
 						".validate": "newData.hasChildren(['senderUid', 'text', 'at'])",
 						"senderUid": {
 							".validate": "newData.val() === auth.uid"
@@ -863,7 +878,7 @@
 			".read": "auth != null && query.limitToFirst <= 20",
 			"$handle": {
 				".read": "auth != null",
-				".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && $handle.matches(/^[a-z0-9_]{3,20}$/) && (!newData.exists() ? data.child('uid').val() === auth.uid : newData.child('uid').val() === auth.uid && root.child('handles').child($handle).val() === auth.uid)",
+				".write": "auth != null && auth.token.firebase.sign_in_provider !== 'anonymous' && $handle.matches(/^[a-z0-9_]{3,20}$/) && (!newData.exists() ? !data.exists() || data.child('uid').val() === auth.uid : newData.child('uid').val() === auth.uid && root.child('handles').child($handle).val() === auth.uid)",
 				".validate": "newData.hasChildren(['uid', 'name', 'handle'])",
 				"uid": {
 					".validate": "newData.val() === auth.uid"

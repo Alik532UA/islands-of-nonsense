@@ -1,6 +1,13 @@
-import { connect, forget } from './firebase';
+import { connect, forget, serverNow } from './firebase';
+import { dmThreadId } from './chat';
+import { isDenied } from './denied';
+import { GAME_ID } from './play';
 import { logService } from '$lib/services/logService.svelte';
 import { clearLocalProgress } from '$lib/services/matchProgress.svelte';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** No daily challenge existed before this day. */
+const DAILY_SINCE = '2026-11-01';
 
 /** Message of the error thrown when the data is still there and the account was kept. */
 export const ERASE_FAILED = 'erase-failed';
@@ -13,6 +20,9 @@ export interface EraseSnapshot {
 	followingUids?: readonly string[];
 	followerUids?: readonly string[];
 	ownedRooms?: readonly { code: string; gameId?: string }[];
+	dailyDates?: readonly string[];
+	/** Keys of `users/{uid}/desyncLogs`. */
+	desyncLogKeys?: readonly string[];
 }
 
 /**
@@ -26,7 +36,9 @@ export function buildErasePatch(snapshot: EraseSnapshot): Record<string, null> {
 		findable,
 		followingUids = [],
 		followerUids = [],
-		ownedRooms = []
+		ownedRooms = [],
+		dailyDates = [],
+		desyncLogKeys = []
 	} = snapshot;
 
 	for (const room of ownedRooms) {
@@ -56,9 +68,65 @@ export function buildErasePatch(snapshot: EraseSnapshot): Record<string, null> {
 	patch[`chatCooldowns/${uid}`] = null;
 	patch[`presenceGlobal/${uid}`] = null;
 	patch[`myRooms/${uid}`] = null;
+	patch[`seek/${GAME_ID}/${uid}`] = null;
+	for (const date of dailyDates) patch[`daily/${date}/${uid}`] = null;
+	for (const key of desyncLogKeys) {
+		// `{date}_{room}_{startedAt}`, see `uploadDesyncLog`.
+		patch[`desyncLogs/${key.slice(0, 10)}/${key.slice(11)}/${uid}`] = null;
+	}
 	patch[`users/${uid}`] = null;
 
 	return patch;
+}
+
+/** Every UTC day a daily challenge could have been played, including the current one. */
+export function dailyChallengeDates(now: number): string[] {
+	const dates: string[] = [];
+	for (let day = Date.parse(DAILY_SINCE); day <= now + DAY_MS; day += DAY_MS) {
+		dates.push(new Date(day).toISOString().slice(0, 10));
+	}
+	return dates;
+}
+
+/** Paths of the player's own messages: in the common chat and in the threads with `peers`. */
+async function ownMessagePaths(uid: string, peers: readonly string[]): Promise<string[]> {
+	const { db } = await connect();
+	const { equalTo, get, orderByChild, query, ref } = await import('firebase/database');
+	const common = await get(query(ref(db, 'globalChat'), orderByChild('senderUid'), equalTo(uid)));
+	const paths = Object.keys((common.val() as object | null) ?? {}).map((id) => `globalChat/${id}`);
+	await Promise.all(
+		peers.map(async (peer) => {
+			const thread = `dm/${dmThreadId(uid, peer)}/messages`;
+			const messages = (await get(ref(db, thread))).val() as Record<
+				string,
+				{ senderUid?: string }
+			> | null;
+			for (const [id, message] of Object.entries(messages ?? {})) {
+				if (message?.senderUid === uid) paths.push(`${thread}/${id}`);
+			}
+		})
+	);
+	return paths;
+}
+
+/**
+ * Removes the player's messages. Rules published before this code refuse it; then the
+ * messages stay, as they always did, and the rest is still erased.
+ */
+async function eraseMessages(uid: string, peers: readonly string[]): Promise<void> {
+	const { db } = await connect();
+	const { ref, update } = await import('firebase/database');
+	try {
+		const paths = await ownMessagePaths(uid, peers);
+		if (paths.length > 0) {
+			await update(ref(db), Object.fromEntries(paths.map((path) => [path, null])));
+		}
+	} catch (error) {
+		if (!isDenied(error)) throw error;
+		logService.warn('account', 'messages not erased: old database rules', {
+			reason: String(error)
+		});
+	}
 }
 
 /**
@@ -66,8 +134,22 @@ export function buildErasePatch(snapshot: EraseSnapshot): Record<string, null> {
  */
 export async function eraseMyData(): Promise<boolean> {
 	try {
-		const { uid, db } = await connect();
+		const { auth, uid, db } = await connect();
 		const { get, ref, update } = await import('firebase/database');
+		/** A list the live rules do not know yet is an empty one. */
+		const keysAt = async (path: string): Promise<string[]> => {
+			try {
+				const snap = await get(ref(db, path));
+				return snap.exists() ? Object.keys(snap.val() as object) : [];
+			} catch (error) {
+				if (isDenied(error)) return [];
+				throw error;
+			}
+		};
+		const [dmPeers, desyncLogKeys] = await Promise.all([
+			keysAt(`users/${uid}/dmPeers`),
+			keysAt(`users/${uid}/desyncLogs`)
+		]);
 		const [handleSnap, followingSnap, followersSnap, myRoomsSnap] = await Promise.all([
 			get(ref(db, `users/${uid}/profile/handle`)),
 			get(ref(db, `users/${uid}/following`)),
@@ -100,8 +182,16 @@ export async function eraseMyData(): Promise<boolean> {
 			findable,
 			followingUids,
 			followerUids,
-			ownedRooms
+			ownedRooms,
+			// Only a linked account can have daily results, and only it may delete them.
+			dailyDates: auth.currentUser?.isAnonymous === false ? dailyChallengeDates(serverNow()) : [],
+			desyncLogKeys
 		});
+		// First, because the list of threads is erased with the rest. Threads older than
+		// that list can only be guessed from the friends.
+		const peers = new Set([...dmPeers, ...followingUids, ...followerUids]);
+		peers.delete(uid);
+		await eraseMessages(uid, [...peers]);
 		await update(ref(db), patch);
 
 		clearLocalProgress();

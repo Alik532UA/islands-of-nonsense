@@ -32,6 +32,9 @@ export async function uploadDesyncLog(payload: DesyncLogUploadPayload): Promise<
 				? Math.floor(payload.startedAt)
 				: Math.floor(Date.now() / 1000);
 		const matchKey = `${safeRoom}_${matchTs}`;
+		// Logs cannot be listed, so account deletion finds them here. Not awaited: rules
+		// that do not know this node yet refuse it, and the log must still go.
+		void set(ref(db, `users/${uid}/desyncLogs/${dateKey}_${matchKey}`), true).catch(() => {});
 		await set(ref(db, `desyncLogs/${dateKey}/${matchKey}/${uid}`), {
 			uid,
 			name: payload.playerName.slice(0, 48),

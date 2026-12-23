@@ -101,6 +101,9 @@ export async function sendDmMessage(
 		if (peerUid === uid) return false;
 		const threadId = dmThreadId(uid, peerUid);
 		const { push, ref, serverTimestamp, set } = await import('firebase/database');
+		// Threads cannot be listed, so account deletion finds them here. Not awaited: rules
+		// that do not know this node yet refuse it, and the message must still go.
+		void set(ref(db, `users/${uid}/dmPeers/${peerUid}`), true).catch(() => {});
 		const msgRef = push(ref(db, `dm/${threadId}/messages`));
 		await set(msgRef, {
 			senderUid: uid,

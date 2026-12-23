@@ -102,7 +102,14 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'myRooms-extra-field-deny', allow: false },
 	{ id: 'desyncLogs-root-read-deny', allow: false },
 	{ id: 'desyncLogs-owner-write-read', allow: true },
-	{ id: 'desyncLogs-other-read-deny', allow: false }
+	{ id: 'desyncLogs-other-read-deny', allow: false },
+	{ id: 'dm-delete-other-deny', allow: false },
+	{ id: 'dm-delete-own', allow: true },
+	{ id: 'globalChat-own-read', allow: true },
+	{ id: 'globalChat-by-sender-other-deny', allow: false },
+	{ id: 'dmPeers-owner-write', allow: true },
+	{ id: 'desyncLog-key-malformed-deny', allow: false },
+	{ id: 'find-delete-missing', allow: true }
 ];
 
 function authBaseUrl() {
@@ -847,6 +854,41 @@ async function runSuite() {
 		rtdbRequest('GET', `/desyncLogs/2026-12-13/AB12CD_1000/${hostUid}`, {
 			auth: outsider.idToken
 		})
+	);
+
+	// 10. what account deletion needs: own messages and the lists that lead to them
+	const thread = `/dm/${[hostUid, outsider.localId].sort().join('__')}/messages/m1`;
+	const message = { senderUid: hostUid, text: 'hi', at: { '.sv': 'timestamp' } };
+	await rtdbRequest('PUT', thread, { auth: host.idToken, body: message });
+	await record('dm-delete-other-deny', false, () =>
+		rtdbRequest('PUT', thread, { auth: outsider.idToken, body: null })
+	);
+	await record('dm-delete-own', true, () =>
+		rtdbRequest('PUT', thread, { auth: host.idToken, body: null })
+	);
+	await record('globalChat-own-read', true, () =>
+		rtdbRequest('GET', '/globalChat', {
+			auth: host.idToken,
+			query: `orderBy=%22senderUid%22&equalTo=%22${hostUid}%22`
+		})
+	);
+	await record('globalChat-by-sender-other-deny', false, () =>
+		rtdbRequest('GET', '/globalChat', {
+			auth: outsider.idToken,
+			query: `orderBy=%22senderUid%22&equalTo=%22${hostUid}%22`
+		})
+	);
+	await record('dmPeers-owner-write', true, () =>
+		rtdbRequest('PUT', `/users/${hostUid}/dmPeers/${outsider.localId}`, {
+			auth: host.idToken,
+			body: true
+		})
+	);
+	await record('desyncLog-key-malformed-deny', false, () =>
+		rtdbRequest('PUT', `/users/${hostUid}/desyncLogs/anything`, { auth: host.idToken, body: true })
+	);
+	await record('find-delete-missing', true, () =>
+		rtdbRequest('PUT', '/find/host_player', { auth: host.idToken, body: null })
 	);
 
 	const expected = EMULATOR_RULE_CASES.map((c) => c.id);
