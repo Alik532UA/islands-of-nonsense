@@ -851,7 +851,7 @@
 - **Коли (When)**: HP власного замку падає нижче 25% або рендеряться маршрути `/`, `/play`, `/online`, `/account`.
 - **Тоді (Then)**: Скрінрідер отримує `assertive` попередження для сторони гравця, модалки не виходять за межі екрана, а Axe фіксує 0 порушень доступності та 100% доступних імен кнопок.
 - **Реалізація**: `src/lib/components/SettingsModal.svelte`, `src/lib/components/MatchConfigModal.svelte`, `src/lib/services/battleAnnouncer.svelte.ts`
-- **Верифікація**: `src/lib/components/modalViewportOverflow.test.ts`, `src/lib/components/settingsModal.test.ts`, `src/lib/components/matchSetupLobby.test.ts`, `src/lib/services/battleAnnouncer.test.ts`, `tests/a11y.spec.ts`, `tests/legion-td.spec.ts`
+- **Верифікація**: `src/skip-link.test.ts`, `src/lib/components/modalViewportOverflow.test.ts`, `src/lib/components/settingsModal.test.ts`, `src/lib/components/matchSetupLobby.test.ts`, `src/lib/services/battleAnnouncer.test.ts`, `tests/a11y.spec.ts`, `tests/legion-td.spec.ts`
 
 ### [AC-UI-6] Глобальний перемикач повного екрана, тости та браузерні сповіщення
 

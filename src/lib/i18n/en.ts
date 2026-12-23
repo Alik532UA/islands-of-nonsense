@@ -1283,5 +1283,6 @@ export const en = {
 	'online.error.join': 'Could not join the room',
 	'online.error.spectate': 'Could not join as a spectator',
 	'online.error.notFound': 'Room {code} was not found or is already closed',
-	'online.error.full': 'Room {code} is already full'
+	'online.error.full': 'Room {code} is already full',
+	'common.skipToContent': 'Skip to content'
 } as const;

@@ -14,6 +14,7 @@
 	import ToastContainer from '$lib/components/toast/ToastContainer.svelte';
 	import { logService } from '$lib/services/logService.svelte';
 	import { settings } from '$lib/services/settings.svelte';
+	import { t } from '$lib/i18n';
 	import { fullscreen } from '$lib/services/fullscreen.svelte';
 	import { initServiceWorkerUpdate } from '$lib/pwa/serviceWorkerUpdate';
 	import { debugMode } from '$lib/debug/debugMode.svelte';
@@ -94,11 +95,21 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
+<!-- The battle screen has no header to skip -->
+{#if !isBattleRoute}
+	<a class="skip-link" href="#main-content" data-testid="skip-content-link">
+		{t('common.skipToContent')}
+	</a>
+{/if}
 {#if !isBattleRoute && BgBattle}
 	<BgBattle />
 {/if}
 <GameHeader />
-<div class={isBattleRoute ? 'contents' : 'relative z-10'}>
+<div
+	id="main-content"
+	tabindex="-1"
+	class={isBattleRoute ? 'contents' : 'relative z-10 outline-none'}
+>
 	<svelte:boundary
 		onerror={(error) => logService.error('render', 'Layout boundary caught render error', error)}
 	>

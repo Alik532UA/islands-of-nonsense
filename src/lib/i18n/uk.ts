@@ -1290,5 +1290,6 @@ export const uk = {
 	'online.error.join': 'Не вдалося увійти в кімнату',
 	'online.error.spectate': 'Не вдалося підключитися спостерігачем',
 	'online.error.notFound': 'Кімнату {code} не знайдено або вона вже закрита',
-	'online.error.full': 'Кімната {code} вже заповнена'
+	'online.error.full': 'Кімната {code} вже заповнена',
+	'common.skipToContent': 'Перейти до вмісту'
 } as const;
