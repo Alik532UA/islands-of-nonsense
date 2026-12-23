@@ -217,7 +217,8 @@ async function acquireSharedChannel(code: string): Promise<SharedRoomChannel> {
 			}
 		},
 		rejectSeq(seq: number) {
-			channel.inFlightSeqs.delete(seq);
+			// The number went to another player: their move was hidden while ours was in flight.
+			channel.confirmSeq(seq);
 		},
 		isListed() {
 			return Boolean(info?.listed && (info.status === 'lobby' || info.status === 'playing'));

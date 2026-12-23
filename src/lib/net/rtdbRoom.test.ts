@@ -76,6 +76,69 @@ describe('roomTransport initial snapshot', () => {
 	});
 });
 
+describe('roomTransport after a lost sequence number', () => {
+	it('shows the move that took the number without waiting for another event', async () => {
+		vi.resetModules();
+		type Snap = { key?: string; exists: () => boolean; val: () => unknown };
+		const snap = (value: unknown, key?: string): Snap => ({
+			key,
+			exists: () => value !== null,
+			val: () => value
+		});
+		const values = new Map<string, (snapshot: Snap) => void>();
+		let onAdded: ((snapshot: Snap) => void) | undefined;
+		let writes = 0;
+		vi.doMock('./firebase', () => ({
+			connect: async () => ({ uid: 'me', db: {} }),
+			serverTime: async () => 1,
+			serverNow: () => 1
+		}));
+		vi.doMock('firebase/database', () => ({
+			ref: (_db: unknown, path: string) => path,
+			query: (path: string) => path,
+			orderByKey: () => ({}),
+			startAt: () => ({}),
+			onValue: (path: string, listener: (snapshot: Snap) => void) => {
+				values.set(path, listener);
+				return () => {};
+			},
+			onChildAdded: (_path: string, listener: typeof onAdded) => {
+				onAdded = listener;
+				return () => {};
+			},
+			onChildChanged: () => () => {},
+			onChildRemoved: () => () => {},
+			get: async () => snap({}),
+			serverTimestamp: () => ({}),
+			update: async () => {
+				if (++writes > 1) return new Promise(() => {});
+				onAdded?.(snap({ by: 'peer', type: 'lead' }, '000001'));
+				throw permissionDeniedError();
+			}
+		}));
+		try {
+			const { roomTransport } = await import('./rtdbRoom');
+			const transport = await roomTransport('LOST');
+			const seen: number[][] = [];
+			const stop = transport.watch((s) => seen.push(s.moves.map((move) => move.seq)));
+			values.get('rooms/LOST/info')?.(
+				snap({ gameId: 'castlefight', status: 'playing', hostUid: 'peer', createdAt: 1 })
+			);
+			values.get('rooms/LOST/members')?.(snap({}));
+			values.get('rooms/LOST/moves')?.(snap(null));
+			await Promise.resolve();
+			void transport.takeLead?.({ seq: 1, by: 'me', type: 'lead', at: 1 });
+			await vi.waitFor(() => expect(writes).toBe(2));
+			expect(seen.at(-1)).toEqual([1]);
+			stop();
+		} finally {
+			vi.doUnmock('./firebase');
+			vi.doUnmock('firebase/database');
+			vi.resetModules();
+		}
+	});
+});
+
 describe('writeMoveWithRetry', () => {
 	it('resolves simultaneous contention from all 14 playable clients', async () => {
 		const clientCount = 14;
