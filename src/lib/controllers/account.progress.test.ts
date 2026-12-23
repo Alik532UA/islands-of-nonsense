@@ -30,6 +30,7 @@ const becomeUser = (uid: string, isAnonymous = false) => Object.assign(user, { u
 vi.mock('$lib/net/account', () => ({
 	currentUserInfo: async () => ({ ...user, email: null }),
 	readProfile: async () => null,
+	linkEmail: async () => becomeUser('guest'),
 	signInEmail: async (email: string) => becomeUser(email),
 	signOut: async () => becomeUser('guest', true)
 }));
@@ -78,6 +79,18 @@ beforeEach(() => {
 	Object.assign(net, { failRead: false, failWrite: false });
 	becomeUser('guest', true);
 	clearLocalProgress();
+});
+
+describe('linking an account', () => {
+	it('sends the rewards together with the matches', async () => {
+		await play();
+		const controller = new AccountController();
+		await controller.load();
+		expect(cloud.size).toBe(0);
+		expect(await controller.link('a@example.com', 'secret')).toBe(true);
+		await vi.waitFor(() => expect(cloudRewards('guest').totals.kills).toBe(50));
+		expect(cloudPlay('guest').games.castlefight.plays).toBe(1);
+	});
 });
 
 describe('progress on another device', () => {

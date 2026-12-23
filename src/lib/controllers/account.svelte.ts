@@ -134,9 +134,7 @@ export class AccountController {
 			this.state = 'linked';
 			if (this.uid) claimLocalProgress(this.uid);
 			this.email = email;
-			if (this.playData.score > 0) {
-				void writePlay(this.playData);
-			}
+			void flushProgress();
 			return true;
 		} catch (err) {
 			this.error = (err as Error).message;
