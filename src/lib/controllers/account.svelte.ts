@@ -11,7 +11,8 @@ import {
 	type AccountState,
 	type Profile
 } from '$lib/net/account';
-import { deleteAccount as eraseAndDeleteAccount } from '$lib/net/erase';
+import { deleteAccount as eraseAndDeleteAccount, ERASE_FAILED } from '$lib/net/erase';
+import { t } from '$lib/i18n';
 import { readPlay, mergePlay, writePlay, EMPTY_PLAY, type PlayData } from '$lib/net/play';
 import {
 	leadersByUids,
@@ -237,7 +238,8 @@ export class AccountController {
 			await this.load();
 			return true;
 		} catch (err) {
-			this.error = (err as Error).message;
+			const reason = (err as Error).message;
+			this.error = reason === ERASE_FAILED ? t('account.auth.eraseFailed') : reason;
 			return false;
 		} finally {
 			this.busy = false;

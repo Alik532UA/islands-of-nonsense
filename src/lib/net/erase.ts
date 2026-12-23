@@ -2,9 +2,14 @@ import { connect, forget } from './firebase';
 import { logService } from '$lib/services/logService.svelte';
 import { clearLocalProgress } from '$lib/services/matchProgress.svelte';
 
+/** Message of the error thrown when the data is still there and the account was kept. */
+export const ERASE_FAILED = 'erase-failed';
+
 export interface EraseSnapshot {
 	uid: string;
 	handle?: string | null;
+	/** Whether `find/{handle}` exists: it does not for a player hidden from search. */
+	findable?: boolean;
 	followingUids?: readonly string[];
 	followerUids?: readonly string[];
 	ownedRooms?: readonly { code: string; gameId?: string }[];
@@ -15,7 +20,14 @@ export interface EraseSnapshot {
  */
 export function buildErasePatch(snapshot: EraseSnapshot): Record<string, null> {
 	const patch: Record<string, null> = {};
-	const { uid, handle, followingUids = [], followerUids = [], ownedRooms = [] } = snapshot;
+	const {
+		uid,
+		handle,
+		findable,
+		followingUids = [],
+		followerUids = [],
+		ownedRooms = []
+	} = snapshot;
 
 	for (const room of ownedRooms) {
 		if (!room.code) continue;
@@ -37,7 +49,7 @@ export function buildErasePatch(snapshot: EraseSnapshot): Record<string, null> {
 
 	if (handle) {
 		patch[`handles/${handle}`] = null;
-		patch[`find/${handle}`] = null;
+		if (findable) patch[`find/${handle}`] = null;
 	}
 
 	patch[`leaders/${uid}`] = null;
@@ -64,14 +76,17 @@ export async function eraseMyData(): Promise<boolean> {
 		]);
 
 		const handle = handleSnap.exists() ? String(handleSnap.val()) : null;
+		// Hidden from search: there is no row, and the rules refuse to delete a missing one,
+		// which would refuse the whole deletion.
+		const findable = handle ? (await get(ref(db, `find/${handle}/uid`))).val() === uid : false;
 		const followingUids = followingSnap.exists() ? Object.keys(followingSnap.val() as object) : [];
 		const followerUids = followersSnap.exists() ? Object.keys(followersSnap.val() as object) : [];
 		const roomCodes = myRoomsSnap.exists() ? Object.keys(myRoomsSnap.val() as object) : [];
 
 		const ownedRooms: { code: string; gameId?: string }[] = [];
 		for (const code of roomCodes) {
-			const infoSnap = await get(ref(db, `rooms/${code}/info`)).catch(() => null);
-			if (infoSnap?.exists()) {
+			const infoSnap = await get(ref(db, `rooms/${code}/info`));
+			if (infoSnap.exists()) {
 				const val = infoSnap.val() as { hostUid?: string; gameId?: string };
 				if (val.hostUid === uid) {
 					ownedRooms.push({ code, gameId: val.gameId });
@@ -82,6 +97,7 @@ export async function eraseMyData(): Promise<boolean> {
 		const patch = buildErasePatch({
 			uid,
 			handle,
+			findable,
 			followingUids,
 			followerUids,
 			ownedRooms
@@ -115,7 +131,8 @@ export async function deleteAccount(password?: string): Promise<void> {
 		await reauthenticateWithPopup(user, new GoogleAuthProvider());
 	}
 
-	await eraseMyData();
+	// Without the account nobody could ever remove what is left, so it goes last.
+	if (!(await eraseMyData())) throw new Error(ERASE_FAILED);
 	const { deleteUser, signInAnonymously } = await import('firebase/auth');
 	await deleteUser(user);
 	await signInAnonymously(auth);

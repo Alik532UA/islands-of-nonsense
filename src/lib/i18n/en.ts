@@ -261,6 +261,8 @@ export const en = {
 	'account.auth.deleteBtn': 'Delete Account',
 	'account.auth.deleteConfirm': 'Confirm Deletion',
 	'account.auth.deletedToast': 'Account deleted.',
+	'account.auth.eraseFailed':
+		'Your data could not be erased, so the account was not deleted. Check your connection and try again.',
 	'account.stats.score': 'Total Score',
 	'account.stats.plays': 'Matches Played',
 	'account.stats.wins': 'Victories',

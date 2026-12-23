@@ -261,6 +261,8 @@ export const uk = {
 	'account.auth.deleteBtn': 'Видалити акаунт',
 	'account.auth.deleteConfirm': 'Підтвердити видалення',
 	'account.auth.deletedToast': 'Акаунт видалено.',
+	'account.auth.eraseFailed':
+		'Не вдалося стерти ваші дані, тому акаунт не видалено. Перевірте зʼєднання і спробуйте ще раз.',
 	'account.stats.score': 'Загальний рахунок',
 	'account.stats.plays': 'Зіграно матчів',
 	'account.stats.wins': 'Перемог',
