@@ -97,18 +97,21 @@
 		};
 	});
 
+	function fillForm() {
+		if (!controller.profile) return;
+		formName = controller.profile.name;
+		formHandle = controller.profile.handle;
+		formCountry = controller.profile.country ?? '';
+		formAvatar = controller.profile.avatar ?? playerAvatar.value;
+	}
+
 	async function handleGoogleSignIn() {
 		authErrorMessage = '';
 		authInfoMessage = '';
 		const ok = await controller.signInWithGoogle();
 		if (ok) {
 			authInfoMessage = 'Успішний вхід через Google!';
-			if (controller.profile) {
-				formName = controller.profile.name;
-				formHandle = controller.profile.handle;
-				formCountry = controller.profile.country ?? '';
-				formAvatar = controller.profile.avatar ?? playerAvatar.value;
-			}
+			fillForm();
 		} else if (controller.error) {
 			authErrorMessage = controller.error;
 		}
@@ -134,12 +137,7 @@
 			}
 		}
 		void controller.load().then(() => {
-			if (controller.profile) {
-				formName = controller.profile.name;
-				formHandle = controller.profile.handle;
-				formCountry = controller.profile.country ?? '';
-				formAvatar = controller.profile.avatar ?? playerAvatar.value;
-			}
+			fillForm();
 			if (controller.state === 'linked') {
 				void loadSocialLists().then((res) => {
 					if (!res) return;
@@ -203,6 +201,7 @@
 			const ok = await controller.signIn(authEmail, authPassword);
 			if (ok) {
 				authInfoMessage = 'Успішний вхід!';
+				fillForm();
 				authPassword = '';
 			} else {
 				authErrorMessage = controller.error || 'Невірна пошта або пароль';
@@ -328,6 +327,25 @@
 			>
 				<UiIcon name="shieldAlert" class="w-4 h-4 text-rose-400 shrink-0" />
 				<span>{controller.error}</span>
+			</div>
+		{/if}
+
+		{#if controller.profileUnread}
+			<div
+				role="alert"
+				data-testid="profile-unread"
+				class="mb-6 p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs text-rose-300 flex items-center gap-2"
+			>
+				<UiIcon name="shieldAlert" class="w-4 h-4 text-rose-400 shrink-0" />
+				<span class="flex-1">{t('account.profileUnread')}</span>
+				<button
+					type="button"
+					disabled={controller.busy}
+					onclick={() => void controller.load().then(fillForm)}
+					class="px-3 py-1.5 rounded-lg border border-rose-400/50 font-bold cursor-pointer disabled:opacity-50"
+				>
+					{t('social.retry')}
+				</button>
 			</div>
 		{/if}
 
@@ -475,7 +493,7 @@
 						<button
 							type="submit"
 							data-testid="btn-save-profile"
-							disabled={controller.busy}
+							disabled={controller.busy || controller.profileUnread}
 							class="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 text-slate-950 font-black rounded-xl text-xs uppercase tracking-wider transition shadow-lg shadow-amber-600/20 cursor-pointer disabled:opacity-50"
 						>
 							<UiIcon name="save" class="w-4 h-4" />

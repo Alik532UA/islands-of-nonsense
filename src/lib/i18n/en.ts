@@ -234,6 +234,8 @@ export const en = {
 	'account.name': 'In-game Name',
 	'account.handle': 'Handle (@handle)',
 	'account.country': 'Country',
+	'account.profileUnread':
+		'Your profile could not be read. Changes cannot be saved until it loads.',
 	'account.save': 'Save Profile',
 	'account.saved': 'Saved!',
 	'account.auth.anonymous': 'Anonymous Session',

@@ -38,6 +38,8 @@ export class AccountController {
 	public state = $state<AccountState>('anonymous');
 	public email = $state<string | null>(null);
 	public profile = $state<Profile | null>(null);
+	/** The profile was not read: saving now could replace the real one with an empty form. */
+	public profileUnread = $state(false);
 	public playData = $state<PlayData>(EMPTY_PLAY);
 	public leaders = $state<Leader[]>([]);
 	public busy = $state(false);
@@ -52,9 +54,13 @@ export class AccountController {
 			this.state = info.isAnonymous ? 'anonymous' : 'linked';
 			this.email = info.email ?? null;
 
-			const prof = await readProfile();
-			if (prof) {
-				this.profile = prof;
+			try {
+				const prof = await readProfile();
+				if (prof) this.profile = prof;
+				this.profileUnread = false;
+			} catch (err) {
+				this.profileUnread = true;
+				logService.warn('account', 'profile not read', { reason: String(err) });
 			}
 
 			if (this.state === 'linked') claimLocalProgress(info.uid);
@@ -247,6 +253,7 @@ export class AccountController {
 	}
 
 	async save(profile: Profile): Promise<boolean> {
+		if (this.profileUnread) return false;
 		this.busy = true;
 		this.error = null;
 		try {

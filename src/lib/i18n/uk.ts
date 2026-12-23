@@ -234,6 +234,8 @@ export const uk = {
 	'account.name': "Ім'я в грі",
 	'account.handle': 'Псевдонім (@handle)',
 	'account.country': 'Країна',
+	'account.profileUnread':
+		'Не вдалося прочитати ваш профіль. Поки він не завантажиться, зберегти зміни не можна.',
 	'account.save': 'Зберегти профіль',
 	'account.saved': 'Збережено!',
 	'account.auth.anonymous': 'Анонімний вхід',

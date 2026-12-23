@@ -16,7 +16,7 @@
 		watchInbox,
 		type InboxItem
 	} from '$lib/net/social';
-	import { readProfile, type Profile } from '$lib/net/account';
+	import { readProfileOrNull, type Profile } from '$lib/net/account';
 	import { notifyIfHidden, requestNotifyPermission } from '$lib/services/browserNotify';
 	import {
 		subscribeLobby,
@@ -134,7 +134,7 @@
 				if (!active) return;
 				myUid = uid;
 				if (!auth.currentUser?.isAnonymous) {
-					void readProfile().then((p) => {
+					void readProfileOrNull().then((p) => {
 						if (!active) return;
 						myProfile = p;
 						void startPrivacyPresence({

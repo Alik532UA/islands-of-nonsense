@@ -1,5 +1,5 @@
 import { connect } from './firebase';
-import { readProfile } from './account';
+import { readProfileOrNull } from './account';
 import { getDailyChallengeSpec, type DailyChallengeSpec } from '$lib/config/dailyChallenge';
 import { storage } from '$lib/services/storage';
 import { logService } from '$lib/services/logService.svelte';
@@ -78,7 +78,7 @@ export async function submitDailyResult(
 			const existingSnap = await get(ref(db, `daily/${spec.dateKey}/${uid}/score`));
 			const existingScore = existingSnap.exists() ? Number(existingSnap.val()) : 0;
 			if (cleanScore > existingScore) {
-				const prof = await readProfile();
+				const prof = await readProfileOrNull();
 				const displayName = (prof?.name || auth.currentUser?.displayName || 'Гравець').slice(0, 48);
 				await set(ref(db, `daily/${spec.dateKey}/${uid}`), {
 					uid,

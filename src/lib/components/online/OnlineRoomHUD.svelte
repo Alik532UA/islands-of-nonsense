@@ -20,7 +20,7 @@
 		watchGlobalPresence,
 		type SocialUser
 	} from '$lib/net/social';
-	import { readProfile, type Profile } from '$lib/net/account';
+	import { readProfileOrNull, type Profile } from '$lib/net/account';
 	import { toast } from '$lib/controllers/toast.svelte';
 	import RoomShareModal from '$lib/components/online/RoomShareModal.svelte';
 	import ColorPaletteModal from '$lib/components/online/ColorPaletteModal.svelte';
@@ -198,7 +198,7 @@
 				if (!active) return;
 				localUid = uid;
 				if (!auth.currentUser?.isAnonymous) {
-					void readProfile().then((p) => {
+					void readProfileOrNull().then((p) => {
 						if (!active) return;
 						myProfile = p;
 						void startPrivacyPresence({

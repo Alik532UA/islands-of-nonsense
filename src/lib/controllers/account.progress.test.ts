@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
  */
 const cloud = new Map<string, unknown>();
 const user = { uid: 'guest', isAnonymous: true };
-const net = { failRead: false, failWrite: false };
+const net = { failRead: false, failWrite: false, failProfile: false };
+const saveProfile = vi.fn(async () => true);
 
 vi.mock('$lib/net/firebase', () => ({
 	connect: async () => ({ uid: user.uid, db: {}, auth: { currentUser: user } }),
@@ -29,7 +30,11 @@ vi.mock('firebase/database', () => ({
 const becomeUser = (uid: string, isAnonymous = false) => Object.assign(user, { uid, isAnonymous });
 vi.mock('$lib/net/account', () => ({
 	currentUserInfo: async () => ({ ...user, email: null }),
-	readProfile: async () => null,
+	readProfile: async () => {
+		if (net.failProfile) throw new Error('offline');
+		return null;
+	},
+	saveProfile: () => saveProfile(),
 	linkEmail: async () => becomeUser('guest'),
 	signInEmail: async (email: string) => becomeUser(email),
 	signOut: async () => becomeUser('guest', true)
@@ -76,9 +81,25 @@ const cloudRewards = (uid: string) => cloud.get(`users/${uid}/rewards`) as Cloud
 
 beforeEach(() => {
 	cloud.clear();
-	Object.assign(net, { failRead: false, failWrite: false });
+	Object.assign(net, { failRead: false, failWrite: false, failProfile: false });
 	becomeUser('guest', true);
 	clearLocalProgress();
+});
+
+describe('a profile that could not be read', () => {
+	it('is not taken for a missing one: nothing is saved until it loads', async () => {
+		const form = { uid: 'me', name: 'Гравець', handle: 'player' };
+		const controller = new AccountController();
+		net.failProfile = true;
+		await controller.load();
+		expect(controller.profileUnread).toBe(true);
+		expect(await controller.save(form)).toBe(false);
+		expect(saveProfile).not.toHaveBeenCalled();
+
+		net.failProfile = false;
+		await controller.load();
+		expect(await controller.save(form)).toBe(true);
+	});
 });
 
 describe('linking an account', () => {

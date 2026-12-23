@@ -118,13 +118,19 @@ export async function handleFree(handle: string): Promise<boolean> {
 	}
 }
 
+/** Own profile. `null` means exactly "none saved yet"; a failed read throws. */
 export async function readProfile(): Promise<Profile | null> {
+	const { uid, db } = await connect();
+	const { get, ref } = await import('firebase/database');
+	const snap = await get(ref(db, `users/${uid}/profile`));
+	if (!snap.exists()) return null;
+	return { uid, ...(snap.val() as Omit<Profile, 'uid'>) };
+}
+
+/** For places that only need a name to show: a failed read is just no profile. */
+export async function readProfileOrNull(): Promise<Profile | null> {
 	try {
-		const { uid, db } = await connect();
-		const { get, ref } = await import('firebase/database');
-		const snap = await get(ref(db, `users/${uid}/profile`));
-		if (!snap.exists()) return null;
-		return { uid, ...(snap.val() as Omit<Profile, 'uid'>) };
+		return await readProfile();
 	} catch (error) {
 		logService.warn('network', 'read profile failed', { reason: String(error) });
 		return null;
