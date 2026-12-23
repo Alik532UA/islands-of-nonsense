@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === 'a93b43b62df8'"
+				".read": "auth != null && $v === 'ce248f901e20'"
 			}
 		},
 		"rooms": {
@@ -756,25 +756,25 @@
 					".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000000 && newData.val() <= root.child('users').child(auth.uid).child('play/score').val()"
 				},
 				"wins": {
-					".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+					".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && (newData.val() === 0 || newData.val() <= root.child('users').child(auth.uid).child('play/games/castlefight').child('wins').val())"
 				},
 				"losses": {
-					".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+					".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && (newData.val() === 0 || newData.val() <= root.child('users').child(auth.uid).child('play/games/castlefight').child('losses').val())"
 				},
 				"plays": {
-					".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000"
+					".validate": "newData.isNumber() && newData.parent().hasChild('winRate') && newData.val() >= 0 && newData.val() <= 10000000 && (newData.val() === 0 || newData.val() <= root.child('users').child(auth.uid).child('play/games/castlefight').child('plays').val() || newData.val() <= root.child('users').child(auth.uid).child('play/games/castlefight').child('wins').val() + root.child('users').child(auth.uid).child('play/games/castlefight').child('losses').val())"
 				},
 				"winRate": {
-					".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+					".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && (newData.val() === 0 || newData.val() * root.child('users').child(auth.uid).child('play/games/castlefight').child('plays').val() <= root.child('users').child(auth.uid).child('play/games/castlefight').child('wins').val() * 100 + root.child('users').child(auth.uid).child('play/games/castlefight').child('plays').val())"
 				},
 				"best": {
-					".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000"
+					".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && (newData.val() === 0 || newData.val() <= root.child('users').child(auth.uid).child('play/games/castlefight').child('best').val())"
 				},
 				"level": {
-					".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999"
+					".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 999 && (newData.val() === 1 || newData.val() <= root.child('users').child(auth.uid).child('rewards/level').val())"
 				},
 				"title": {
-					".validate": "newData.isString() && newData.val().length <= 32"
+					".validate": "newData.isString() && newData.val().length <= 32 && (newData.val() === 'recruit' || newData.val() === root.child('users').child(auth.uid).child('rewards/equippedTitle').val())"
 				},
 				"country": {
 					".validate": "newData.isString() && newData.val().length === 2"

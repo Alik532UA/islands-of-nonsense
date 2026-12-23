@@ -95,6 +95,12 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'leaders-bounded-read', allow: true },
 	{ id: 'leaders-score-inflate-deny', allow: false },
 	{ id: 'leaders-valid-publish', allow: true },
+	{ id: 'leaders-stats-valid', allow: true },
+	{ id: 'leaders-wins-inflate-deny', allow: false },
+	{ id: 'leaders-winRate-inflate-deny', allow: false },
+	{ id: 'leaders-plays-without-rate-deny', allow: false },
+	{ id: 'leaders-level-inflate-deny', allow: false },
+	{ id: 'leaders-title-foreign-deny', allow: false },
 	{ id: 'leaders-hidden-publish-deny', allow: false },
 	{ id: 'leaders-hidden-withdraw', allow: true },
 	{ id: 'myRooms-owner-write', allow: true },
@@ -772,12 +778,20 @@ async function runSuite() {
 	await record('play-valid-score', true, () =>
 		rtdbRequest('PUT', `/users/${hostUid}/play`, {
 			auth: host.idToken,
-			body: { score: 1500, games: { 'islands-of-nonsense': { wins: 3, losses: 1, score: 1500 } } }
+			body: {
+				score: 1500,
+				games: { castlefight: { wins: 3, losses: 1, plays: 4, best: 500, score: 1500 } }
+			}
 		})
 	);
 	const rewards = (totals) => ({
 		auth: host.idToken,
-		body: { xp: 100, level: 2, totals: { kills: 5, castleDamage: 10, ...totals } }
+		body: {
+			xp: 100,
+			level: 2,
+			equippedTitle: 'architect',
+			totals: { kills: 5, castleDamage: 10, ...totals }
+		}
 	});
 	await record('rewards-valid-write', true, () =>
 		rtdbRequest('PUT', `/users/${hostUid}/rewards`, rewards({ bestMatchKills: 5 }))
@@ -797,6 +811,31 @@ async function runSuite() {
 			body: { name: 'HostPlayer', handle: 'host_player', score: 1500 }
 		})
 	);
+	const leaderRow = (stats) =>
+		rtdbRequest('PUT', `/leaders/${hostUid}`, {
+			auth: host.idToken,
+			body: {
+				name: 'HostPlayer',
+				handle: 'host_player',
+				score: 1500,
+				wins: 3,
+				losses: 1,
+				plays: 4,
+				winRate: 75,
+				best: 500,
+				level: 2,
+				title: 'architect',
+				...stats
+			}
+		});
+	await record('leaders-stats-valid', true, () => leaderRow({}));
+	await record('leaders-wins-inflate-deny', false, () => leaderRow({ wins: 4 }));
+	await record('leaders-winRate-inflate-deny', false, () => leaderRow({ winRate: 99 }));
+	await record('leaders-plays-without-rate-deny', false, () =>
+		leaderRow({ plays: 3, winRate: null })
+	);
+	await record('leaders-level-inflate-deny', false, () => leaderRow({ level: 3 }));
+	await record('leaders-title-foreign-deny', false, () => leaderRow({ title: 'legend' }));
 	await rtdbRequest('PUT', `/users/${hostUid}/privacy/board`, { auth: host.idToken, body: false });
 	await record('leaders-hidden-publish-deny', false, () =>
 		rtdbRequest('PUT', `/leaders/${hostUid}`, {

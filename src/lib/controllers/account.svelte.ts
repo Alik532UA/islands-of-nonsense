@@ -261,8 +261,10 @@ export class AccountController {
 			if (ok) {
 				this.profile = profile;
 				if (this.playData.score > 0) {
-					void writePlay(this.playData);
-					void publishLeader(profile, this.playData.score, buildLeaderStats(this.playData));
+					const { playData } = this;
+					void writePlay(playData).then(() =>
+						publishLeader(profile, playData.score, buildLeaderStats(playData))
+					);
 				}
 			}
 			return ok;

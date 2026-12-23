@@ -31,6 +31,18 @@ export function getLocalDailyBest(
 	return saved;
 }
 
+const HOUR_MS = 3_600_000;
+
+/**
+ * The rules keep `at` equal to the time of writing but cannot compare it with the date in
+ * the path, so rows sent for another day are dropped here. A match begun before midnight
+ * may end after it.
+ */
+export function isFromDay(at: unknown, dateKey: string): boolean {
+	const start = Date.parse(`${dateKey}T00:00:00Z`);
+	return typeof at === 'number' && at >= start - HOUR_MS && at < start + 27 * HOUR_MS;
+}
+
 export async function fetchDailyBoard(
 	dateKey: string = getDailyChallengeSpec().dateKey
 ): Promise<DailyEntry[]> {
@@ -43,7 +55,8 @@ export async function fetchDailyBoard(
 		if (!found.exists()) return [];
 		const rows: DailyEntry[] = [];
 		found.forEach((child) => {
-			rows.push({ uid: child.key as string, ...(child.val() as Omit<DailyEntry, 'uid'>) });
+			const row = child.val() as Omit<DailyEntry, 'uid'>;
+			if (isFromDay(row.at, dateKey)) rows.push({ uid: child.key as string, ...row });
 		});
 		return rows.reverse();
 	} catch (err) {

@@ -36,6 +36,14 @@ describe('leaderboard consent', () => {
 		expect(set).not.toHaveBeenCalled();
 	});
 
+	it('takes the level and the title from the saved rewards, as the rules do', async () => {
+		get.mockImplementation(async (path) => ({
+			val: () => (path.endsWith('/rewards') ? { level: 3, equippedTitle: 'architect' } : null)
+		}));
+		expect(await publishLeader(profile, 100, { level: 4, title: 'recruit' })).toBe(true);
+		expect(set.mock.calls[0][1]).toMatchObject({ level: 3, title: 'architect' });
+	});
+
 	it('publishes a player who never touched the setting', async () => {
 		get.mockResolvedValue({ val: () => null });
 		expect(await publishLeader(profile, 100)).toBe(true);

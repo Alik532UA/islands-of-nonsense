@@ -639,7 +639,7 @@
 - **Коли (When)**: Виконується обробник фіксації результату матчу.
 - **Тоді (Then)**: Прогрес, нагороди та рейтинг нараховуються строго один раз за матч без дублювання при повторному рендері.
 - **Реалізація**: `src/lib/services/matchProgress.svelte.ts`, `src/lib/services/rewardsService.svelte.ts`, `src/lib/net/leaders.ts`
-- **Верифікація**: `src/lib/services/matchProgress.test.ts`, `src/lib/controllers/account.progress.test.ts`, `src/lib/services/rewardsService.test.ts`, `src/lib/net/leaders.test.ts`, `src/lib/net/leadersConsent.test.ts`
+- **Верифікація**: `src/lib/services/matchProgress.test.ts`, `src/lib/controllers/account.progress.test.ts`, `src/lib/services/rewardsService.test.ts`, `src/lib/net/leaders.test.ts`, `src/lib/net/leadersConsent.test.ts`, `src/lib/net/dailyChallenge.test.ts`
 
 ### [AC-ONLINE-7] Безпечне відновлення з'єднання, локальний раннер і звільнення ресурсів
 

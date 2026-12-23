@@ -151,6 +151,8 @@ export function applyMatchRewards(
 }
 
 class RewardsStore {
+	/** Settles when the last match is in the cloud rewards. */
+	cloudWrite: Promise<void> = Promise.resolve();
 	data = $state<RewardsData>(sanitizeRewards(storage.getJSON(REWARDS_STORAGE_KEY, EMPTY_REWARDS)));
 	unseenCount = $state<number>(Number(storage.get(REWARDS_UNSEEN_KEY) ?? '0') || 0);
 
@@ -230,7 +232,7 @@ class RewardsStore {
 		const info = await currentUserInfo().catch(() => ({ isAnonymous: true }));
 		if (!info.isAnonymous) {
 			// The match is counted on top of the cloud copy: this device may be behind.
-			void updateRewards(
+			this.cloudWrite = updateRewards(
 				(cloud) => applyMatchRewards(mergeRewards(before, cloud), playData, input, nowMs).rewards
 			).then((stored) => {
 				if (stored) this.saveLocal(mergeRewards(this.data, stored));

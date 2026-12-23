@@ -225,6 +225,7 @@ export async function recordFinishedMatch(
 			}
 			const profile = await readProfile();
 			if (profile && playData.score > 0) {
+				await rewardsStore.cloudWrite;
 				await publishLeader(profile, playData.score, buildLeaderStats(playData));
 			}
 		}

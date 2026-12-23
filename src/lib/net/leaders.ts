@@ -51,7 +51,12 @@ export async function publishLeader(
 		if (score < BOARD_MIN_SCORE || !profile.name || !profile.handle) return false;
 		// An unread setting throws here: without a known consent nothing is published.
 		if (!(await boardAllowed())) return false;
-		const { ref, serverTimestamp, set } = await import('firebase/database');
+		const { get, ref, serverTimestamp, set } = await import('firebase/database');
+		// The rules compare the row with the saved rewards, which may be behind this device.
+		const rewards = (await get(ref(db, `users/${uid}/rewards`))).val() as {
+			level?: number;
+			equippedTitle?: string;
+		} | null;
 		await set(ref(db, `leaders/${uid}`), {
 			name: profile.name,
 			handle: profile.handle,
@@ -64,9 +69,9 @@ export async function publishLeader(
 				: {}),
 			...(stats?.best !== undefined ? { best: Math.max(0, Math.floor(stats.best)) } : {}),
 			...(stats?.level !== undefined
-				? { level: Math.min(999, Math.max(1, Math.floor(stats.level))) }
+				? { level: Math.max(1, Math.min(rewards?.level ?? 1, Math.floor(stats.level))) }
 				: {}),
-			...(stats?.title ? { title: stats.title.slice(0, 32) } : {}),
+			...(stats?.title ? { title: rewards?.equippedTitle ?? 'recruit' } : {}),
 			...(profile.country ? { country: profile.country } : {}),
 			...(profile.avatar ? { avatar: profile.avatar } : {}),
 			at: serverTimestamp()
