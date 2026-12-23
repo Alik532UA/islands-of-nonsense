@@ -615,7 +615,9 @@
 		paletteTarget = null;
 		if (target.isBot) {
 			if (colorId !== null && humanClaimedColorIds.has(colorId)) return;
-			await liveNet.setBotSlotColor(roomCode, target.slotKey, colorId).catch(() => {});
+			await liveNet
+				.setBotSlotColor(roomCode, target.slotKey, colorId)
+				.catch(() => toast.error(t('online.hud.colorFailed')));
 			return;
 		}
 		const conflictingBotKeys: RoomSlotKey[] = [];
@@ -626,7 +628,9 @@
 				}
 			}
 		}
-		await liveNet.pickHumanColor(roomCode, colorId, conflictingBotKeys).catch(() => {});
+		await liveNet
+			.pickHumanColor(roomCode, colorId, conflictingBotKeys)
+			.catch(() => toast.error(t('online.hud.colorFailed')));
 	}
 
 	async function handleStartMatch() {
@@ -1192,12 +1196,11 @@
 											{/if}
 										</div>
 									{:else if slotCfg.kind === 'bot'}
-										{@const canPickBotColor = Boolean(localMember && localMember.role === 'player')}
 										<button
 											type="button"
-											disabled={!canPickBotColor}
+											disabled={!isEffectiveHost}
 											onclick={() => {
-												if (canPickBotColor) {
+												if (isEffectiveHost) {
 													paletteTarget = {
 														slotKey,
 														isBot: true,
@@ -1209,7 +1212,7 @@
 											title={botExplicitColorDef
 												? botExplicitColorDef.nameUk
 												: t('online.hud.randomColor')}
-											class="h-7 px-1.5 rounded-[6px] border flex items-center justify-center shrink-0 transition {canPickBotColor
+											class="h-7 px-1.5 rounded-[6px] border flex items-center justify-center shrink-0 transition {isEffectiveHost
 												? 'border-[#8c7456]/60 hover:border-amber-300 cursor-pointer bg-[#0a0e17]'
 												: 'border-slate-700 cursor-default bg-[#0a0e17]/70'}"
 										>

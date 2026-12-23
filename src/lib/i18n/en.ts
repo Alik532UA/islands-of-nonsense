@@ -203,6 +203,7 @@ export const en = {
 	'online.hud.raceInGame': 'Pick in game',
 	'online.hud.randomRaceBonus': 'Random (+30%)',
 	'online.hud.randomColor': 'Random color',
+	'online.hud.colorFailed': 'The color was not changed. Try again.',
 	'online.hud.pickColor': 'Pick color',
 	'online.hud.colorTakenByPlayer': 'Taken by player',
 	'online.hud.settingsBtn': 'Settings',

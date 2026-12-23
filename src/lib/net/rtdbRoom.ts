@@ -609,7 +609,7 @@ export async function pickHumanColor(
 }
 
 /**
- * Sets or clears a bot slot's lobby color (allowed for any player while room is in lobby).
+ * Sets or clears a bot slot's lobby color. Host only: the rules refuse everyone else.
  */
 export async function setBotSlotColor(
 	code: string,

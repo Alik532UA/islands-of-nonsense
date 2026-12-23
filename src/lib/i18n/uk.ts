@@ -203,6 +203,7 @@ export const uk = {
 	'online.hud.raceInGame': 'Вибрати в грі',
 	'online.hud.randomRaceBonus': 'Випадкова (+30%)',
 	'online.hud.randomColor': 'Випадковий колір',
+	'online.hud.colorFailed': 'Колір не змінено. Спробуйте ще раз.',
 	'online.hud.pickColor': 'Обрати колір',
 	'online.hud.colorTakenByPlayer': 'Зайнято гравцем',
 	'online.hud.settingsBtn': 'Налаштування',
