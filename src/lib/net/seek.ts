@@ -3,7 +3,7 @@ import { isDenied } from './denied';
 import { serverTime } from './firebase';
 import { GAME_ID, RULES_VERSION, publishToLobby, updateLobbyPlayers } from './lobby';
 import { buildRoomSlots } from './onlineMatchSetup';
-import type { createRoom, joinRoom } from './rtdbRoom';
+import type { closeRoom, createRoom, joinRoom, leaveRoom } from './rtdbRoom';
 import type { LobbyRoom } from './roomTypes';
 
 export type SeekFormat = '1v1' | '2v2' | '3v3' | 'any';
@@ -23,6 +23,8 @@ export interface SeekResult {
 export interface SeekDeps {
 	createRoom?: typeof createRoom;
 	joinRoom?: typeof joinRoom;
+	closeRoom?: typeof closeRoom;
+	leaveRoom?: typeof leaveRoom;
 	publishToLobby?: typeof publishToLobby;
 	updateLobbyPlayers?: typeof updateLobbyPlayers;
 	waitForPeerRoom?: (
@@ -136,11 +138,35 @@ export async function seekMatch(
 
 	const doCreateRoom = deps.createRoom ?? (await import('./rtdbRoom')).createRoom;
 	const doJoinRoom = deps.joinRoom ?? (await import('./rtdbRoom')).joinRoom;
+	const doCloseRoom = deps.closeRoom ?? (await import('./rtdbRoom')).closeRoom;
+	const doLeaveRoom = deps.leaveRoom ?? (await import('./rtdbRoom')).leaveRoom;
 	const doPublish = deps.publishToLobby ?? publishToLobby;
 	const doUpdatePlayers = deps.updateLobbyPlayers ?? updateLobbyPlayers;
 	const nowFn = deps.now ?? serverTime;
 
-	if (signal?.aborted) throw new Error('Search cancelled');
+	const throwIfCancelled = () => {
+		if (signal?.aborted) throw new Error('Search cancelled');
+	};
+	const join = async (room: LobbyRoom, team?: 'east'): Promise<SeekResult> => {
+		await doJoinRoom(room.code, {
+			name: player.name,
+			role: 'player',
+			country: player.country,
+			avatar: player.avatar,
+			...(team ? { team } : {})
+		});
+		await doUpdatePlayers(db, room.code, room.players + 1, targetGameId).catch(() => {});
+		if (signal?.aborted) {
+			// Cancelled while joining: give the seat back. The count goes first, because only
+			// a member may change it.
+			await doUpdatePlayers(db, room.code, room.players, targetGameId).catch(() => {});
+			await doLeaveRoom(room.code);
+			throwIfCancelled();
+		}
+		return { code: room.code, isHost: false };
+	};
+
+	throwIfCancelled();
 
 	const lobbyRef = query(
 		ref(db, `lobby/${targetGameId}`),
@@ -155,19 +181,11 @@ export async function seekMatch(
 			await nowFn(),
 			format
 		);
-		if (open) {
-			await doJoinRoom(open.code, {
-				name: player.name,
-				role: 'player',
-				country: player.country,
-				avatar: player.avatar
-			});
-			await doUpdatePlayers(db, open.code, open.players + 1, targetGameId).catch(() => {});
-			return { code: open.code, isHost: false };
-		}
+		throwIfCancelled();
+		if (open) return join(open);
 	}
 
-	if (signal?.aborted) throw new Error('Search cancelled');
+	throwIfCancelled();
 
 	const queueRef = query(ref(db, `seek/${targetGameId}`), orderByChild('at'), limitToLast(30));
 	const myTicketRef = ref(db, `seek/${targetGameId}/${player.uid}`);
@@ -192,6 +210,11 @@ export async function seekMatch(
 	signal?.addEventListener('abort', abortListener, { once: true });
 
 	try {
+		if (signal?.aborted) {
+			// Cancelled while the ticket was being written: the listener came too late.
+			await cleanupTicket();
+			throwIfCancelled();
+		}
 		const queueSnap = await get(queueRef);
 		const now = await nowFn();
 		let peerUid: string | null = null;
@@ -264,21 +287,12 @@ export async function seekMatch(
 
 			if (matchRoom) {
 				await cleanupTicket();
-				await doJoinRoom(matchRoom.code, {
-					name: player.name,
-					role: 'player',
-					country: player.country,
-					avatar: player.avatar,
-					team: 'east'
-				});
-				await doUpdatePlayers(db, matchRoom.code, matchRoom.players + 1, targetGameId).catch(
-					() => {}
-				);
-				return { code: matchRoom.code, isHost: false };
+				throwIfCancelled();
+				return await join(matchRoom, 'east');
 			}
 		}
 
-		if (signal?.aborted) throw new Error('Search cancelled');
+		throwIfCancelled();
 
 		const seed = Math.floor(Math.random() * 1_000_000);
 		const slots = buildRoomSlots(teamSize, teamSize);
@@ -301,20 +315,27 @@ export async function seekMatch(
 			autoStart: teamSize === 1
 		});
 
-		await doPublish(db, {
-			code: roomCode,
-			hostUid: player.uid,
-			hostName: player.name,
-			hostCountry: player.country,
-			hostAvatar: player.avatar,
-			gameId: targetGameId,
-			rulesVersion: RULES_VERSION,
-			players: 1,
-			maxPlayers: teamSize * 2,
-			modeId: 'standard'
-		});
-
-		await cleanupTicket();
+		try {
+			throwIfCancelled();
+			await doPublish(db, {
+				code: roomCode,
+				hostUid: player.uid,
+				hostName: player.name,
+				hostCountry: player.country,
+				hostAvatar: player.avatar,
+				gameId: targetGameId,
+				rulesVersion: RULES_VERSION,
+				players: 1,
+				maxPlayers: teamSize * 2,
+				modeId: 'standard'
+			});
+			await cleanupTicket();
+			throwIfCancelled();
+		} catch (error) {
+			// Nobody is going to enter this room.
+			await doCloseRoom(roomCode).catch(() => {});
+			throw error;
+		}
 		return { code: roomCode, isHost: true };
 	} finally {
 		signal?.removeEventListener('abort', abortListener);

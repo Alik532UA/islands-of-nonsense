@@ -42,6 +42,8 @@ const room = (maxPlayers: number) => ({
 const deps = () => ({
 	createRoom: vi.fn(async () => 'MINE'),
 	joinRoom: vi.fn(async () => {}),
+	closeRoom: vi.fn(async () => {}),
+	leaveRoom: vi.fn(async () => {}),
 	publishToLobby: vi.fn(async () => () => {}),
 	updateLobbyPlayers: vi.fn(async () => {}),
 	now: () => NOW
@@ -91,5 +93,33 @@ describe('pairing players from the queue', () => {
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+});
+
+describe('cancelling the search', () => {
+	it.each(['createRoom', 'publishToLobby'] as const)(
+		'closes the new room when cancelled during %s',
+		async (step) => {
+			const controller = new AbortController();
+			const d = deps();
+			const original = d[step].getMockImplementation() as () => Promise<never>;
+			d[step].mockImplementation(async () => {
+				controller.abort();
+				return original();
+			});
+			await expect(seek('1v1', d, controller.signal)).rejects.toThrow('Search cancelled');
+			expect(d.closeRoom).toHaveBeenCalledWith('MINE');
+			expect(d.publishToLobby).toHaveBeenCalledTimes(step === 'createRoom' ? 0 : 1);
+		}
+	);
+
+	it('gives the seat back when cancelled while joining', async () => {
+		db.set('lobby/castlefight', { PEER: { ...room(2), createdAt: NOW } });
+		const controller = new AbortController();
+		const d = deps();
+		d.joinRoom.mockImplementation(async () => controller.abort());
+		await expect(seek('1v1', d, controller.signal)).rejects.toThrow('Search cancelled');
+		expect(d.leaveRoom).toHaveBeenCalledWith('PEER');
+		expect(d.updateLobbyPlayers).toHaveBeenLastCalledWith({}, 'PEER', 1, 'castlefight');
 	});
 });

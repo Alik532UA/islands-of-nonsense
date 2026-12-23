@@ -294,6 +294,7 @@
 				{ format: nextFormat }
 			);
 
+			if (controller.signal.aborted) return;
 			notifyIfHidden(
 				t('notify.matchFoundTitle'),
 				t('notify.matchFoundBody', { code: result.code })
