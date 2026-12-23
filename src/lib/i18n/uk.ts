@@ -300,6 +300,8 @@ export const uk = {
 	'account.leaders.playToJoin': 'Зіграйте матч, щоб заробити рейтингові очки',
 	'account.leaders.syncMine': 'Оновити мій рядок',
 	'account.leaders.publishMine': 'Опублікувати',
+	'account.leaders.publishFailed':
+		'Рядок не опубліковано. Перевірте, чи ввімкнено «Показувати у таблиці лідерів» у вкладці «Друзі», розділ «Налаштування приватності».',
 	'account.leaders.hideMine': 'Сховати себе',
 	'account.leaders.refresh': 'Оновити таблицю',
 	'account.leaders.scopeGlobal': 'Глобально',

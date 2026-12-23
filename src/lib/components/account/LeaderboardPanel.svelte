@@ -14,6 +14,7 @@
 	import Flag from '$lib/components/ui/Flag.svelte';
 	import { titleLabel } from '$lib/config/rewards';
 	import { settings } from '$lib/services/settings.svelte';
+	import { toast } from '$lib/controllers/toast.svelte';
 	import PublicProfileModal from './PublicProfileModal.svelte';
 
 	interface Props {
@@ -68,6 +69,10 @@
 	const isListed = $derived(Boolean(myUid && leaders.some((l) => l.uid === myUid)));
 	const topScore = $derived(sortedLeaders[0]?.score ?? 0);
 
+	async function publishMine() {
+		if ((await onPublish()) === false) toast.error(t('account.leaders.publishFailed'));
+	}
+
 	async function runAction(fn: () => Promise<unknown> | unknown) {
 		if (busy) return;
 		busy = true;
@@ -115,7 +120,7 @@
 				<button
 					type="button"
 					disabled={busy}
-					onclick={() => void runAction(onPublish)}
+					onclick={() => void runAction(publishMine)}
 					class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
 				>
 					<UiIcon name="upload" class="w-3.5 h-3.5" />

@@ -95,6 +95,8 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'leaders-bounded-read', allow: true },
 	{ id: 'leaders-score-inflate-deny', allow: false },
 	{ id: 'leaders-valid-publish', allow: true },
+	{ id: 'leaders-hidden-publish-deny', allow: false },
+	{ id: 'leaders-hidden-withdraw', allow: true },
 	{ id: 'myRooms-owner-write', allow: true },
 	{ id: 'myRooms-other-read-deny', allow: false },
 	{ id: 'myRooms-extra-field-deny', allow: false },
@@ -784,6 +786,16 @@ async function runSuite() {
 			auth: host.idToken,
 			body: { name: 'HostPlayer', handle: 'host_player', score: 1500 }
 		})
+	);
+	await rtdbRequest('PUT', `/users/${hostUid}/privacy/board`, { auth: host.idToken, body: false });
+	await record('leaders-hidden-publish-deny', false, () =>
+		rtdbRequest('PUT', `/leaders/${hostUid}`, {
+			auth: host.idToken,
+			body: { name: 'HostPlayer', handle: 'host_player', score: 1500 }
+		})
+	);
+	await record('leaders-hidden-withdraw', true, () =>
+		rtdbRequest('PUT', `/leaders/${hostUid}`, { auth: host.idToken, body: null })
 	);
 	await record('leaders-unbounded-read', false, () =>
 		rtdbRequest('GET', '/leaders', { auth: outsider.idToken })

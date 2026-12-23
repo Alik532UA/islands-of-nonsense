@@ -33,6 +33,13 @@ export interface LeaderStatsSummary {
 	title?: string;
 }
 
+/** `false`: the player turned the leaderboard off. Throws when that could not be read. */
+export async function boardAllowed(): Promise<boolean> {
+	const { uid, db } = await connect();
+	const { get, ref } = await import('firebase/database');
+	return (await get(ref(db, `users/${uid}/privacy/board`))).val() !== false;
+}
+
 export async function publishLeader(
 	profile: Profile,
 	score: number,
@@ -42,6 +49,8 @@ export async function publishLeader(
 		const { auth, uid, db } = await connect();
 		if (auth.currentUser?.isAnonymous ?? true) return false;
 		if (score < BOARD_MIN_SCORE || !profile.name || !profile.handle) return false;
+		// An unread setting throws here: without a known consent nothing is published.
+		if (!(await boardAllowed())) return false;
 		const { ref, serverTimestamp, set } = await import('firebase/database');
 		await set(ref(db, `leaders/${uid}`), {
 			name: profile.name,
