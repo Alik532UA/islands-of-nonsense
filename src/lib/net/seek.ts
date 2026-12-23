@@ -1,4 +1,5 @@
 import type { Database } from 'firebase/database';
+import { isDenied } from './denied';
 import { serverTime } from './firebase';
 import { GAME_ID, RULES_VERSION, publishToLobby, updateLobbyPlayers } from './lobby';
 import { buildRoomSlots } from './onlineMatchSetup';
@@ -51,15 +52,37 @@ function teamSizeForSeekFormat(format: SeekFormat): 1 | 2 | 3 {
  */
 export function buildSeekTicket(
 	player: SeekPlayer,
-	timestampSentinel: object | number
+	timestampSentinel: object | number,
+	format?: SeekFormat
 ): Record<string, unknown> {
 	return {
 		uid: player.uid,
 		name: player.name,
+		...(format ? { format } : {}),
 		...(player.country && player.country.length === 2 ? { country: player.country } : {}),
 		...(player.avatar ? { avatar: player.avatar } : {}),
 		at: timestampSentinel
 	};
+}
+
+/** Whether a player who wants `format` may be sent to this room. */
+function roomFits(room: LobbyRoom, format: SeekFormat): boolean {
+	return (
+		format === 'any' ||
+		(room.modeId === 'standard' && room.maxPlayers === teamSizeForSeekFormat(format) * 2)
+	);
+}
+
+/**
+ * Whether the room this peer is going to open would fit. A ticket without a format comes
+ * from an older client or older rules: its room is checked when it appears.
+ */
+function peerFits(peerFormat: SeekFormat | undefined, format: SeekFormat): boolean {
+	return (
+		format === 'any' ||
+		!peerFormat ||
+		teamSizeForSeekFormat(peerFormat) === teamSizeForSeekFormat(format)
+	);
 }
 
 function findJoinableLobbyRoom(
@@ -69,7 +92,6 @@ function findJoinableLobbyRoom(
 	format: SeekFormat
 ): LobbyRoom | null {
 	if (!raw) return null;
-	const desiredMaxPlayers = format === 'any' ? null : teamSizeForSeekFormat(format) * 2;
 	const candidates = Object.values(raw)
 		.filter(
 			(r) =>
@@ -77,7 +99,7 @@ function findJoinableLobbyRoom(
 				r.hostUid !== myUid &&
 				r.players < r.maxPlayers &&
 				r.rulesVersion === RULES_VERSION &&
-				(format === 'any' || (r.modeId === 'standard' && r.maxPlayers === desiredMaxPlayers)) &&
+				roomFits(r, format) &&
 				now - (r.createdAt ?? 0) < 120_000
 		)
 		.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0));
@@ -149,7 +171,13 @@ export async function seekMatch(
 
 	const queueRef = query(ref(db, `seek/${targetGameId}`), orderByChild('at'), limitToLast(30));
 	const myTicketRef = ref(db, `seek/${targetGameId}/${player.uid}`);
-	await set(myTicketRef, buildSeekTicket(player, serverTimestamp()));
+	try {
+		await set(myTicketRef, buildSeekTicket(player, serverTimestamp(), format));
+	} catch (error) {
+		if (!isDenied(error)) throw error;
+		// Rules published before the format was added refuse the unknown field.
+		await set(myTicketRef, buildSeekTicket(player, serverTimestamp()));
+	}
 	const disconnect = onDisconnect(myTicketRef);
 	void disconnect.remove();
 
@@ -168,9 +196,17 @@ export async function seekMatch(
 		const now = await nowFn();
 		let peerUid: string | null = null;
 		if (queueSnap.exists()) {
-			const raw = queueSnap.val() as Record<string, { uid: string; at?: number }>;
+			const raw = queueSnap.val() as Record<
+				string,
+				{ uid: string; at?: number; format?: SeekFormat }
+			>;
 			for (const ticket of Object.values(raw)) {
-				if (ticket && ticket.uid !== player.uid && now - (ticket.at ?? 0) < SEEK_WINDOW_MS) {
+				if (
+					ticket &&
+					ticket.uid !== player.uid &&
+					now - (ticket.at ?? 0) < SEEK_WINDOW_MS &&
+					peerFits(ticket.format, format)
+				) {
 					peerUid = ticket.uid;
 					break;
 				}
@@ -187,7 +223,8 @@ export async function seekMatch(
 							r &&
 							r.hostUid === peerUid &&
 							r.rulesVersion === RULES_VERSION &&
-							r.players < r.maxPlayers
+							r.players < r.maxPlayers &&
+							roomFits(r, format)
 					) ?? null
 				);
 			};

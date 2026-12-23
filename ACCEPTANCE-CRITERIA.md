@@ -659,7 +659,7 @@
 - **Коли (When)**: Створюється seek-квиток, спрацьовує відключення чи виконується фільтрація/очищення кімнат.
 - **Тоді (Then)**: Квиток містить лише дозволені схемою поля, `AbortSignal` миттєво скасовує пошук, присутність оновлюється чисто, а застарілі кімнати виключаються/прибираються.
 - **Реалізація**: `src/lib/net/seek.ts`, `src/lib/net/presence.ts`, `src/lib/net/roomShape.ts`, `src/lib/net/ownRooms.ts`, `scripts/sweep-rooms.mjs`
-- **Верифікація**: `src/lib/net/seek.test.ts`, `src/lib/net/presence.test.ts`, `src/lib/net/resolveSeatConflicts.test.ts`, `src/lib/net/roomShape.test.ts`, `src/lib/net/ownRooms.test.ts`
+- **Верифікація**: `src/lib/net/seek.test.ts`, `src/lib/net/seekPairing.test.ts`, `src/lib/net/presence.test.ts`, `src/lib/net/resolveSeatConflicts.test.ts`, `src/lib/net/roomShape.test.ts`, `src/lib/net/ownRooms.test.ts`
 
 ---
 

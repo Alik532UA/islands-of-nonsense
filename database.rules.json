@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === 'db39773afccd'"
+				".read": "auth != null && $v === 'dcdb30cd4624'"
 			}
 		},
 		"rooms": {
@@ -462,6 +462,9 @@
 					},
 					"avatar": {
 						".validate": "newData.isString() && newData.val().length <= 4096"
+					},
+					"format": {
+						".validate": "newData.val() === '1v1' || newData.val() === '2v2' || newData.val() === '3v3' || newData.val() === 'any'"
 					},
 					"at": {
 						".validate": "newData.isNumber() && newData.val() <= now && newData.val() > now - 10000"
