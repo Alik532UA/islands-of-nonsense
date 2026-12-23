@@ -57,6 +57,7 @@ vi.mock('$lib/services/storage', async (original) => {
 const { AccountController } = await import('./account.svelte');
 const { clearLocalProgress, getLocalPlayData, recordFinishedMatch } =
 	await import('$lib/services/matchProgress.svelte');
+const { storage } = await import('$lib/services/storage');
 const { rewardsStore } = await import('$lib/services/rewardsService.svelte');
 
 let matches = 0;
@@ -99,6 +100,28 @@ describe('a profile that could not be read', () => {
 		net.failProfile = false;
 		await controller.load();
 		expect(await controller.save(form)).toBe(true);
+	});
+});
+
+describe('a damaged local record', () => {
+	it.each([
+		['no fields', {}],
+		['a list', []],
+		['wrong types', { score: 'x', games: 5, history: { a: 1 } }],
+		['a damaged game', { score: 10, games: { castlefight: null }, history: [null, 7] }]
+	])('%s does not stop a match from being counted', async (_name, damaged) => {
+		storage.setJSON('play_data', damaged);
+		storage.setJSON('match_history', damaged);
+		expect((await play())?.playData.games.castlefight.plays).toBe(1);
+		expect(getLocalPlayData().history).toHaveLength(1);
+	});
+
+	it('keeps the losses of a record saved before they were counted', () => {
+		storage.setJSON('play_data', {
+			score: 10,
+			games: { castlefight: { plays: 5, wins: 2, best: 9 } }
+		});
+		expect(getLocalPlayData().games.castlefight).toMatchObject({ plays: 5, wins: 2, losses: 3 });
 	});
 });
 

@@ -5,6 +5,7 @@ import {
 	GAME_SOLO_ID,
 	MATCH_HISTORY_LIMIT,
 	mergePlay,
+	sanitizePlay,
 	updatePlay,
 	writePlay,
 	type GameRecord,
@@ -66,12 +67,10 @@ export function calculateMatchScoreDelta(input: {
 }
 
 export function getLocalPlayData(): PlayData {
-	const raw = storage.getJSON<PlayData>(LOCAL_PLAY_KEY, EMPTY_PLAY);
-	const legacyHistory = storage.getJSON<MatchHistoryEntry[]>(MATCH_HISTORY_KEY, []);
-	if ((!raw.history || raw.history.length === 0) && legacyHistory.length > 0) {
-		return mergePlay(raw, { ...EMPTY_PLAY, history: legacyHistory });
-	}
-	return mergePlay(raw, null);
+	const local = sanitizePlay(storage.getJSON<unknown>(LOCAL_PLAY_KEY, null)) ?? EMPTY_PLAY;
+	if (local.history?.length) return mergePlay(local, null);
+	const legacy = sanitizePlay({ history: storage.getJSON<unknown>(MATCH_HISTORY_KEY, null) });
+	return mergePlay(local, { ...EMPTY_PLAY, history: legacy?.history ?? [] });
 }
 
 export function saveLocalPlayData(data: PlayData): void {

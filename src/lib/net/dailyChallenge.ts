@@ -27,7 +27,7 @@ export function getLocalDailyBest(
 	dateKey: string = getDailyChallengeSpec().dateKey
 ): LocalDailyBest | null {
 	const saved = storage.getJSON<LocalDailyBest | null>(LOCAL_DAILY_KEY, null);
-	if (!saved || saved.dateKey !== dateKey) return null;
+	if (saved?.dateKey !== dateKey || !Number.isFinite(saved.bestScore)) return null;
 	return saved;
 }
 

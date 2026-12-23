@@ -65,6 +65,17 @@ describe('Storage Facade (STORAGE-NAMESPACE-v10)', () => {
 		});
 	});
 
+	it('не віддає значення іншого виду, ніж фолбек', () => {
+		for (const damaged of ['null', '[]', '"text"', '7']) {
+			safeStorage.set('damaged', damaged);
+			expect(safeStorage.getJSON('damaged', { volume: 1 })).toEqual({ volume: 1 });
+		}
+		safeStorage.set('damaged', '{}');
+		expect(safeStorage.getJSON('damaged', ['a'])).toEqual(['a']);
+		expect(safeStorage.getJSON('damaged', true)).toBe(true);
+		expect(safeStorage.getJSON('damaged', null)).toEqual({});
+	});
+
 	it('видаляє ключ за вимогою', () => {
 		safeStorage.set('temp', '123');
 		expect(safeStorage.get('temp')).toBe('123');

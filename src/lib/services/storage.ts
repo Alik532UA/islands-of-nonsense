@@ -11,6 +11,16 @@ function report(operation: string, key: string, error: unknown): void {
 	console.warn(`[storage] ${operation} failed for "${key}"`, error);
 }
 
+/** The stored text may be damaged or old: a value of another kind than the fallback is dropped. */
+function sameKind(value: unknown, fallback: unknown): boolean {
+	if (fallback === null || fallback === undefined) return true;
+	return (
+		value !== null &&
+		typeof value === typeof fallback &&
+		Array.isArray(value) === Array.isArray(fallback)
+	);
+}
+
 function createStore(area: 'localStorage' | 'sessionStorage') {
 	let available = true;
 
@@ -66,7 +76,8 @@ function createStore(area: 'localStorage' | 'sessionStorage') {
 			const raw = this.get(key);
 			if (raw === null) return fallback;
 			try {
-				return JSON.parse(raw) as T;
+				const value: unknown = JSON.parse(raw);
+				return sameKind(value, fallback) ? (value as T) : fallback;
 			} catch {
 				return fallback;
 			}

@@ -146,7 +146,8 @@ function sanitizeHistoryEntry(raw: unknown): MatchHistoryEntry | null {
 	};
 }
 
-function sanitize(raw: unknown): PlayData | null {
+/** Play data of a known shape from anything stored. `null`: there is no record at all. */
+export function sanitizePlay(raw: unknown): PlayData | null {
 	if (typeof raw !== 'object' || raw === null) return null;
 	const source = raw as {
 		score?: unknown;
@@ -167,7 +168,10 @@ function sanitize(raw: unknown): PlayData | null {
 				score?: unknown;
 			};
 			const wins = count(record?.wins);
-			const losses = count(record?.losses);
+			const losses =
+				record?.losses === undefined
+					? Math.max(0, count(record?.plays) - wins)
+					: count(record.losses);
 			const plays = Math.max(count(record?.plays), wins + losses);
 			games[id] = {
 				best: count(record?.best),
@@ -254,7 +258,7 @@ export async function readPlay(): Promise<PlayData | null> {
 	const { uid, db } = await connect();
 	const { get, ref } = await import('firebase/database');
 	const snapshot = await get(ref(db, `users/${uid}/play`));
-	return snapshot.exists() ? sanitize(snapshot.val()) : null;
+	return snapshot.exists() ? sanitizePlay(snapshot.val()) : null;
 }
 
 function serializeForCloud(data: PlayData, at: object): Record<string, unknown> {
@@ -283,10 +287,10 @@ export async function updatePlay(
 		const { ref, runTransaction, serverTimestamp } = await import('firebase/database');
 		const result = await runTransaction(
 			ref(db, `users/${uid}/play`),
-			(raw: unknown) => serializeForCloud(change(sanitize(raw)), serverTimestamp()),
+			(raw: unknown) => serializeForCloud(change(sanitizePlay(raw)), serverTimestamp()),
 			{ applyLocally: false }
 		);
-		return result.committed ? sanitize(result.snapshot.val()) : null;
+		return result.committed ? sanitizePlay(result.snapshot.val()) : null;
 	} catch (error) {
 		logService.warn('network', 'play data not written', { reason: String(error) });
 		return null;
@@ -304,7 +308,7 @@ export async function watchPlay(onData: (data: PlayData | null) => void): Promis
 		const { onValue, ref } = await import('firebase/database');
 		return onValue(
 			ref(db, `users/${uid}/play`),
-			(snapshot) => onData(snapshot.exists() ? sanitize(snapshot.val()) : null),
+			(snapshot) => onData(snapshot.exists() ? sanitizePlay(snapshot.val()) : null),
 			(error) => logService.warn('network', 'play listener cancelled', { reason: String(error) })
 		);
 	} catch (error) {
