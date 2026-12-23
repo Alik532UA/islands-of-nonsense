@@ -395,6 +395,8 @@ export const en = {
 	'social.privacy.follow': 'Allow others to follow me',
 	'social.privacy.board': 'Show me on leaderboard',
 	'social.privacy.online': 'Show my online status',
+	'social.privacy.loadFailed': 'Your privacy settings could not be loaded.',
+	'social.privacy.saveFailed': 'The setting was not saved. Please try again.',
 	'online.spectate': 'Spectate',
 	'online.hud.shareBtn': 'Share / QR',
 	'online.hud.shareTitle': 'Invite to Room {code}',

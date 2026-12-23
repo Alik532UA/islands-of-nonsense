@@ -1,5 +1,4 @@
 import { connect } from './firebase';
-import { withdrawLeader } from './leaders';
 import { readRewards } from './rewards';
 import { logService } from '$lib/services/logService.svelte';
 import type { Profile } from './account';
@@ -72,7 +71,8 @@ export function markMutualConnections(
 	return { following: nextFollowing, followers: nextFollowers, mutual };
 }
 
-export async function readPrivacy(): Promise<SocialPrivacy> {
+/** `null`: the settings could not be read. That is not «everything is open». */
+export async function readPrivacy(): Promise<SocialPrivacy | null> {
 	try {
 		const { uid, db } = await connect();
 		const { get, ref } = await import('firebase/database');
@@ -85,38 +85,43 @@ export async function readPrivacy(): Promise<SocialPrivacy> {
 			board: raw.board !== false,
 			onlineStatus: raw.onlineStatus !== false
 		};
-	} catch {
-		return { ...DEFAULT_PRIVACY };
+	} catch (error) {
+		logService.warn('social', 'readPrivacy failed', { reason: String(error) });
+		return null;
 	}
 }
 
+/** Writes one setting: the others may have changed on another device. */
 export async function savePrivacy(
-	privacy: SocialPrivacy,
+	key: keyof SocialPrivacy,
+	value: boolean,
 	profile?: Profile | null
 ): Promise<boolean> {
 	try {
 		const { auth, uid, db } = await connect();
 		if (auth.currentUser?.isAnonymous ?? true) return false;
-		const { ref, update } = await import('firebase/database');
+		const { get, ref, update } = await import('firebase/database');
 		const updates: Record<string, unknown> = {
-			[`users/${uid}/privacy`]: privacy
+			[`users/${uid}/privacy/${key}`]: value
 		};
-		if (profile?.handle) {
-			updates[`find/${profile.handle}`] = privacy.search
-				? {
-						uid,
-						name: profile.name,
-						handle: profile.handle,
-						...(profile.country ? { country: profile.country } : {}),
-						...(profile.avatar ? { avatar: profile.avatar } : {}),
-						search: true
-					}
-				: null;
+		if (key === 'search' && profile?.handle) {
+			const row = `find/${profile.handle}`;
+			if (value) {
+				updates[row] = {
+					uid,
+					name: profile.name,
+					handle: profile.handle,
+					...(profile.country ? { country: profile.country } : {}),
+					...(profile.avatar ? { avatar: profile.avatar } : {}),
+					search: true
+				};
+			} else if ((await get(ref(db, `${row}/uid`))).val() === uid) {
+				// The rules refuse to delete a missing row, and that would refuse the setting too.
+				updates[row] = null;
+			}
 		}
+		if (key === 'board' && !value) updates[`leaders/${uid}`] = null;
 		await update(ref(db), updates);
-		if (!privacy.board) {
-			await withdrawLeader();
-		}
 		return true;
 	} catch (error) {
 		logService.warn('social', 'savePrivacy failed', { reason: String(error) });
@@ -364,7 +369,7 @@ export async function startPrivacyPresence(info: {
 	roomCode?: string;
 }): Promise<() => void> {
 	const priv = await readPrivacy();
-	return priv.onlineStatus ? trackGlobalPresence(info) : () => {};
+	return priv?.onlineStatus ? trackGlobalPresence(info) : () => {};
 }
 
 export async function trackGlobalPresence(info: {

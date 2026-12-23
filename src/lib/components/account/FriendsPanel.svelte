@@ -5,7 +5,6 @@
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	import type { AccountState, Profile } from '$lib/net/account';
 	import {
-		DEFAULT_PRIVACY,
 		dismissInboxItem,
 		followUser,
 		loadSocialLists,
@@ -45,7 +44,10 @@
 	let listsFailed = $state(false);
 	let onlineUsers = $state<SocialUser[]>([]);
 	let inbox = $state<InboxItem[]>([]);
-	let privacy = $state<SocialPrivacy>({ ...DEFAULT_PRIVACY });
+	/** `null`: not read yet or not readable, so the switches stay disabled. */
+	let privacy = $state<SocialPrivacy | null>(null);
+	let privacyFailed = $state(false);
+	let privacySaving = $state(false);
 	let selectedUid = $state<string | null>(null);
 
 	const followingSet = $derived(new Set(following.map((u) => u.uid)));
@@ -61,6 +63,11 @@
 		mutual = lists.mutual;
 	}
 
+	async function loadPrivacy() {
+		privacy = await readPrivacy();
+		privacyFailed = privacy === null;
+	}
+
 	onMount(() => {
 		let stopPresence = () => {};
 		let stopWatchPresence = () => {};
@@ -68,9 +75,7 @@
 
 		if (accountState === 'linked') {
 			void refreshLists();
-			void readPrivacy().then((p) => {
-				privacy = p;
-			});
+			void loadPrivacy();
 			if (profile) {
 				void startPrivacyPresence({
 					name: profile.name,
@@ -142,11 +147,20 @@
 	}
 
 	async function togglePrivacy(key: keyof SocialPrivacy) {
-		const next = { ...privacy, [key]: !privacy[key] };
-		privacy = next;
-		const ok = await savePrivacy(next, profile);
-		if (ok) {
-			toast.success(t('account.saved'));
+		if (!privacy || privacySaving) return;
+		const before = privacy;
+		const value = !before[key];
+		privacy = { ...before, [key]: value };
+		privacySaving = true;
+		try {
+			if (await savePrivacy(key, value, profile)) {
+				toast.success(t('account.saved'));
+			} else {
+				privacy = before;
+				toast.error(t('social.privacy.saveFailed'));
+			}
+		} finally {
+			privacySaving = false;
 		}
 	}
 
@@ -453,13 +467,30 @@
 				<UiIcon name="shield" class="w-4 h-4 text-sky-400" />
 				<span>{t('social.privacy.title')}</span>
 			</div>
+			{#if privacyFailed}
+				<div
+					role="alert"
+					class="flex items-center justify-between gap-3 text-xs text-slate-200"
+					data-testid="privacy-load-error"
+				>
+					<span>{t('social.privacy.loadFailed')}</span>
+					<button
+						type="button"
+						onclick={() => void loadPrivacy()}
+						class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold cursor-pointer"
+					>
+						{t('social.retry')}
+					</button>
+				</div>
+			{/if}
 			<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
 				{#each [{ key: 'search', label: t('social.privacy.search') }, { key: 'follow', label: t('social.privacy.follow') }, { key: 'board', label: t('social.privacy.board') }, { key: 'onlineStatus', label: t('social.privacy.online') }] as opt (opt.key)}
 					{@const k = opt.key as keyof SocialPrivacy}
 					<button
 						type="button"
+						disabled={!privacy || privacySaving}
 						onclick={() => void togglePrivacy(k)}
-						class="flex items-center justify-between p-2.5 rounded-xl border transition cursor-pointer {privacy[
+						class="flex items-center justify-between p-2.5 rounded-xl border transition cursor-pointer disabled:opacity-50 disabled:cursor-default {privacy?.[
 							k
 						]
 							? 'bg-emerald-500/10 border-emerald-500/30 text-slate-100'
@@ -467,7 +498,7 @@
 					>
 						<span>{opt.label}</span>
 						<span class="font-bold uppercase text-[10px]">
-							{privacy[k] ? 'ON' : 'OFF'}
+							{!privacy ? '…' : privacy[k] ? 'ON' : 'OFF'}
 						</span>
 					</button>
 				{/each}

@@ -395,6 +395,8 @@ export const uk = {
 	'social.privacy.follow': 'Дозволити підписуватися на мене',
 	'social.privacy.board': 'Показувати у таблиці лідерів',
 	'social.privacy.online': 'Показувати мій онлайн-статус',
+	'social.privacy.loadFailed': 'Не вдалося прочитати налаштування приватності.',
+	'social.privacy.saveFailed': 'Налаштування не збережено. Спробуйте ще раз.',
 	// DEBUGGING-v10
 	'debug.copyReport': 'Скопіювати повний звіт',
 	'debug.viewErrors': 'Переглянути помилки',
