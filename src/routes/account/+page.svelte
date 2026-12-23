@@ -9,6 +9,7 @@
 	import { AccountController } from '$lib/controllers/account.svelte';
 	import { playerAvatar } from '$lib/services/playerAvatar.svelte';
 	import { handleFree, saveAvatar } from '$lib/net/account';
+	import { accountErrorText } from '$lib/net/accountError';
 	import { toast } from '$lib/controllers/toast.svelte';
 	import { FLAG_COUNTRIES, countryName } from '$lib/config/countries';
 	import Avatar from '$lib/components/ui/Avatar.svelte';
@@ -110,7 +111,7 @@
 		authInfoMessage = '';
 		const ok = await controller.signInWithGoogle();
 		if (ok) {
-			authInfoMessage = 'Успішний вхід через Google!';
+			authInfoMessage = t('account.auth.googleOk');
 			fillForm();
 		} else if (controller.error) {
 			authErrorMessage = controller.error;
@@ -159,7 +160,7 @@
 	async function handleSaveProfile() {
 		const ok = await controller.save({
 			uid: controller.profile?.uid ?? 'me',
-			name: formName || 'Гравець',
+			name: formName || t('online.defaultPlayerName'),
 			handle: formHandle.replace(/^@/, '') || 'player',
 			country: formCountry,
 			avatar: formAvatar
@@ -167,12 +168,12 @@
 		if (ok) {
 			playerAvatar.set(formAvatar);
 			savedSuccess = true;
-			toast.success(t('account.profile_saved') || 'Профіль успішно збережено');
+			toast.success(t('account.saved'));
 			setTimeout(() => {
 				savedSuccess = false;
 			}, 3000);
 		} else {
-			toast.error('Не вдалося зберегти профіль');
+			toast.error(t('account.saveFailed'));
 		}
 	}
 
@@ -183,13 +184,13 @@
 		try {
 			const ok = await controller.link(authEmail, authPassword);
 			if (ok) {
-				authInfoMessage = 'Акаунт успішно привʼязано!';
+				authInfoMessage = t('account.auth.linkedOk');
 				authPassword = '';
 			} else {
-				authErrorMessage = controller.error || 'Не вдалося привʼязати акаунт';
+				authErrorMessage = controller.error ?? '';
 			}
 		} catch (err) {
-			authErrorMessage = (err as Error).message || 'Помилка мережі';
+			authErrorMessage = accountErrorText(err);
 		}
 	}
 
@@ -200,14 +201,14 @@
 		try {
 			const ok = await controller.signIn(authEmail, authPassword);
 			if (ok) {
-				authInfoMessage = 'Успішний вхід!';
+				authInfoMessage = t('account.auth.signedIn');
 				fillForm();
 				authPassword = '';
 			} else {
-				authErrorMessage = controller.error || 'Невірна пошта або пароль';
+				authErrorMessage = controller.error ?? '';
 			}
 		} catch (err) {
-			authErrorMessage = (err as Error).message || 'Помилка мережі';
+			authErrorMessage = accountErrorText(err);
 		}
 	}
 
@@ -230,7 +231,7 @@
 			authInfoMessage = t('account.auth.resetSent');
 			toast.success(t('account.auth.resetSent'));
 		} else {
-			authErrorMessage = controller.error || 'Помилка мережі';
+			authErrorMessage = controller.error ?? '';
 		}
 	}
 
@@ -242,7 +243,7 @@
 			newPassword = '';
 			toast.success(t('account.auth.passChanged'));
 		} else {
-			toast.error(controller.error || 'Error');
+			toast.error(controller.error ?? t('account.error.other'));
 		}
 	}
 
@@ -269,7 +270,7 @@
 			deletePassword = '';
 			toast.success(t('account.auth.deletedToast'));
 		} else {
-			toast.error(controller.error || 'Error');
+			toast.error(controller.error ?? t('account.error.other'));
 		}
 	}
 </script>
@@ -359,7 +360,9 @@
 					<Avatar avatar={formAvatar} size={40} />
 					<div class="flex-1 min-w-0">
 						<div class="flex items-center gap-2 flex-wrap">
-							<span class="font-bold text-slate-100 truncate">{formName || 'Гравець'}</span>
+							<span class="font-bold text-slate-100 truncate">
+								{formName || t('online.defaultPlayerName')}
+							</span>
 							<span
 								class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 font-mono font-bold"
 							>
@@ -425,7 +428,7 @@
 								data-testid="input-name"
 								type="text"
 								bind:value={formName}
-								placeholder="Ваше ім'я"
+								placeholder={t('online.yourName')}
 								maxlength="24"
 								class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-500"
 							/>
@@ -471,7 +474,7 @@
 							ariaLabel={t('account.country')}
 							buttonClass="w-full px-3 py-2 text-sm rounded-xl border-slate-700 bg-slate-950 text-slate-100"
 							options={[
-								{ value: '', label: 'Не вказано' },
+								{ value: '', label: t('account.countryNone') },
 								...FLAG_COUNTRIES.map((code) => ({
 									value: code,
 									label: `${countryName(code)} (${code.toUpperCase()})`
@@ -903,7 +906,7 @@
 		peerName={dmPeer.name}
 		peerAvatar={dmPeer.avatar}
 		myUid={controller.uid}
-		myName={formName || controller.profile?.name || 'Гравець'}
+		myName={formName || controller.profile?.name || t('online.defaultPlayerName')}
 		myAvatar={formAvatar}
 		onClose={() => (dmPeer = null)}
 	/>

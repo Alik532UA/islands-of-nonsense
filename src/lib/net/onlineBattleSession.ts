@@ -281,7 +281,7 @@ export async function startOnlineBattleSession(
 				callbacks.onPeerPing(rtt);
 			},
 			onDesync: ({ tick, localChecksum, remoteChecksum }) => {
-				currentDesyncNotice = `Розсинхронізація на тіку ${tick} · пауза до повної синхронізації`;
+				currentDesyncNotice = t('arena.desyncPausedAt', { tick });
 				logService.warn('network', 'Simulation checksum mismatch', { tick });
 				callbacks.onDesync(tick);
 				if (desyncUploadCount < 3 && tick !== lastUploadedDesyncTick && sync) {
@@ -308,9 +308,7 @@ export async function startOnlineBattleSession(
 					if (pausedAtServerMs === null) {
 						pausedAtServerMs = sync?.getCalibratedNowMs?.() ?? transport.now();
 					}
-					currentDesyncNotice = failed
-						? 'Не вдалося автоматично синхронізувати'
-						: 'Розсинхронізація · пауза до повної синхронізації';
+					currentDesyncNotice = failed ? t('arena.desyncFailed') : t('arena.desyncPaused');
 					publishPeerOnline();
 				} else {
 					if (sync?.isLocalSpectatorRecovery) {
@@ -500,7 +498,7 @@ export async function startOnlineBattleSession(
 			const problem = await probeNetProblem(err);
 			callbacks.onErrorNotice(problem.title);
 		} catch {
-			callbacks.onErrorNotice('Помилка мережевого з’єднання');
+			callbacks.onErrorNotice(t('netProblem.code.title'));
 		}
 		return null;
 	}

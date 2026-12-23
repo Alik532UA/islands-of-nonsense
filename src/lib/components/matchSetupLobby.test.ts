@@ -78,8 +78,8 @@ describe('Play Modes (/play) & MatchConfigModal Presets Architecture', () => {
 
 	it('MatchConfigModal implements a balanced 3-column command layout (West, Center, East) with central hero button', () => {
 		expect(modalContent).toContain('lg:grid-cols-[190px_1fr_190px]');
-		expect(modalContent).toContain('Захід (Гравець)');
-		expect(modalContent).toContain('Схід (Бот)');
+		expect(modalContent).toContain("t('match.westPlayer')");
+		expect(modalContent).toContain("t('match.eastBot')");
 		expect(modalContent).toContain('max-w-6xl');
 		expect(modalContent).toContain('data-testid="config-modal-apply-btn"');
 		expect(playContent).toContain('max-w-[96vw]');

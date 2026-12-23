@@ -509,7 +509,9 @@ export function createOnlineSimulation(
 	}
 	// Rebuild active BotAI controllers cleanly after human slots took over from any initial placeholder
 	sim.bots = sim.allPlayers
-		.filter((p) => p.isBot && !p.name.startsWith('Очікування ('))
+		.filter(
+			(p) => p.isBot && p.name !== t('online.waitingWest') && p.name !== t('online.waitingEast')
+		)
 		.map((p) => {
 			const existing = sim.bots.find((b) => b.getPlayer() === p);
 			return existing;

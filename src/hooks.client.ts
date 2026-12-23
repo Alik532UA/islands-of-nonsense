@@ -1,4 +1,5 @@
 import { logService } from '$lib/services/logService.svelte';
+import { t } from '$lib/i18n';
 import { storage } from '$lib/services/storage';
 
 const RELOAD_KEY = 'stale_reload';
@@ -27,10 +28,10 @@ export const handleError = ({ error, message }: ClientErrorParams) => {
 		if (lastReload !== currentUrl) {
 			storage.set(RELOAD_KEY, currentUrl);
 			window.location.reload();
-			return { message: 'Оновлення версії застосунку...' };
+			return { message: t('app.updating') };
 		}
 	}
 
 	logService.error('client', message || 'Client runtime error', error);
-	return { message: message || 'Сталася несподівана помилка' };
+	return { message: message || t('app.unexpected') };
 };

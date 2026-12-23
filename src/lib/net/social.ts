@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n';
 import { connect } from './firebase';
 import { readRewards } from './rewards';
 import { logService } from '$lib/services/logService.svelte';
@@ -480,7 +481,7 @@ export async function readPublicPlayerProfile(
 
 		return {
 			uid: targetUid,
-			name: prof.name ?? leader.name ?? 'Гравець',
+			name: prof.name ?? leader.name ?? t('online.defaultPlayerName'),
 			handle: prof.handle ?? leader.handle ?? 'player',
 			country: prof.country ?? leader.country,
 			avatar: prof.avatar ?? leader.avatar,

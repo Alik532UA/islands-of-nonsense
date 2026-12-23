@@ -54,7 +54,8 @@
 	import { PLAYABLE_RACES, formatRaceName } from '$lib/engine/gameData';
 	import { PlayerIdentity } from '$lib/controllers/playerIdentity.svelte';
 	import { settings } from '$lib/services/settings.svelte';
-	import { t } from '$lib/i18n';
+	import { getLocale, localName, t } from '$lib/i18n';
+	import { localizeRaceName } from '$lib/i18n/entityNames';
 	import OnlineConfigModal from './OnlineConfigModal.svelte';
 	import OnlineRoomChatBox, { type OnlineChatMessage } from './OnlineRoomChatBox.svelte';
 	import OnlineSpectatorsPanel from './OnlineSpectatorsPanel.svelte';
@@ -891,7 +892,7 @@
 						aria-label={t('online.hud.roomChatLabel')}
 					>
 						<UiIcon name="messageSquare" class="w-4 h-4 text-sky-400" />
-						<span class="hidden sm:inline">Чат</span>
+						<span class="hidden sm:inline">{t('online.hud.chatBtn')}</span>
 						{#if unreadChatCount > 0}
 							<span
 								class="px-1.5 py-0.5 rounded-[4px] bg-amber-500 text-slate-950 text-[10px] font-black leading-none"
@@ -969,8 +970,9 @@
 				{@const roomFogEnabled = roomInfo.config?.fogOfWar !== false}
 				{@const roomGold =
 					typeof roomInfo.config?.startGold === 'number' ? roomInfo.config.startGold : 500}
-				{@const roomModeName =
-					GAME_MODES[roomInfo.config?.modeId]?.nameUk || roomInfo.config?.modeId}
+				{@const roomModeName = GAME_MODES[roomInfo.config?.modeId]
+					? localName(GAME_MODES[roomInfo.config?.modeId])
+					: roomInfo.config?.modeId}
 				{@const coinModeVal = roomInfo.config?.coinMode ?? 'normal'}
 				<div
 					class="mb-3.5 p-2 rounded-[10px] bg-[#0b0f18]/90 border border-[#3b3226] flex flex-wrap items-center justify-between gap-2"
@@ -986,13 +988,13 @@
 							class="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[#161c2a] border border-emerald-500/30 text-emerald-300 font-semibold"
 						>
 							<UiIcon name="trophy" class="w-3 h-3 text-emerald-400" />
-							До {roomInfo.config?.targetWins ?? 2}
+							{t('play.value.toWins', { n: roomInfo.config?.targetWins ?? 2 })}
 						</span>
 						<span
 							class="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[#161c2a] border border-slate-700 text-amber-200 font-mono font-semibold"
 						>
 							<UiIcon name="coins" class="w-3 h-3 text-amber-400" />
-							{roomGold >= 90000 ? '∞ Золото' : `${roomGold}g`}
+							{roomGold >= 90000 ? t('online.hud.goldUnlimited') : `${roomGold}g`}
 						</span>
 						<span
 							data-testid="lobby-fog-status"
@@ -1023,13 +1025,13 @@
 							<span
 								class="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[#161c2a] border border-slate-700 text-slate-400"
 							>
-								Монети: Вимк.
+								{t('online.hud.coinsOff')}
 							</span>
 						{:else if coinModeVal === 'crazy'}
 							<span
 								class="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-purple-950/50 border border-purple-500/40 text-purple-200 font-semibold"
 							>
-								Монети: Божевільні
+								{t('online.hud.coinsCrazy')}
 							</span>
 						{/if}
 						{#if bannedRacesList.length > 0}
@@ -1037,7 +1039,7 @@
 								class="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-rose-950/60 border border-rose-500/45 text-rose-300 font-bold"
 							>
 								<UiIcon name="ban" class="w-3 h-3" />
-								Бан: {bannedRacesList.length}
+								{t('online.hud.bansCount', { n: bannedRacesList.length })}
 							</span>
 						{/if}
 					</div>
@@ -1135,7 +1137,7 @@
 											}}
 											data-testid="lobby-human-color-btn-{slotKey}"
 											title={humanColorDef
-												? `${humanColorDef.nameUk}${
+												? `${localName(humanColorDef)}${
 														humanContention && humanContention.totalClaimants > 1
 															? ` (${humanContention.probabilityPct}%)`
 															: ''
@@ -1180,7 +1182,7 @@
 												{occupant.name}
 											</button>
 											{#if occupant.uid === roomInfo?.hostUid}
-												<span title="Господар кімнати" class="shrink-0 text-amber-400">
+												<span title={t('online.hud.hostTitle')} class="shrink-0 text-amber-400">
 													<UiIcon name="crown" class="w-3.5 h-3.5" />
 												</span>
 											{/if}
@@ -1210,7 +1212,7 @@
 											}}
 											data-testid="lobby-bot-color-btn-{slotKey}"
 											title={botExplicitColorDef
-												? botExplicitColorDef.nameUk
+												? localName(botExplicitColorDef)
 												: t('online.hud.randomColor')}
 											class="h-7 px-1.5 rounded-[6px] border flex items-center justify-center shrink-0 transition {isEffectiveHost
 												? 'border-[#8c7456]/60 hover:border-amber-300 cursor-pointer bg-[#0a0e17]'
@@ -1244,7 +1246,7 @@
 											{idx}
 										</span>
 										<span class="text-slate-400 font-medium truncate">
-											{isEffectiveHost ? 'Вільне місце' : t('online.hud.slotOpen')}
+											{isEffectiveHost ? t('online.hud.slotFree') : t('online.hud.slotOpen')}
 										</span>
 									{:else}
 										<span
@@ -1253,7 +1255,9 @@
 											<UiIcon name="lock" class="w-3 h-3" />
 										</span>
 										<span class="text-slate-500 font-medium truncate">
-											{isEffectiveHost ? `Слот #${idx}` : t('online.hud.slotClosed')}
+											{isEffectiveHost
+												? t('online.hud.slotNumber', { n: idx })
+												: t('online.hud.slotClosed')}
 										</span>
 									{/if}
 								</div>
@@ -1262,7 +1266,7 @@
 									{#if occupant}
 										{#if occupant.uid === localUid && !roomInfo?.config?.allRandom}
 											<GameSelect
-												ariaLabel="Раса"
+												ariaLabel={t('online.hud.race')}
 												testId="lobby-race-select-{slotKey}"
 												value={occupant.race ?? 'in_game'}
 												onchange={(val) => handleChangeRace(val)}
@@ -1272,7 +1276,7 @@
 													{ value: 'random', label: t('online.hud.randomRaceBonus') },
 													...availablePlayableRaces.map((r) => ({
 														value: r,
-														label: formatRaceName(r)
+														label: localizeRaceName(formatRaceName(r), getLocale())
 													}))
 												]}
 											/>
@@ -1285,7 +1289,7 @@
 													? t('online.hud.raceInGame')
 													: occRace === 'random'
 														? t('online.hud.randomRaceBonus')
-														: formatRaceName(occRace)}
+														: localizeRaceName(formatRaceName(occRace), getLocale())}
 											</span>
 										{/if}
 										{#if isEffectiveHost && occupant.uid !== localUid}
@@ -1293,7 +1297,7 @@
 												type="button"
 												onclick={() => handleHostSwapPlayerTeam(occupant)}
 												class="p-1.5 rounded-[6px] bg-[#0b0f18] hover:bg-slate-800 border border-slate-700 hover:border-sky-400/60 text-sky-300 cursor-pointer transition"
-												title="Змінити команду"
+												title={t('online.hud.swapTeam')}
 											>
 												<UiIcon name="swap" class="w-3.5 h-3.5" />
 											</button>
@@ -1310,7 +1314,7 @@
 									{:else}
 										{#if slotCfg.kind === 'bot' && isEffectiveHost && !roomInfo?.config?.allRandom}
 											<GameSelect
-												ariaLabel="Раса бота"
+												ariaLabel={t('online.hud.botRace')}
 												value={slotCfg.race ?? 'random'}
 												onchange={(val) =>
 													handleHostSetSlot(slotKey, 'bot', slotCfg.botDifficulty ?? 15, val)}
@@ -1319,7 +1323,7 @@
 													{ value: 'random', label: t('online.hud.randomRaceBonus') },
 													...availablePlayableRaces.map((r) => ({
 														value: r,
-														label: formatRaceName(r)
+														label: localizeRaceName(formatRaceName(r), getLocale())
 													}))
 												]}
 											/>
@@ -1336,7 +1340,7 @@
 										{/if}
 										{#if isEffectiveHost}
 											<GameSelect
-												ariaLabel="Стан слота"
+												ariaLabel={t('online.hud.slotState')}
 												testId="lobby-slot-select-{slotKey}"
 												value={slotModeVal}
 												align="right"

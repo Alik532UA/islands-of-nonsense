@@ -11,8 +11,8 @@ import {
 	type AccountState,
 	type Profile
 } from '$lib/net/account';
-import { deleteAccount as eraseAndDeleteAccount, ERASE_FAILED } from '$lib/net/erase';
-import { t } from '$lib/i18n';
+import { accountErrorText } from '$lib/net/accountError';
+import { deleteAccount as eraseAndDeleteAccount } from '$lib/net/erase';
 import { readPlay, mergePlay, writePlay, EMPTY_PLAY, type PlayData } from '$lib/net/play';
 import {
 	leadersByUids,
@@ -92,7 +92,7 @@ export class AccountController {
 			await rewardsStore.syncWithCloud();
 		} catch (err) {
 			logService.warn('account', 'Account controller load failed', { err: String(err) });
-			this.error = String(err);
+			this.error = accountErrorText(err);
 		} finally {
 			this.busy = false;
 		}
@@ -143,7 +143,7 @@ export class AccountController {
 			void flushProgress();
 			return true;
 		} catch (err) {
-			this.error = (err as Error).message;
+			this.error = accountErrorText(err);
 			return false;
 		} finally {
 			this.busy = false;
@@ -158,7 +158,7 @@ export class AccountController {
 			await this.load();
 			return true;
 		} catch (err) {
-			this.error = (err as Error).message;
+			this.error = accountErrorText(err);
 			return false;
 		} finally {
 			this.busy = false;
@@ -173,7 +173,7 @@ export class AccountController {
 			await this.load();
 			return true;
 		} catch (err) {
-			this.error = (err as Error).message;
+			this.error = accountErrorText(err);
 			return false;
 		} finally {
 			this.busy = false;
@@ -198,7 +198,7 @@ export class AccountController {
 			await this.load();
 			return true;
 		} catch (err) {
-			this.error = (err as Error).message;
+			this.error = accountErrorText(err);
 			return false;
 		} finally {
 			this.busy = false;
@@ -212,7 +212,7 @@ export class AccountController {
 			await authChangePassword(currentPassword, nextPassword);
 			return true;
 		} catch (err) {
-			this.error = (err as Error).message;
+			this.error = accountErrorText(err);
 			return false;
 		} finally {
 			this.busy = false;
@@ -226,7 +226,7 @@ export class AccountController {
 			await authResetPassword(email);
 			return true;
 		} catch (err) {
-			this.error = (err as Error).message;
+			this.error = accountErrorText(err);
 			return false;
 		} finally {
 			this.busy = false;
@@ -244,8 +244,7 @@ export class AccountController {
 			await this.load();
 			return true;
 		} catch (err) {
-			const reason = (err as Error).message;
-			this.error = reason === ERASE_FAILED ? t('account.auth.eraseFailed') : reason;
+			this.error = accountErrorText(err);
 			return false;
 		} finally {
 			this.busy = false;
@@ -269,7 +268,7 @@ export class AccountController {
 			}
 			return ok;
 		} catch (err) {
-			this.error = (err as Error).message;
+			this.error = accountErrorText(err);
 			return false;
 		} finally {
 			this.busy = false;

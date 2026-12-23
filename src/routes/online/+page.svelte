@@ -4,6 +4,8 @@
 	import { resolve } from '$app/paths';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	import { t } from '$lib/i18n';
+	import { logService } from '$lib/services/logService.svelte';
+	import { probeNetProblem } from '$lib/utils/netProblem';
 	import { settings } from '$lib/services/settings.svelte';
 	import { PlayerIdentity } from '$lib/controllers/playerIdentity.svelte';
 	import { connect, serverTime } from '$lib/net/firebase';
@@ -266,6 +268,13 @@
 		};
 	});
 
+	/** A known network problem says what to do; anything else names the action that failed. */
+	async function failText(err: unknown, fallbackKey: string): Promise<string> {
+		logService.warn('network', fallbackKey, { reason: String(err) });
+		const problem = await probeNetProblem(err);
+		return problem.kind === 'code' ? t(fallbackKey) : problem.message;
+	}
+
 	async function handleQuickSearch(nextFormat: SeekFormat = searchFormat) {
 		void requestNotifyPermission();
 		searchFormat = nextFormat;
@@ -305,8 +314,7 @@
 			);
 		} catch (err) {
 			if (!controller.signal.aborted) {
-				errorMessage =
-					err instanceof Error ? err.message : 'Не вдалося підключитися до пошуку матчів';
+				errorMessage = await failText(err, 'online.error.search');
 				openWindow = 'hub';
 			}
 		} finally {
@@ -408,7 +416,7 @@
 			const targetPath = isLtd ? resolve('/play/legion') : resolve('/play/battle');
 			await goto(`${targetPath}?room=${encodeURIComponent(code)}&host=1`);
 		} catch (err) {
-			errorMessage = err instanceof Error ? err.message : 'Не вдалося створити кімнату';
+			errorMessage = await failText(err, 'online.error.create');
 		} finally {
 			busy = false;
 		}
@@ -421,7 +429,7 @@
 			const normalizedCode = code.trim().toUpperCase();
 			const info = await liveNet.peekRoom(normalizedCode);
 			if (!info) {
-				errorMessage = `Кімнату ${normalizedCode} не знайдено або вона вже закрита`;
+				errorMessage = t('online.error.notFound', { code: normalizedCode });
 				return;
 			}
 			const members = (await liveNet.peekMembers(normalizedCode)) ?? [];
@@ -444,7 +452,7 @@
 			}
 
 			if (!existingSelf && playerMembers.length >= maxPlayers && info.status !== 'playing') {
-				errorMessage = `Кімната ${normalizedCode} вже заповнена`;
+				errorMessage = t('online.error.full', { code: normalizedCode });
 				return;
 			}
 			const entryName = player.forEntry(settings.locale);
@@ -469,7 +477,7 @@
 				info.config?.modeId === 'legionTd' ? resolve('/play/legion') : resolve('/play/battle');
 			await goto(`${targetPath}?room=${encodeURIComponent(normalizedCode)}`);
 		} catch (err) {
-			errorMessage = err instanceof Error ? err.message : 'Не вдалося увійти в кімнату';
+			errorMessage = await failText(err, 'online.error.join');
 		} finally {
 			busy = false;
 		}
@@ -517,7 +525,7 @@
 				info.config?.modeId === 'legionTd' ? resolve('/play/legion') : resolve('/play/battle');
 			await goto(`${targetPath}?room=${encodeURIComponent(normalizedCode)}`);
 		} catch (err) {
-			errorMessage = err instanceof Error ? err.message : 'Не вдалося підключитися спостерігачем';
+			errorMessage = await failText(err, 'online.error.spectate');
 		} finally {
 			busy = false;
 		}

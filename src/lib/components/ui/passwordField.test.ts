@@ -11,7 +11,7 @@ describe('PasswordField (FORM-INPUTS.md & AUTH-FORM.md)', () => {
 	it('містить індикацію та відстеження CapsLock (getModifierState)', () => {
 		expect(componentSource).toContain("event.getModifierState('CapsLock')");
 		expect(componentSource).toContain('showCapsWarning');
-		expect(componentSource).toContain('CapsLock увімкнено');
+		expect(componentSource).toContain("t('ui.capsLock')");
 	});
 
 	it('містить кнопку показу/приховування пароля з іконками Eye/EyeOff', () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { toast, type ToastItem } from '$lib/controllers/toast.svelte';
 	import UiIcon, { type UiIconName } from '$lib/components/ui/UiIcon.svelte';
 
@@ -100,7 +101,7 @@
 				<button
 					type="button"
 					class="text-slate-400 hover:text-slate-100 p-1 -mr-1 -mt-1 rounded-lg transition cursor-pointer"
-					aria-label="Закрити сповіщення"
+					aria-label={t('ui.closeToast')}
 					onclick={() => toast.dismiss(item.id)}
 				>
 					<UiIcon name="x" class="w-4 h-4" />

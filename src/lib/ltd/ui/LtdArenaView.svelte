@@ -2,7 +2,7 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { t } from '$lib/i18n';
+	import { localName, t } from '$lib/i18n';
 	import { settings } from '$lib/services/settings.svelte';
 	import { logService } from '$lib/services/logService.svelte';
 	import { sound } from '$lib/services/audio';
@@ -58,7 +58,7 @@
 			slots.push({
 				slot: slotNum,
 				team: 'west',
-				name: i === 0 ? 'Гравець' : `Союзник ${i}`,
+				name: i === 0 ? t('online.defaultPlayerName') : t('ltd.allyName', { n: i }),
 				isBot: i > 0,
 				botDifficulty
 			});
@@ -68,7 +68,7 @@
 			slots.push({
 				slot: slotNum,
 				team: 'east',
-				name: `Бот ${i + 1}`,
+				name: t('ltd.botName', { n: i + 1 }),
 				isBot: true,
 				botDifficulty
 			});
@@ -960,11 +960,12 @@
 				</h2>
 				<div class="space-y-1.5 text-xs">
 					{#each allPlayersView as pl (pl.slot)}
+						{@const builder = LTD_BUILDERS_MAP.get(pl.builderId)}
 						<div
 							class="flex items-center justify-between rounded-lg bg-[#141923] border border-[#3b3226] px-3 py-2"
 						>
 							<span class="font-bold" style="color: {pl.color.lightHex}">
-								{pl.name} ({LTD_BUILDERS_MAP.get(pl.builderId)?.nameUk ?? pl.builderId})
+								{pl.name} ({builder ? localName(builder) : pl.builderId})
 							</span>
 							<span class="text-amber-300">
 								Wins: {pl.eventWins} · {pl.assignedTitles.slice(-1)[0] ?? ''}

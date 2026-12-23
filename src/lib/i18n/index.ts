@@ -37,6 +37,15 @@ export function getLocale(): Locale {
 	return reactiveLocaleGetter ? reactiveLocaleGetter() : currentLocale;
 }
 
+/** For content that carries both languages itself instead of a dictionary key. */
+export function localized(uk: string, en: string): string {
+	return getLocale() === 'en' ? en : uk;
+}
+
+export function localName(item: { nameUk: string; nameEn: string }): string {
+	return localized(item.nameUk, item.nameEn);
+}
+
 export function t(
 	key: string,
 	paramsOrLocale?: Record<string, string | number> | Locale,

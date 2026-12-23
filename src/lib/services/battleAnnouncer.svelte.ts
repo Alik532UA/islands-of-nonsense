@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n';
 /**
  * Battle Announcer Service for A11y & Screen Readers
  * Provides reactive polite and assertive ARIA live announcements for RTS match events.
@@ -59,8 +60,9 @@ class BattleAnnouncer {
 			const ownRatio = ownCastle.hp / Math.max(1, ownCastle.maxHp);
 			if (ownRatio <= 0.25 && ownRatio > 0 && !this.lastCastleLowWest) {
 				this.lastCastleLowWest = true;
-				const castleLabel = ownTeam === 'west' ? 'Західний замок' : 'Східний замок';
-				this.announce(`Увага: ${castleLabel} у критичному стані! Здоров'я менше 25%!`, 'assertive');
+				const castleLabel =
+					ownTeam === 'west' ? t('announce.westCastle') : t('announce.eastCastle');
+				this.announce(t('announce.castleLow', { castle: castleLabel }), 'assertive');
 			} else if (ownRatio > 0.35) {
 				this.lastCastleLowWest = false;
 			}
@@ -72,7 +74,7 @@ class BattleAnnouncer {
 			const enemyRatio = enemyCastle.hp / Math.max(1, enemyCastle.maxHp);
 			if (enemyRatio <= 0.25 && enemyRatio > 0 && !this.lastCastleLowEast) {
 				this.lastCastleLowEast = true;
-				this.announce("Ворожий замок майже знищено! Здоров'я менше 25%!", 'polite');
+				this.announce(t('announce.enemyLow'), 'polite');
 			} else if (enemyRatio > 0.35) {
 				this.lastCastleLowEast = false;
 			}
@@ -82,7 +84,7 @@ class BattleAnnouncer {
 		const hasBoss = Boolean(sim.activeBossInstanceId);
 		if (hasBoss && !this.lastBossState) {
 			this.lastBossState = true;
-			this.announce('Увага: Могутній бос зʼявився на арені!', 'assertive');
+			this.announce(t('announce.boss'), 'assertive');
 		} else if (!hasBoss) {
 			this.lastBossState = false;
 		}
@@ -91,20 +93,20 @@ class BattleAnnouncer {
 		if (sim.dayNightPhase && sim.dayNightPhase !== this.lastPhase) {
 			if (this.lastPhase) {
 				const phaseNames: Record<string, string> = {
-					day: 'Настав день',
-					dusk: 'Настали сутінки',
-					night: 'Настала ніч',
-					dawn: 'Настав світанок'
+					day: 'announce.day',
+					dusk: 'announce.dusk',
+					night: 'announce.night',
+					dawn: 'announce.dawn'
 				};
 				const name = phaseNames[sim.dayNightPhase];
-				if (name) this.announce(name, 'polite');
+				if (name) this.announce(t(name), 'polite');
 			}
 			this.lastPhase = sim.dayNightPhase;
 		}
 
 		// Round change
 		if (sim.round !== undefined && sim.round !== this.lastRound) {
-			this.announce(`Розпочався раунд ${sim.round}`, 'polite');
+			this.announce(t('announce.round', { n: sim.round }), 'polite');
 			this.lastRound = sim.round;
 		}
 	}

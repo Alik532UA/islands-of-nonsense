@@ -396,15 +396,16 @@
 	}
 
 	function getUnitRoleBadge(unit: UnitDefinition): string {
-		if (unit.flying) return 'Повітря';
-		if (unit.attack_type === 'siege') return 'Облога';
+		if (unit.flying) return t('radial.air');
+		if (unit.attack_type === 'siege') return t('radial.siege');
 		const hasSpell = unit.abilities?.some(
 			(a) => a.type === 'heal' || a.type === 'slow' || a.type === 'frost'
 		);
-		if (unit.attack_type === 'magic' || hasSpell) return 'Магія';
-		if (unit.attack_type === 'pierce' || (unit.range ?? 0) > 200) return 'Дальній';
-		if (unit.armor_type === 'fort' || unit.armor_type === 'large' || unit.hp >= 800) return 'Танк';
-		return 'Ближній';
+		if (unit.attack_type === 'magic' || hasSpell) return t('radial.magic');
+		if (unit.attack_type === 'pierce' || (unit.range ?? 0) > 200) return t('radial.ranged');
+		if (unit.armor_type === 'fort' || unit.armor_type === 'large' || unit.hp >= 800)
+			return t('radial.tank');
+		return t('radial.melee');
 	}
 
 	let hoveredIndex = $derived(
@@ -435,7 +436,7 @@
 	<div
 		class="lg-hud-backdrop fixed inset-0 z-40 flex flex-col items-center justify-center select-none animate-in fade-in duration-150 p-3 gap-3"
 		role="dialog"
-		aria-label="Радіальне меню дій"
+		aria-label={t('radial.aria')}
 		tabindex="-1"
 		onclick={(e) => {
 			if (e.target === e.currentTarget) onClose();
@@ -546,7 +547,7 @@
 				class="absolute -translate-x-1/2 -translate-y-1/2 z-10 w-44 h-44 rounded-full bg-[radial-gradient(circle_at_top,#25304a_0%,#131826_65%,#090c14_100%)] border-2 {hoveredItem
 					? 'border-amber-400 shadow-[0_0_38px_rgba(245,158,11,0.42),inset_0_1px_0_rgba(255,235,180,0.3)]'
 					: 'border-[#b5935b] shadow-[0_0_35px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,235,180,0.22)]'} flex flex-col items-center justify-center gap-1 p-3 cursor-pointer hover:border-amber-300 active:scale-95 transition-all text-amber-200"
-				title="Закрити (Esc)"
+				title={t('match.closeEsc')}
 				data-testid="radial-menu-center-hub"
 			>
 				<span class="absolute inset-2 rounded-full border border-[#8c7456]/35 pointer-events-none"
@@ -608,11 +609,11 @@
 					</div>
 					<span class="text-[13px] font-black uppercase tracking-wider text-amber-300 mt-0.5">
 						{#if category === 'army'}
-							Війська
+							{t('radial.army')}
 						{:else if category === 'special'}
-							Споруди
+							{t('radial.buildings')}
 						{:else}
-							Дії
+							{t('radial.actions')}
 						{/if}
 					</span>
 					<span class="text-[10.5px] font-semibold text-slate-300 truncate max-w-[126px]">
@@ -750,7 +751,7 @@
 										{item.unitDef.damage_base ?? 15}
 									</span>
 								{:else if item.lacksFood}
-									<span class="text-[9px] text-rose-400 font-sans">Ліміт</span>
+									<span class="text-[9px] text-rose-400 font-sans">{t('radial.limit')}</span>
 								{/if}
 							</div>
 						{:else}
@@ -808,19 +809,21 @@
 					</div>
 				{:else if hoveredItem.buildingDef?.specialType === 'tower'}
 					<div class="pt-1.5 text-[11.5px] text-cyan-300 font-medium">
-						Оборонна вежа · Атака: {hoveredItem.buildingDef.damage_base ?? 50} · Дист.:
-						{hoveredItem.buildingDef.range ?? 500}px
+						{t('radial.tower', {
+							damage: hoveredItem.buildingDef.damage_base ?? 50,
+							range: hoveredItem.buildingDef.range ?? 500
+						})}
 					</div>
 				{:else if hoveredItem.buildingDef}
 					<p class="pt-1.5 text-[11.5px] text-slate-300">
-						Тактична споруда бази · Вартість: {hoveredItem.subtitle}
+						{t('radial.building', { cost: hoveredItem.subtitle })}
 					</p>
 				{:else if hoveredItem.description}
 					<p class="pt-1.5 text-[11.5px] text-slate-300">{hoveredItem.description}</p>
 				{/if}
 			{:else}
 				<div class="flex items-center justify-between gap-3 text-[11.5px] text-slate-400">
-					<span>Наведіть на слот, щоб побачити юніта та його бойові характеристики</span>
+					<span>{t('radial.hint')}</span>
 					<span class="font-mono text-amber-300/90 shrink-0">[1–{items.length}] · [Esc]</span>
 				</div>
 			{/if}

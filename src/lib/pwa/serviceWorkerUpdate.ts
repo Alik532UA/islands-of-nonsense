@@ -12,9 +12,7 @@ function confirmReloadIfInBattle(): boolean {
 		window.location &&
 		window.location.pathname.includes('/play/battle')
 	) {
-		const confirmMsg =
-			t('pwa.reloadConfirmBattle') ||
-			'Ви перебуваєте в бою. Перезавантаження завершить поточний матч. Продовжити?';
+		const confirmMsg = t('pwa.reloadConfirmBattle');
 		return window.confirm(confirmMsg);
 	}
 	return true;
@@ -87,10 +85,10 @@ export function initServiceWorkerUpdate(): () => void {
 		}
 		prompted = true;
 
-		toast.info(t('pwa.updateAvailable') || 'Доступна нова версія гри', {
+		toast.info(t('pwa.updateAvailable'), {
 			duration: 0,
 			action: {
-				label: t('pwa.updateAction') || 'Оновити',
+				label: t('pwa.updateAction'),
 				run: () => {
 					if (!confirmReloadIfInBattle()) return;
 					userRequestedUpdate = true;

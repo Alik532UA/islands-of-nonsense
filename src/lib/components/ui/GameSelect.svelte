@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import UiIcon from './UiIcon.svelte';
 
 	export interface GameSelectOption {
@@ -144,7 +145,7 @@
 				type="button"
 				class="fixed inset-0 z-[9998] cursor-default bg-transparent"
 				onclick={() => (isOpen = false)}
-				aria-label="Закрити список"
+				aria-label={t('ui.closeList')}
 				tabindex="-1"
 			></button>
 			<div

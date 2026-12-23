@@ -1,7 +1,7 @@
 <script lang="ts">
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	import { ALL_PLAYER_COLORS } from '$lib/engine/types';
-	import { t } from '$lib/i18n';
+	import { localName, t } from '$lib/i18n';
 	import { focusTrap } from '$lib/utils/focusTrap';
 	import type { Member, RoomSlotKey, RoomSlotSetting } from '$lib/net/roomTypes';
 
@@ -105,8 +105,8 @@
 						onclick={() => onPickColor(c.id)}
 						data-testid="palette-color-{c.id}"
 						title={disabledForBot
-							? `${c.nameUk} (${t('online.hud.colorTakenByPlayer')})`
-							: `${c.nameUk}${humanContenders > 0 && !isBotTarget ? ` (претендентів: ${humanContenders})` : ''}`}
+							? `${localName(c)} (${t('online.hud.colorTakenByPlayer')})`
+							: `${localName(c)}${humanContenders > 0 && !isBotTarget ? ` (${t('online.hud.contenders', { n: humanContenders })})` : ''}`}
 						class="relative w-9 h-9 rounded-[6px] border-2 flex items-center justify-center transition {disabledForBot
 							? 'opacity-20 cursor-not-allowed border-slate-700'
 							: isSelected

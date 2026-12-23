@@ -13,7 +13,7 @@ import {
 import { currentUserInfo } from '$lib/net/account';
 import { storage } from './storage';
 import { toast } from '$lib/controllers/toast.svelte';
-import { t } from '$lib/i18n';
+import { localized, t } from '$lib/i18n';
 
 export const REWARDS_STORAGE_KEY = 'rewards_data';
 export const REWARDS_UNSEEN_KEY = 'rewards_unseen';
@@ -222,7 +222,8 @@ class RewardsStore {
 			this.unseenCount += summary.newlyUnlocked.length;
 			storage.set(REWARDS_UNSEEN_KEY, String(this.unseenCount));
 			for (const ach of summary.newlyUnlocked.slice(0, 2)) {
-				toast.success(`${t('account.rewards.unlockedToast')}: ${ach.titleUk} (+${ach.xp} XP)`);
+				const title = localized(ach.titleUk, ach.titleEn);
+				toast.success(`${t('account.rewards.unlockedToast')}: ${title} (+${ach.xp} XP)`);
 			}
 		}
 		if (summary.leveledUpTo) {

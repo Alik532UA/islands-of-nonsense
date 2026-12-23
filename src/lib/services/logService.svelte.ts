@@ -1,4 +1,5 @@
 // src/lib/services/logService.svelte.ts
+import { t } from '$lib/i18n';
 import { browser, dev } from '$app/env';
 import { redact } from './redact';
 import { sessionStore } from './storage';
@@ -655,7 +656,7 @@ class LogService {
 		if (unitId) {
 			const u = sim.units.find((x) => x.instanceId === unitId);
 			if (u) {
-				return { report: this.getUnitReport(u, sim), title: `юніта ${u.name}` };
+				return { report: this.getUnitReport(u, sim), title: t('entityLog.unit', { name: u.name }) };
 			}
 		}
 
@@ -666,7 +667,10 @@ class LogService {
 		if (bldId) {
 			const b = sim.buildings.find((x) => x.instanceId === bldId);
 			if (b) {
-				return { report: this.getBuildingReport(b, sim), title: `будівлі ${b.name}` };
+				return {
+					report: this.getBuildingReport(b, sim),
+					title: t('entityLog.building', { name: b.name })
+				};
 			}
 		}
 
@@ -674,8 +678,12 @@ class LogService {
 		if (selectedEntity?.type === 'castle') {
 			const c = sim.castles[selectedEntity.team];
 			if (c) {
-				const teamName = selectedEntity.team === 'west' ? 'Захід' : 'Схід';
-				return { report: this.getCastleReport(c, sim), title: `замку (${teamName})` };
+				const teamName =
+					selectedEntity.team === 'west' ? t('online.hud.teamWest') : t('online.hud.teamEast');
+				return {
+					report: this.getCastleReport(c, sim),
+					title: t('entityLog.castle', { team: teamName })
+				};
 			}
 		}
 
@@ -685,7 +693,7 @@ class LogService {
 			if (units.length > 0) {
 				return {
 					report: this.getGroupReport(units),
-					title: `групи (${units.length} юнітів)`
+					title: t('entityLog.group', { n: units.length })
 				};
 			}
 		}
@@ -702,8 +710,8 @@ class LogService {
 				const team: MatchTeam = targetPlayer.team ?? 'west';
 				const title =
 					selectedEntity.playerSlot != null && targetPlayer.slot != null
-						? `робітника (Слот ${targetPlayer.slot})`
-						: 'робітника';
+						? t('entityLog.workerSlot', { n: targetPlayer.slot })
+						: t('entityLog.worker');
 				return {
 					report: this.getWorkerReport(w, team, sim),
 					title

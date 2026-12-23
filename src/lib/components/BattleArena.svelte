@@ -14,6 +14,7 @@
 	import { submitDailyResult } from '$lib/net/dailyChallenge';
 	import { consumePendingReplay, saveMatchReplay } from '$lib/services/replayStore.svelte';
 	import { t } from '$lib/i18n';
+	import { isDesyncNotice } from '$lib/utils/desyncNotice';
 	import type { PlayerState, Building, Unit } from '$lib/engine/types';
 	import { BotAI } from '$lib/engine/botAI';
 	import { ArenaRenderer, type SelectedEntity } from '$lib/renderer/ArenaRenderer';
@@ -878,7 +879,7 @@
 					perfMonitor.attachSim(sim);
 					bindArenaAudioBridge(sim);
 					renderer?.setSimulation(sim);
-					if (networkNotice?.includes('розсинхронізація')) {
+					if (isDesyncNotice(networkNotice)) {
 						networkNotice = null;
 					}
 					uiTick = sim.stateVersion;

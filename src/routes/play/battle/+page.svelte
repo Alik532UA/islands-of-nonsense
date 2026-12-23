@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import { onMount } from 'svelte';
 	import BattleArena from '$lib/components/BattleArena.svelte';
 	import OnlineRoomHUD from '$lib/components/online/OnlineRoomHUD.svelte';
@@ -17,7 +18,7 @@
 </script>
 
 <svelte:head>
-	<title>Castle Fight Web — Бій</title>
+	<title>Castle Fight Web — {t('play.battleTitle')}</title>
 </svelte:head>
 
 <BattleArena />

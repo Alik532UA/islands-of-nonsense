@@ -19,12 +19,8 @@
 		type="button"
 		class="header-btn font-bold text-xs uppercase tracking-wider"
 		onclick={toggleLang}
-		title={settings.locale === 'uk'
-			? 'UA — Змінити мову на англійську'
-			: 'EN — Switch language to Ukrainian'}
-		aria-label={settings.locale === 'uk'
-			? 'UA — Змінити мову на англійську'
-			: 'EN — Switch language to Ukrainian'}
+		title={t('ui.switchLang')}
+		aria-label={t('ui.switchLang')}
 		data-testid="header-lang-toggle"
 	>
 		{settings.locale === 'uk' ? 'UA' : 'EN'}
@@ -35,8 +31,8 @@
 		type="button"
 		class="header-btn"
 		onclick={() => settings.toggleMute()}
-		title={settings.isAudioActive ? t('sound') + ': Увімкнено' : t('sound') + ': Вимкнено'}
-		aria-label={settings.isAudioActive ? t('sound') + ': Увімкнено' : t('sound') + ': Вимкнено'}
+		title={`${t('sound')}: ${settings.isAudioActive ? t('play.value.enabled') : t('play.value.disabled')}`}
+		aria-label={`${t('sound')}: ${settings.isAudioActive ? t('play.value.enabled') : t('play.value.disabled')}`}
 		data-testid="header-sound-toggle"
 	>
 		{#if settings.isAudioActive}
@@ -51,8 +47,8 @@
 		type="button"
 		class="header-btn"
 		onclick={() => settings.openSettings()}
-		title={t('settings.btn') || 'Налаштування'}
-		aria-label={t('settings.btn') || 'Налаштування'}
+		title={t('settings.btn')}
+		aria-label={t('settings.btn')}
 		data-testid="header-settings-btn"
 	>
 		<UiIcon name="sliders" class="w-4 h-4 text-amber-300 hover:rotate-45 transition-transform" />
@@ -62,8 +58,8 @@
 	<a
 		href={resolve('/account')}
 		class="header-btn"
-		title={t('account.title') || 'Акаунт'}
-		aria-label={t('account.title') || 'Акаунт'}
+		title={t('account.title')}
+		aria-label={t('account.title')}
 		data-testid="header-account-link"
 	>
 		{#if playerAvatar.value}

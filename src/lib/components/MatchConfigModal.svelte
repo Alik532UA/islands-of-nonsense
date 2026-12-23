@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { SimulationConfig } from '../engine/simulation';
+	import { getLocale, localized, localName, t } from '$lib/i18n';
+	import { localizeRaceName } from '$lib/i18n/entityNames';
 	import { GAME_MODES } from '../engine/gameModes';
 	import { RACES_LIST, PLAYABLE_RACES } from '../engine/gameData';
 	import { storage } from '../services/storage';
@@ -202,6 +204,10 @@
 		}
 	});
 
+	function raceLabel(race: string): string {
+		return localizeRaceName(race, getLocale());
+	}
+
 	function buildConfig(): SimulationConfig {
 		const modeConfig = GAME_MODES[selectedMode] || GAME_MODES.standard;
 		const isAr = Boolean(modeConfig.allRandom || selectedMode === 'allRandom');
@@ -270,22 +276,22 @@
 			<div class="flex items-center justify-between pb-1.5 border-b border-slate-800">
 				<span class="font-bold text-xs text-amber-200 flex items-center gap-1.5">
 					<UiIcon name="shield" class="w-3.5 h-3.5 text-cyan-400" />
-					<span>Захід (Гравець)</span>
+					<span>{t('match.westPlayer')}</span>
 				</span>
 			</div>
 			<div class="text-[10px] text-cyan-300 font-bold font-mono truncate px-0.5">
 				{#if westRace === 'in_game'}
 					<span class="inline-flex items-center gap-1">
 						<UiIcon name="target" class="w-3 h-3 text-cyan-400" />
-						<span>Обрати в грі (15с)</span>
+						<span>{t('match.pickInGame')}</span>
 					</span>
 				{:else if westRace === 'random'}
 					<span class="inline-flex items-center gap-1">
 						<UiIcon name="dices" class="w-3 h-3 text-purple-400" />
-						<span>Випадкова (+30%)</span>
+						<span>{t('online.hud.randomRaceBonus')}</span>
 					</span>
 				{:else}
-					{westRace}
+					{raceLabel(westRace)}
 				{/if}
 			</div>
 
@@ -302,7 +308,7 @@
 				>
 					<span class="text-[11px] font-bold truncate flex items-center gap-1">
 						<UiIcon name="target" class="w-3.5 h-3.5 text-cyan-400 shrink-0" />
-						<span>В грі (15с)</span>
+						<span>{t('match.inGame')}</span>
 					</span>
 					{#if westRace === 'in_game'}
 						<UiIcon name="check" class="w-3.5 h-3.5 text-cyan-400 shrink-0 ml-1" />
@@ -321,7 +327,7 @@
 				>
 					<span class="text-[11px] font-bold truncate flex items-center gap-1">
 						<UiIcon name="dices" class="w-3.5 h-3.5 text-purple-400 shrink-0" />
-						<span>Випадкова</span>
+						<span>{t('match.random')}</span>
 					</span>
 					{#if westRace === 'random'}
 						<UiIcon name="check" class="w-3.5 h-3.5 text-purple-400 shrink-0 ml-1" />
@@ -338,7 +344,7 @@
 							: 'bg-[#181d28] border-slate-800 hover:border-slate-700 text-slate-400'}"
 						data-testid="race-option-{r.race}"
 					>
-						<span class="text-[11px] truncate">{r.race}</span>
+						<span class="text-[11px] truncate">{raceLabel(r.race)}</span>
 						{#if westRace === r.race}
 							<UiIcon name="check" class="w-3.5 h-3.5 text-cyan-400 shrink-0 ml-1" />
 						{/if}
@@ -352,7 +358,7 @@
 			<!-- 1. Top Presets Bar (Full Width across Center) -->
 			<div class="bg-[#121622]/95 border border-slate-800 rounded-2xl p-3 shadow-md">
 				<div class="text-[11px] font-bold text-slate-400 mb-2 flex items-center justify-between">
-					<span>Шаблони конфігурації (Пресети):</span>
+					<span>{t('match.presets')}</span>
 					<span
 						class="text-[10px] font-mono flex items-center gap-1 {activePreset === 'custom'
 							? 'text-amber-400 font-bold'
@@ -360,10 +366,10 @@
 					>
 						{#if activePreset === 'custom'}
 							<UiIcon name="settings2" class="w-3 h-3 shrink-0" />
-							<span>Користувацькі правила</span>
+							<span>{t('match.customRules')}</span>
 						{:else}
 							<UiIcon name="check" class="w-3 h-3 shrink-0" />
-							<span>Стандартний пресет</span>
+							<span>{t('match.standardPreset')}</span>
 						{/if}
 					</span>
 				</div>
@@ -378,7 +384,7 @@
 						data-testid="preset-btn-classic"
 					>
 						<UiIcon name="bot" class="w-4 h-4 text-amber-400" />
-						<span>Бій проти компʼютера</span>
+						<span>{t('match.presetClassic')}</span>
 					</button>
 
 					<button
@@ -391,7 +397,7 @@
 						data-testid="preset-btn-sandbox"
 					>
 						<UiIcon name="sparkles" class="w-4 h-4 text-cyan-400" />
-						<span>Пісочниця</span>
+						<span>{t('match.presetSandbox')}</span>
 					</button>
 
 					<button
@@ -404,7 +410,7 @@
 						data-testid="preset-btn-botVsBot"
 					>
 						<UiIcon name="eye" class="w-4 h-4 text-emerald-400" />
-						<span>Битва компʼютерів</span>
+						<span>{t('match.presetBots')}</span>
 					</button>
 
 					<!-- Custom Preset: automatically active when params differ! -->
@@ -416,7 +422,7 @@
 						data-testid="preset-btn-custom"
 					>
 						<UiIcon name="sliders" class="w-4 h-4 text-purple-400" />
-						<span>Власний бій</span>
+						<span>{t('match.presetCustom')}</span>
 						{#if activePreset === 'custom'}
 							<span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse ml-0.5"></span>
 						{/if}
@@ -437,7 +443,7 @@
 						<div class="flex items-center justify-between">
 							<label class="text-xs font-bold text-slate-300 flex items-center gap-1">
 								<UiIcon name="bot" class="w-3.5 h-3.5 text-amber-400" />
-								<span>Складність бота:</span>
+								<span>{t('match.botDifficulty')}</span>
 							</label>
 							<span
 								class="text-[11px] font-mono font-bold px-2 py-0.5 rounded-full flex items-center gap-1 {botDifficulty ===
@@ -451,16 +457,16 @@
 							>
 								{#if botDifficulty === 0}
 									<UiIcon name="sprout" class="w-3 h-3 text-emerald-400 shrink-0" />
-									<span>0% (Легкий)</span>
+									<span>{t('match.easy', { n: 0 })}</span>
 								{:else if botDifficulty <= 20}
 									<UiIcon name="swords" class="w-3 h-3 text-amber-400 shrink-0" />
-									<span>{botDifficulty}% (Звичайний)</span>
+									<span>{t('match.normal', { n: botDifficulty })}</span>
 								{:else if botDifficulty <= 50}
 									<UiIcon name="shield" class="w-3 h-3 text-orange-400 shrink-0" />
-									<span>{botDifficulty}% (Складний)</span>
+									<span>{t('match.hard', { n: botDifficulty })}</span>
 								{:else}
 									<UiIcon name="flame" class="w-3 h-3 text-red-400 shrink-0" />
-									<span>{botDifficulty}% (Божевільний)</span>
+									<span>{t('match.insane', { n: botDifficulty })}</span>
 								{/if}
 							</span>
 						</div>
@@ -508,13 +514,13 @@
 						<div class="flex items-center justify-between">
 							<label class="text-xs font-bold text-slate-300 flex items-center gap-1">
 								<UiIcon name="coins" class="w-3.5 h-3.5 text-amber-400" />
-								<span>Стартове золото:</span>
+								<span>{t('match.startGold')}</span>
 							</label>
 							<span
 								class="text-[11px] font-mono font-bold text-amber-300 px-2 py-0.5 rounded-full bg-amber-950/70 border border-amber-500/40 flex items-center gap-1"
 							>
 								{#if startGold >= 90000}
-									<span>∞ Безкінечно</span>
+									<span>{t('match.goldInfinite')}</span>
 								{:else}
 									<UiIcon name="coins" class="w-3 h-3 text-amber-400 shrink-0" />
 									<span>{startGold}</span>
@@ -560,9 +566,9 @@
 									? 'bg-cyan-500/25 border-cyan-400 text-cyan-200 font-bold ring-1 ring-cyan-500/40 shadow-sm'
 									: 'bg-[#181d28] border-slate-800 text-cyan-400 hover:text-cyan-200 hover:border-slate-700'}"
 								data-testid="gold-btn-infinite"
-								title="Безкінечне золото для режиму Пісочниці"
+								title={t('match.goldInfiniteTip')}
 							>
-								<span>∞ Необм.</span>
+								<span>{t('match.goldShort')}</span>
 							</button>
 						</div>
 					</div>
@@ -577,7 +583,7 @@
 						onclick={handleApply}
 						class="w-full h-full min-h-[170px] md:min-h-[220px] rounded-2xl bg-gradient-to-b from-amber-500 via-amber-600 to-amber-700 hover:from-amber-400 hover:via-amber-500 hover:to-amber-600 active:scale-[0.98] text-slate-950 font-black transition-all duration-200 cursor-pointer shadow-[0_0_35px_rgba(245,158,11,0.4)] hover:shadow-[0_0_55px_rgba(245,158,11,0.7)] border-2 border-amber-300/80 flex flex-col items-center justify-center p-4 gap-3 group relative overflow-hidden select-none"
 						data-testid="config-modal-apply-btn"
-						title={onStartMatch ? 'Розпочати бій (Enter)' : 'Зберегти конфігурацію'}
+						title={onStartMatch ? t('match.startTip') : t('match.saveConfig')}
 					>
 						<!-- Ambient glow and shimmer -->
 						<div
@@ -602,18 +608,18 @@
 							<span
 								class="block text-base sm:text-xl font-black uppercase tracking-wider text-slate-950 drop-shadow-sm"
 							>
-								{onStartMatch ? 'Розпочати бій' : 'Зберегти'}
+								{onStartMatch ? t('match.start') : t('match.save')}
 							</span>
 							<span
 								class="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-900 bg-amber-400/50 px-2.5 py-0.5 rounded-full mt-1.5"
 							>
-								<span>{teamSizeWest} на {teamSizeEast}</span>
+								<span>{t('online.preset', { west: teamSizeWest, east: teamSizeEast })}</span>
 								<span>•</span>
-								<span>До {targetWins}</span>
+								<span>{t('play.value.toWins', { n: targetWins })}</span>
 								<span>•</span>
 								<span class="flex items-center gap-0.5">
 									{#if startGold >= 90000}
-										<span>∞ Золота</span>
+										<span>{t('match.goldInfiniteBadge')}</span>
 									{:else}
 										<UiIcon name="coins" class="w-3 h-3 text-slate-900 inline shrink-0" />
 										<span>{startGold}</span>
@@ -625,7 +631,7 @@
 						<div
 							class="relative text-[10px] text-slate-900/70 font-mono tracking-tight font-semibold"
 						>
-							Натисніть для запуску [Enter]
+							{t('match.pressEnter')}
 						</div>
 					</button>
 				</div>
@@ -640,10 +646,10 @@
 						<div class="space-y-1.5" data-testid="setup-team-size">
 							<label class="text-xs font-bold text-slate-300 flex items-center gap-1">
 								<UiIcon name="users" class="w-3.5 h-3.5 text-cyan-400" />
-								Формат гри ({teamSizeWest}v{teamSizeEast}):
+								{t('match.format', { west: teamSizeWest, east: teamSizeEast })}
 							</label>
 							<div class="grid grid-cols-5 gap-1">
-								{#each [{ val: 1, label: '1v1', sub: 'Соло' }, { val: 2, label: '2v2', sub: 'Дует' }, { val: 3, label: '3v3', sub: 'Тріо' }, { val: 5, label: '5v5', sub: 'Масова' }, { val: 7, label: '7v7', sub: 'Макс' }] as fmt (fmt.val)}
+								{#each [{ val: 1, label: '1v1', sub: t('match.solo') }, { val: 2, label: '2v2', sub: t('match.duo') }, { val: 3, label: '3v3', sub: t('match.trio') }, { val: 5, label: '5v5', sub: t('match.massive') }, { val: 7, label: '7v7', sub: t('match.max') }] as fmt (fmt.val)}
 									{@const activeFmt = teamSizeWest === fmt.val && teamSizeEast === fmt.val}
 									<button
 										type="button"
@@ -666,7 +672,7 @@
 								<div
 									class="flex items-center justify-between px-2 py-1 rounded-lg bg-[#181d28] border border-slate-700/80"
 								>
-									<span class="text-[10px] font-bold text-sky-300">Захід</span>
+									<span class="text-[10px] font-bold text-sky-300">{t('online.hud.teamWest')}</span>
 									<div class="flex items-center gap-1">
 										<button
 											type="button"
@@ -698,7 +704,9 @@
 								<div
 									class="flex items-center justify-between px-2 py-1 rounded-lg bg-[#181d28] border border-slate-700/80"
 								>
-									<span class="text-[10px] font-bold text-rose-300">Схід</span>
+									<span class="text-[10px] font-bold text-rose-300">
+										{t('online.hud.teamEast')}
+									</span>
 									<div class="flex items-center gap-1">
 										<button
 											type="button"
@@ -734,10 +742,10 @@
 						<div class="space-y-1.5" data-testid="setup-target-wins">
 							<label class="text-xs font-bold text-slate-300 flex items-center gap-1">
 								<UiIcon name="trophy" class="w-3.5 h-3.5 text-emerald-400" />
-								Перемог у матчі:
+								{t('match.winsTitle')}
 							</label>
 							<div class="grid grid-cols-3 gap-1.5">
-								{#each [{ val: 1, label: 'До 1', sub: 'Бліц' }, { val: 2, label: 'До 2', sub: 'Bo3' }, { val: 3, label: 'До 3', sub: 'Bo5' }] as wins}
+								{#each [{ val: 1, sub: t('match.blitz') }, { val: 2, sub: 'Bo3' }, { val: 3, sub: 'Bo5' }] as wins}
 									<button
 										type="button"
 										onclick={() => (targetWins = wins.val)}
@@ -747,7 +755,9 @@
 											: 'bg-[#181d28] border-slate-700/80 text-slate-400 hover:text-slate-200 hover:border-slate-600'}"
 										data-testid="targetwins-btn-{wins.val}"
 									>
-										<span class="text-[11px] font-bold">{wins.label}</span>
+										<span class="text-[11px] font-bold">
+											{t('play.value.toWins', { n: wins.val })}
+										</span>
 										<span class="text-[9px] text-slate-500">{wins.sub}</span>
 									</button>
 								{/each}
@@ -761,7 +771,7 @@
 						<div class="flex items-center justify-between">
 							<span class="text-[10px] font-bold text-slate-300 flex items-center gap-1">
 								<UiIcon name="eye" class="w-3 h-3 text-emerald-400" />
-								<span>Бій ботів (AI vs AI):</span>
+								<span>{t('match.botVsBot')}</span>
 							</span>
 							<div class="grid grid-cols-2 gap-1 w-28">
 								<button
@@ -772,7 +782,7 @@
 										? 'bg-emerald-600/30 border-emerald-500 text-emerald-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									Так
+									{t('match.yes')}
 								</button>
 								<button
 									type="button"
@@ -782,14 +792,14 @@
 										? 'bg-slate-600/30 border-slate-500 text-slate-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									Ні
+									{t('match.no')}
 								</button>
 							</div>
 						</div>
 
 						<!-- Fog of War -->
 						<div class="flex items-center justify-between">
-							<span class="text-[10px] font-bold text-slate-300">Туман війни:</span>
+							<span class="text-[10px] font-bold text-slate-300">{t('match.fog')}</span>
 							<div class="grid grid-cols-2 gap-1 w-28">
 								<button
 									type="button"
@@ -798,7 +808,7 @@
 										? 'bg-cyan-600/30 border-cyan-500 text-cyan-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									Вкл
+									{t('match.on')}
 								</button>
 								<button
 									type="button"
@@ -807,7 +817,7 @@
 										? 'bg-amber-600/30 border-amber-500 text-amber-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									Викл
+									{t('match.offShort')}
 								</button>
 							</div>
 						</div>
@@ -817,7 +827,7 @@
 							<div class="flex items-center justify-between">
 								<span class="text-[10px] font-bold text-slate-300 flex items-center gap-1">
 									<UiIcon name="coins" class="w-3.5 h-3.5 text-amber-400" />
-									<span>Монети:</span>
+									<span>{t('match.coins')}</span>
 								</span>
 								<button
 									type="button"
@@ -825,11 +835,11 @@
 									class="text-[10px] flex items-center gap-1 px-1.5 py-0.5 rounded border transition cursor-pointer {showCoinCustom
 										? 'bg-amber-500/20 border-amber-400 text-amber-300'
 										: 'bg-[#181d28] border-slate-800 text-slate-400 hover:text-slate-200'}"
-									title="Налаштування інтервалу та кількості монет"
+									title={t('match.coinsTip')}
 									data-testid="toggle-custom-coins-btn"
 								>
 									<UiIcon name="settings2" class="w-3 h-3" />
-									<span>{showCoinCustom ? 'Сховати' : 'Повзунки'}</span>
+									<span>{showCoinCustom ? t('match.hide') : t('match.sliders')}</span>
 								</button>
 							</div>
 
@@ -843,7 +853,7 @@
 										? 'bg-red-600/30 border-red-500 text-red-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									Ні
+									{t('match.no')}
 								</button>
 								<button
 									type="button"
@@ -855,7 +865,7 @@
 										? 'bg-amber-600/30 border-amber-500 text-amber-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									40с
+									{t('match.sec', { n: 40 })}
 								</button>
 								<button
 									type="button"
@@ -867,7 +877,7 @@
 										? 'bg-purple-600/30 border-purple-500 text-purple-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									5/20с
+									{t('match.coinsCrazy', { count: 5, sec: 20 })}
 								</button>
 							</div>
 
@@ -879,9 +889,9 @@
 									<!-- Interval Slider: 1s to 100s -->
 									<div class="space-y-1">
 										<div class="flex items-center justify-between text-[10px]">
-											<span class="text-slate-400">Частота появи:</span>
+											<span class="text-slate-400">{t('match.coinInterval')}</span>
 											<span class="font-mono font-bold text-amber-300">
-												{coinSpawnInterval} сек
+												{t('match.seconds', { n: coinSpawnInterval })}
 											</span>
 										</div>
 										<input
@@ -902,9 +912,9 @@
 									<!-- Count Slider: 0 to 15 coins -->
 									<div class="space-y-1">
 										<div class="flex items-center justify-between text-[10px]">
-											<span class="text-slate-400">Кількість монет:</span>
+											<span class="text-slate-400">{t('match.coinCount')}</span>
 											<span class="font-mono font-bold text-amber-300">
-												{coinCount} шт
+												{t('match.pieces', { n: coinCount })}
 											</span>
 										</div>
 										<input
@@ -932,11 +942,12 @@
 				<div class="flex items-center justify-between">
 					<label class="font-bold text-slate-300 flex items-center gap-1.5 text-xs">
 						<UiIcon name="swords" class="w-4 h-4 text-amber-400" />
-						<span>Режим гри:</span>
+						<span>{t('match.mode')}</span>
 					</label>
 					<span class="text-[10px] text-slate-400 font-mono">
-						Обрано: <strong class="text-amber-300">
-							{GAME_MODES[selectedMode]?.nameUk || selectedMode}
+						{t('match.selected')}
+						<strong class="text-amber-300">
+							{GAME_MODES[selectedMode] ? localName(GAME_MODES[selectedMode]) : selectedMode}
 						</strong>
 					</span>
 				</div>
@@ -953,9 +964,9 @@
 								: 'bg-[#181d28] border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200'}"
 							data-testid="mode-card-{mode.id}"
 						>
-							<div class="text-[11px] font-bold truncate">{mode.nameUk}</div>
+							<div class="text-[11px] font-bold truncate">{localName(mode)}</div>
 							<div class="text-[9px] text-slate-400 line-clamp-2 mt-1 leading-snug">
-								{mode.descriptionUk}
+								{localized(mode.descriptionUk, mode.descriptionEn)}
 							</div>
 						</button>
 					{/each}
@@ -970,17 +981,17 @@
 			<div class="flex items-center justify-between pb-1.5 border-b border-slate-800">
 				<span class="font-bold text-xs text-rose-200 flex items-center gap-1.5">
 					<UiIcon name="bot" class="w-3.5 h-3.5 text-rose-400" />
-					<span>Схід (Бот)</span>
+					<span>{t('match.eastBot')}</span>
 				</span>
 				{#if bannedRaces.length > 0}
 					<button
 						type="button"
 						onclick={() => (bannedRaces = [])}
 						class="text-[10px] text-red-400 hover:text-red-300 underline cursor-pointer font-bold"
-						title="Скинути всі бани рас"
+						title={t('match.resetBansTip')}
 						data-testid="reset-bans-btn"
 					>
-						Скинути ({bannedRaces.length})
+						{t('match.resetN', { n: bannedRaces.length })}
 					</button>
 				{/if}
 			</div>
@@ -989,15 +1000,15 @@
 				<span class="font-bold truncate flex items-center gap-1">
 					{#if eastRace === 'random'}
 						<UiIcon name="dices" class="w-3 h-3 text-rose-400 shrink-0" />
-						<span>Випадкова</span>
+						<span>{t('match.random')}</span>
 					{:else}
-						<span>{eastRace}</span>
+						<span>{raceLabel(eastRace)}</span>
 					{/if}
 				</span>
 				{#if bannedRaces.length > 0}
 					<span class="text-red-400 font-bold flex items-center gap-0.5">
 						<UiIcon name="circleSlash" class="w-2.5 h-2.5 shrink-0" />
-						<span>{bannedRaces.length} забан.</span>
+						<span>{t('match.bannedN', { n: bannedRaces.length })}</span>
 					</span>
 				{/if}
 			</div>
@@ -1015,7 +1026,7 @@
 				>
 					<span class="text-[11px] font-bold truncate flex items-center gap-1">
 						<UiIcon name="dices" class="w-3.5 h-3.5 text-rose-400 shrink-0" />
-						<span>Випадкова</span>
+						<span>{t('match.random')}</span>
 					</span>
 					{#if eastRace === 'random'}
 						<UiIcon name="check" class="w-3.5 h-3.5 text-rose-400 shrink-0 ml-1" />
@@ -1038,10 +1049,12 @@
 							onclick={() => (eastRace = r.race)}
 							class="flex-1 py-1.5 px-2 text-left flex items-center justify-between cursor-pointer disabled:cursor-not-allowed select-none truncate"
 							data-testid="bot-race-{r.race}"
-							title={isBanned ? `${r.race} забанено для бота` : `Обрати ${r.race}`}
+							title={isBanned
+								? t('match.raceBanned', { race: raceLabel(r.race) })
+								: t('match.pickRace', { race: raceLabel(r.race) })}
 						>
 							<span class="text-[11px] truncate {isBanned ? 'line-through text-red-400/60' : ''}">
-								{r.race}
+								{raceLabel(r.race)}
 							</span>
 							{#if eastRace === r.race && !isBanned}
 								<UiIcon name="check" class="w-3.5 h-3.5 text-rose-400 shrink-0 ml-1" />
@@ -1058,8 +1071,12 @@
 							class="py-1 px-1.5 mr-1 rounded-lg transition cursor-pointer shrink-0 flex items-center justify-center {isBanned
 								? 'bg-red-600/30 text-red-300 border border-red-500/60 hover:bg-red-600/50'
 								: 'opacity-0 group-hover/race:opacity-100 hover:bg-red-500/20 text-slate-500 hover:text-red-400'}"
-							title={isBanned ? `Розбанити ${r.race}` : `Забанити ${r.race} для бота`}
-							aria-label={isBanned ? `Розбанити ${r.race}` : `Забанити ${r.race}`}
+							title={isBanned
+								? t('match.unbanRace', { race: raceLabel(r.race) })
+								: t('match.banRace', { race: raceLabel(r.race) })}
+							aria-label={isBanned
+								? t('match.unbanRace', { race: raceLabel(r.race) })
+								: t('match.banRace', { race: raceLabel(r.race) })}
 							data-testid="ban-race-{r.race}"
 						>
 							<UiIcon name="ban" class="w-3.5 h-3.5 {isBanned ? 'text-red-400' : ''}" />
@@ -1086,7 +1103,7 @@
 			class="lg-hud-backdrop fixed inset-0 flex items-center justify-center z-[10000] p-2 sm:p-4 select-none animate-in fade-in duration-150"
 			role="dialog"
 			aria-modal="true"
-			aria-label="Конфігурація матчу"
+			aria-label={t('online.hud.settingsTitle')}
 			data-testid="match-config-modal"
 		>
 			<div
@@ -1107,18 +1124,18 @@
 								class="text-base sm:text-lg font-black tracking-wide text-amber-300 uppercase"
 								data-testid="config-modal-title"
 							>
-								Конфігурація матчу
+								{t('online.hud.settingsTitle')}
 							</h2>
 							<p class="text-xs text-slate-400">
-								Тонкі налаштування рас, правил, складності та балансу гри
+								{t('match.description')}
 							</p>
 						</div>
 					</div>
 					<button
 						onclick={onClose}
 						class="py-1.5 px-3 rounded-xl text-xs font-bold text-amber-300 hover:text-white bg-[#1a2336] hover:bg-[#25324d] border border-amber-500/30 transition flex items-center gap-1.5 cursor-pointer shadow-sm"
-						title="Закрити (Esc)"
-						aria-label="Закрити (Esc)"
+						title={t('match.closeEsc')}
+						aria-label={t('match.closeEsc')}
 						data-testid="config-modal-close-btn"
 					>
 						<UiIcon name="x" class="w-5 h-5" />
@@ -1142,7 +1159,7 @@
 						class="py-2.5 px-4 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-750 text-slate-300 font-bold transition cursor-pointer text-xs flex items-center gap-1.5"
 						data-testid="config-modal-cancel-btn"
 					>
-						Скасувати
+						{t('online.cancel')}
 					</button>
 
 					<button
@@ -1151,7 +1168,7 @@
 						class="py-2.5 px-6 rounded-xl font-bold bg-amber-500 hover:bg-amber-400 text-slate-950 transition cursor-pointer shadow-lg shadow-amber-500/20 text-xs flex items-center gap-2"
 					>
 						<UiIcon name="play" class="w-4 h-4 fill-current" />
-						<span>{onStartMatch ? 'Розпочати бій' : 'Зберегти конфігурацію'}</span>
+						<span>{onStartMatch ? t('match.start') : t('match.saveConfig')}</span>
 					</button>
 				</div>
 			</div>

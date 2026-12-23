@@ -2,7 +2,8 @@
 	import { GAME_MODES } from '$lib/engine/gameModes';
 	import { RACES_LIST, PLAYABLE_RACES, formatRaceName } from '$lib/engine/gameData';
 	import { normalizeSpectatorMode, type RoomConfig, type SpectatorMode } from '$lib/net/roomTypes';
-	import { t } from '$lib/i18n';
+	import { getLocale, localized, localName, t } from '$lib/i18n';
+	import { localizeRaceName } from '$lib/i18n/entityNames';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	interface Props {
 		isOpen: boolean;
@@ -174,10 +175,10 @@
 						<div class="space-y-1.5" data-testid="online-cfg-target-wins">
 							<span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
 								<UiIcon name="trophy" class="w-3.5 h-3.5 text-emerald-400" />
-								<span>Перемог у матчі:</span>
+								<span>{t('match.winsTitle')}</span>
 							</span>
 							<div class="grid grid-cols-3 gap-1.5">
-								{#each [{ val: 1, label: 'До 1', sub: 'Бліц' }, { val: 2, label: 'До 2', sub: 'Bo3' }, { val: 3, label: 'До 3', sub: 'Bo5' }] as w}
+								{#each [{ val: 1, sub: t('match.blitz') }, { val: 2, sub: 'Bo3' }, { val: 3, sub: 'Bo5' }] as w}
 									<button
 										type="button"
 										disabled={!canEdit}
@@ -188,7 +189,9 @@
 											? 'bg-emerald-500/20 border-emerald-500 text-emerald-200 font-bold'
 											: 'bg-[#181d28] border-slate-700/80 text-slate-400 hover:text-slate-200'}"
 									>
-										<span class="text-[11px] font-bold">{w.label}</span>
+										<span class="text-[11px] font-bold">
+											{t('play.value.toWins', { n: w.val })}
+										</span>
 										<span class="text-[9px] text-slate-500">{w.sub}</span>
 									</button>
 								{/each}
@@ -200,12 +203,12 @@
 							<div class="flex items-center justify-between">
 								<span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
 									<UiIcon name="coins" class="w-3.5 h-3.5 text-amber-400" />
-									<span>Стартове золото:</span>
+									<span>{t('match.startGold')}</span>
 								</span>
 								<span
 									class="text-[11px] font-mono font-bold text-amber-300 px-2 py-0.5 rounded-full bg-amber-950/70 border border-amber-500/40"
 								>
-									{startGold >= 90000 ? '∞ Необмежено' : startGold}
+									{startGold >= 90000 ? t('play.value.unlimited') : startGold}
 								</span>
 							</div>
 							<input
@@ -316,7 +319,7 @@
 							<div class="flex items-center justify-between">
 								<span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
 									<UiIcon name="coins" class="w-3.5 h-3.5 text-amber-400" />
-									<span>Монети на арені:</span>
+									<span>{t('match.coinsOnArena')}</span>
 								</span>
 								<button
 									type="button"
@@ -327,7 +330,7 @@
 										: 'bg-[#181d28] border-slate-800 text-slate-400 hover:text-slate-200'}"
 								>
 									<UiIcon name="settings2" class="w-3 h-3" />
-									<span>{showCoinCustom ? 'Сховати' : 'Повзунки'}</span>
+									<span>{showCoinCustom ? t('match.hide') : t('match.sliders')}</span>
 								</button>
 							</div>
 
@@ -341,7 +344,7 @@
 										? 'bg-red-600/30 border-red-500 text-red-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									Вимк.
+									{t('match.off')}
 								</button>
 								<button
 									type="button"
@@ -354,7 +357,7 @@
 										? 'bg-amber-600/30 border-amber-500 text-amber-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									Звичайні (40с)
+									{t('match.coinsNormal')}
 								</button>
 								<button
 									type="button"
@@ -367,7 +370,7 @@
 										? 'bg-purple-600/30 border-purple-500 text-purple-200'
 										: 'bg-[#181d28] border-slate-800 text-slate-400'}"
 								>
-									5 / 20с
+									{t('match.coinsCrazy', { count: 5, sec: 20 })}
 								</button>
 							</div>
 
@@ -377,9 +380,9 @@
 								>
 									<div class="space-y-1">
 										<div class="flex items-center justify-between text-[10px]">
-											<span class="text-slate-400">Частота появи:</span>
+											<span class="text-slate-400">{t('match.coinInterval')}</span>
 											<span class="font-mono font-bold text-amber-300">
-												{coinSpawnInterval} сек
+												{t('match.seconds', { n: coinSpawnInterval })}
 											</span>
 										</div>
 										<input
@@ -399,8 +402,10 @@
 									</div>
 									<div class="space-y-1">
 										<div class="flex items-center justify-between text-[10px]">
-											<span class="text-slate-400">Кількість монет:</span>
-											<span class="font-mono font-bold text-amber-300">{coinCount} шт</span>
+											<span class="text-slate-400">{t('match.coinCount')}</span>
+											<span class="font-mono font-bold text-amber-300">
+												{t('match.pieces', { n: coinCount })}
+											</span>
 										</div>
 										<input
 											type="range"
@@ -427,12 +432,12 @@
 					<div class="flex items-center justify-between">
 						<span class="font-bold text-slate-300 flex items-center gap-1.5 text-xs">
 							<UiIcon name="swords" class="w-4 h-4 text-amber-400" />
-							<span>Режим гри:</span>
+							<span>{t('match.mode')}</span>
 						</span>
 						<span class="text-[10px] text-slate-400 font-mono">
-							Обрано:
+							{t('match.selected')}
 							<strong class="text-amber-300">
-								{GAME_MODES[selectedMode]?.nameUk || selectedMode}
+								{GAME_MODES[selectedMode] ? localName(GAME_MODES[selectedMode]) : selectedMode}
 							</strong>
 						</span>
 					</div>
@@ -440,8 +445,7 @@
 						<div
 							class="px-2.5 py-1.5 rounded-[8px] bg-amber-950/60 border border-amber-500/40 text-[11px] text-amber-200"
 						>
-							Увага: активних слотів ({activeSlotCount}) більше ніж доступних рас ({availablePlayableCount})
-							— унікальність рас (-ur) діятиме у межах кожної команди.
+							{t('match.uniqueHint', { slots: activeSlotCount, races: availablePlayableCount })}
 						</div>
 					{/if}
 					<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -456,9 +460,9 @@
 									? 'bg-amber-600/30 border-amber-500 text-amber-200 font-bold ring-1 ring-amber-500/50'
 									: 'bg-[#181d28] border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200'}"
 							>
-								<div class="text-[11px] font-bold truncate">{mode.nameUk}</div>
+								<div class="text-[11px] font-bold truncate">{localName(mode)}</div>
 								<div class="text-[9px] text-slate-400 line-clamp-2 mt-0.5 leading-snug">
-									{mode.descriptionUk}
+									{localized(mode.descriptionUk, mode.descriptionEn)}
 								</div>
 							</button>
 						{/each}
@@ -470,7 +474,7 @@
 					<div class="flex items-center justify-between">
 						<span class="font-bold text-slate-300 flex items-center gap-1.5 text-xs">
 							<UiIcon name="ban" class="w-4 h-4 text-rose-400" />
-							<span>Бани рас (-ban) · Забанено: {bannedRaces.length}</span>
+							<span>{t('match.bans', { n: bannedRaces.length })}</span>
 						</span>
 						{#if canEdit && bannedRaces.length > 0}
 							<button
@@ -479,7 +483,7 @@
 								data-testid="online-reset-bans-btn"
 								class="text-[11px] text-rose-400 hover:text-rose-300 underline font-bold cursor-pointer"
 							>
-								Скинути всі
+								{t('match.resetBans')}
 							</button>
 						{/if}
 					</div>
@@ -496,7 +500,7 @@
 									: 'bg-[#181d28] border-slate-800 text-slate-300 hover:border-slate-600'}"
 							>
 								<span class="truncate {isBanned ? 'line-through' : ''}">
-									{formatRaceName(r.race)}
+									{localizeRaceName(formatRaceName(r.race), getLocale())}
 								</span>
 								{#if isBanned}
 									<UiIcon name="ban" class="w-3.5 h-3.5 text-red-400 shrink-0 ml-1" />
@@ -527,7 +531,7 @@
 						data-testid="online-config-save-btn"
 						class="py-2 px-5 rounded-[10px] bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer"
 					>
-						Зберегти налаштування
+						{t('match.saveSettings')}
 					</button>
 				{/if}
 			</div>

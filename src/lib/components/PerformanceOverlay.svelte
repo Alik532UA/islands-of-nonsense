@@ -81,7 +81,7 @@
 						<span class="text-[9px] text-[#8c7a65]">MB</span>
 					</span>
 				{:else}
-					<span class="text-[#6b5d4d] italic">N/A (Браузер приховує)</span>
+					<span class="text-[#6b5d4d] italic">{t('debug.heapHidden')}</span>
 				{/if}
 			</div>
 		</div>
@@ -97,7 +97,7 @@
 				<span class="text-[#f3ede2] font-semibold" data-testid="perf-units-value">
 					{metrics.unitsCount}
 					<span class="text-[10px] text-[#8c7a65]">
-						(З: {metrics.westUnitsCount} | С: {metrics.eastUnitsCount})
+						({t('debug.sides', { west: metrics.westUnitsCount, east: metrics.eastUnitsCount })})
 					</span>
 				</span>
 			</div>
@@ -106,7 +106,10 @@
 				<span class="text-[#f3ede2]">
 					{metrics.buildingsCount}
 					<span class="text-[10px] text-[#8c7a65]">
-						(З: {metrics.westBuildingsCount} | С: {metrics.eastBuildingsCount})
+						({t('debug.sides', {
+							west: metrics.westBuildingsCount,
+							east: metrics.eastBuildingsCount
+						})})
 					</span>
 				</span>
 			</div>

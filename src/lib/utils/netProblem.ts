@@ -1,3 +1,4 @@
+import { t } from '$lib/i18n';
 import { isDenied } from '$lib/net/denied';
 import { checkLiveRules, type RulesState } from '$lib/net/rulesLive';
 
@@ -23,44 +24,14 @@ function errorText(error: unknown): string {
 	return String(error ?? '');
 }
 
-const PROBLEMS: Record<NetProblemKind, NetProblem> = {
-	offline: {
-		kind: 'offline',
-		title: 'Немає з’єднання',
-		message: 'Перевірте доступ до інтернету та повторіть спробу.',
-		recoverable: true
-	},
-	emulator: {
-		kind: 'emulator',
-		title: 'Емулятор Firebase не запущено',
-		message: 'Запустіть локальний емулятор Firebase або перемкніться на прод-конфіг.',
-		recoverable: true
-	},
-	rules: {
-		kind: 'rules',
-		title: 'Оновіть гру (версія правил Firebase змінилась)',
-		message: 'Правила бази даних оновились або доступ заборонено. Оновіть сторінку.',
-		recoverable: true
-	},
-	reload: {
-		kind: 'reload',
-		title: 'Клієнт застарів',
-		message: 'Частину застосунку оновлено на сервері. Перезавантажте сторінку.',
-		recoverable: true
-	},
-	mismatch: {
-		kind: 'mismatch',
-		title: 'Розбіжність стану матчу',
-		message: 'Стан кімнати або симуляції не збігається з іншим гравцем.',
-		recoverable: true
-	},
-	code: {
-		kind: 'code',
-		title: 'Помилка мережевої кімнати',
-		message: 'Не вдалося завершити мережеву операцію. Спробуйте ще раз.',
-		recoverable: false
-	}
-};
+function problem(kind: NetProblemKind): NetProblem {
+	return {
+		kind,
+		title: t(`netProblem.${kind}.title`),
+		message: t(`netProblem.${kind}.message`),
+		recoverable: kind !== 'code'
+	};
+}
 
 /**
  * Classifies network, Firebase, or dynamic-module errors into actionable UX categories.
@@ -77,7 +48,7 @@ export function classifyNetProblem(
 			: true);
 
 	if (/emulator is not running/i.test(msg)) {
-		return { ...PROBLEMS.emulator };
+		return problem('emulator');
 	}
 
 	if (
@@ -85,7 +56,7 @@ export function classifyNetProblem(
 			msg
 		)
 	) {
-		return { ...PROBLEMS.reload };
+		return problem('reload');
 	}
 
 	if (
@@ -94,18 +65,18 @@ export function classifyNetProblem(
 			msg
 		)
 	) {
-		return { ...PROBLEMS.offline };
+		return problem('offline');
 	}
 
 	if (options.rulesState === 'stale' || isDenied(error)) {
-		return { ...PROBLEMS.rules };
+		return problem('rules');
 	}
 
 	if (/desync|checksum mismatch|rules_version|stamp/i.test(msg)) {
-		return { ...PROBLEMS.mismatch };
+		return problem('mismatch');
 	}
 
-	return { ...PROBLEMS.code };
+	return problem('code');
 }
 
 /**

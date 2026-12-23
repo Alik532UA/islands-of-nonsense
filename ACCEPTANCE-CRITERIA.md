@@ -649,7 +649,7 @@
 - **Коли (When)**: Підтверджується вихід або спрацьовує обробник мережевої помилки.
 - **Тоді (Then)**: Підписки та цикл рендеру чисто зупиняються, а користувач бачить локалізоване пояснення замість системного діалогу браузера.
 - **Реалізація**: `src/lib/net/localRoom.ts`, `src/lib/utils/netProblem.ts`, `src/lib/components/LeaveGameModal.svelte`, `src/lib/renderer/ArenaRenderer.ts`
-- **Верифікація**: `src/lib/net/localRoom.test.ts`, `src/lib/utils/netProblem.test.ts`, `src/lib/components/leaveGameModal.test.ts`, `src/lib/renderer/arenaCleanup.test.ts`
+- **Верифікація**: `src/lib/net/localRoom.test.ts`, `src/lib/utils/netProblem.test.ts`, `src/lib/utils/desyncNotice.test.ts`, `src/lib/components/leaveGameModal.test.ts`, `src/lib/renderer/arenaCleanup.test.ts`
 
 ### [AC-ONLINE-8] Автопошук (matchmaking), контроль присутності та прибирання старих кімнат
 
@@ -841,7 +841,7 @@
 - **Коли (When)**: Перемикає `UA/EN` через `settings.setLocale` або кнопку перемикача мови в `TopBar` чи меню паузи.
 - **Тоді (Then)**: Словники `t(...)` та `settings.locale` оновлюють тексти HUD і модалок наживо без втрати поточного стану гри.
 - **Реалізація**: `src/lib/i18n/index.ts`, `src/lib/components/TopBar.svelte`, `src/lib/components/PauseMenuModal.svelte`
-- **Верифікація**: `src/lib/i18n/i18n.test.ts`, `src/lib/components/pauseMenu.test.ts`, `tests/game.spec.ts`
+- **Верифікація**: `src/lib/i18n/i18n.test.ts`, `src/lib/i18n/hardcoded.test.ts`, `src/lib/net/accountError.test.ts`, `src/lib/components/pauseMenu.test.ts`, `tests/game.spec.ts`
 
 ### [AC-UI-5] Адаптивність модальних вікон, A11y Announcer та WCAG 2.2 AA аудит
 

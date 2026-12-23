@@ -699,9 +699,11 @@
 													{t(`settings.buildQueueMode.${modeId}`)}
 												</div>
 												<div class="text-[10px] text-slate-400">
-													{modeId === 'convenient'
-														? 'Без Shift: у чергу (з Shift: перервати)'
-														: 'Без Shift: перервати (з Shift: у чергу)'}
+													{t(
+														modeId === 'convenient'
+															? 'settings.buildQueueHint.convenient'
+															: 'settings.buildQueueHint.classic'
+													)}
 												</div>
 											</div>
 										</div>

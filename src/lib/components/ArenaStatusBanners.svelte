@@ -5,6 +5,7 @@
 	import { formatRaceName } from '$lib/engine/gameData';
 	import { localizeRaceName } from '$lib/i18n/entityNames';
 	import { t, type Locale } from '$lib/i18n';
+	import { isDesyncNotice } from '$lib/utils/desyncNotice';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 
 	interface Props {
@@ -233,25 +234,25 @@
 {/if}
 
 {#if isOnline}
-	{@const isDesyncNotice = Boolean(networkNotice?.includes('розсинхронізація'))}
+	{@const desyncNotice = isDesyncNotice(networkNotice)}
 	<div
 		class="absolute {isOnlineSpectator
 			? 'top-24'
-			: 'top-16'} left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md shadow-md border {isDesyncNotice
+			: 'top-16'} left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-md shadow-md border {desyncNotice
 			? 'pointer-events-auto bg-rose-950/90 border-rose-500/60 text-rose-200'
 			: peerOnline
 				? 'pointer-events-none bg-emerald-950/80 border-emerald-500/40 text-emerald-300'
 				: 'pointer-events-none bg-amber-950/80 border-amber-500/40 text-amber-300'}"
 	>
 		<span
-			class="inline-block w-2 h-2 rounded-full {isDesyncNotice
+			class="inline-block w-2 h-2 rounded-full {desyncNotice
 				? 'bg-rose-400 animate-ping'
 				: peerOnline
 					? 'bg-emerald-400 animate-pulse'
 					: 'bg-amber-400'}"
 		></span>
 		<span>
-			{#if isDesyncNotice}
+			{#if desyncNotice}
 				{networkNotice}
 			{:else if isOnlineSpectator}
 				{t('online.spectator.badge')}{peerPingMs !== null
@@ -265,7 +266,7 @@
 				{networkNotice ?? t('arena.waitingOpponent')}
 			{/if}
 		</span>
-		{#if isDesyncNotice}
+		{#if desyncNotice}
 			<button
 				type="button"
 				onclick={onCopyDesyncLog}

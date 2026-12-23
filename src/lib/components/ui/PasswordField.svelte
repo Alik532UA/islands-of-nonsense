@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { t } from '$lib/i18n';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	interface Props {
@@ -16,7 +17,7 @@
 
 	let {
 		value = $bindable(''),
-		placeholder = 'Пароль',
+		placeholder = t('account.auth.password'),
 		testId = 'input-auth-password',
 		name = 'password',
 		autocomplete = 'current-password',
@@ -71,7 +72,7 @@
 			type="button"
 			class="absolute right-2.5 p-1 text-slate-400 hover:text-slate-200 transition cursor-pointer"
 			data-testid="{testId}-reveal-btn"
-			aria-label={visible ? 'Приховати пароль' : 'Показати пароль'}
+			aria-label={visible ? t('ui.hidePassword') : t('ui.showPassword')}
 			aria-pressed={visible}
 			tabindex="-1"
 			onclick={() => (visible = !visible)}
@@ -91,7 +92,7 @@
 			role="status"
 		>
 			<UiIcon name="alertTriangle" class="w-3.5 h-3.5 shrink-0" />
-			<span>CapsLock увімкнено</span>
+			<span>{t('ui.capsLock')}</span>
 		</div>
 	{/if}
 </div>

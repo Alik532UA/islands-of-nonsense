@@ -186,7 +186,7 @@
 
 			{#if categories.length > 2}
 				<div class="category-toolbar">
-					<span class="category-label">Тема:</span>
+					<span class="category-label">{t('debug.topic')}</span>
 					{#each categories as cat}
 						<button
 							type="button"
