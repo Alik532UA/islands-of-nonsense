@@ -223,8 +223,7 @@ export async function deleteAccount(password?: string): Promise<void> {
 
 	// Without the account nobody could ever remove what is left, so it goes last.
 	if (!(await eraseMyData())) throw new Error(ERASE_FAILED);
-	const { deleteUser, signInAnonymously } = await import('firebase/auth');
+	const { deleteUser } = await import('firebase/auth');
 	await deleteUser(user);
-	await signInAnonymously(auth);
 	forget();
 }

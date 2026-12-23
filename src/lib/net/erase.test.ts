@@ -12,7 +12,7 @@ vi.mock('./firebase', () => ({
 	forget: () => {},
 	serverNow: () => Date.parse('2026-12-24')
 }));
-vi.mock('firebase/auth', () => ({ deleteUser, signInAnonymously: async () => {} }));
+vi.mock('firebase/auth', () => ({ deleteUser }));
 vi.mock('firebase/database', () => ({
 	ref: (_db: unknown, path = '/') => path,
 	query: (path: string) => path,

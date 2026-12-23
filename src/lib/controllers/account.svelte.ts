@@ -189,6 +189,8 @@ export class AccountController {
 			await authSignOut();
 			clearLocalProgress();
 			this.profile = null;
+			this.email = null;
+			this.state = 'anonymous';
 			await this.load();
 			return true;
 		} catch (err) {

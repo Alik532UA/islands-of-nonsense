@@ -78,9 +78,9 @@ export async function signInGoogle(): Promise<void> {
 
 export async function signOut(): Promise<void> {
 	const { auth } = await connect();
-	const { signInAnonymously, signOut: leave } = await import('firebase/auth');
+	const { signOut: leave } = await import('firebase/auth');
 	await leave(auth);
-	await signInAnonymously(auth);
+	// The next connect() opens a guest session; doing it here could fail after the account is left.
 	forget();
 }
 
