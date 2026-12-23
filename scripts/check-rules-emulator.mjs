@@ -109,7 +109,10 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'globalChat-by-sender-other-deny', allow: false },
 	{ id: 'dmPeers-owner-write', allow: true },
 	{ id: 'desyncLog-key-malformed-deny', allow: false },
-	{ id: 'find-delete-missing', allow: true }
+	{ id: 'find-delete-missing', allow: true },
+	{ id: 'inbox-forged-name-deny', allow: false },
+	{ id: 'inbox-profile-name', allow: true },
+	{ id: 'inbox-overwrite-deny', allow: false }
 ];
 
 function authBaseUrl() {
@@ -889,6 +892,27 @@ async function runSuite() {
 	);
 	await record('find-delete-missing', true, () =>
 		rtdbRequest('PUT', '/find/host_player', { auth: host.idToken, body: null })
+	);
+
+	const invite = (fromName) => ({
+		auth: host.idToken,
+		body: {
+			type: 'room_invite',
+			fromUid: hostUid,
+			fromName,
+			roomCode: 'AB12CD',
+			at: { '.sv': 'timestamp' }
+		}
+	});
+	const inboxItem = `/users/${outsider.localId}/inbox/i1`;
+	await record('inbox-forged-name-deny', false, () =>
+		rtdbRequest('PUT', inboxItem, invite('Admin'))
+	);
+	await record('inbox-profile-name', true, () =>
+		rtdbRequest('PUT', inboxItem, invite('HostPlayer'))
+	);
+	await record('inbox-overwrite-deny', false, () =>
+		rtdbRequest('PUT', inboxItem, invite('HostPlayer'))
 	);
 
 	const expected = EMULATOR_RULE_CASES.map((c) => c.id);

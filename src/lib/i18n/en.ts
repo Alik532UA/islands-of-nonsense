@@ -392,6 +392,8 @@ export const en = {
 	'social.joinRoom': 'Join {code}',
 	'social.inviteFriend': 'Invite friend to room',
 	'social.invitedToast': 'Invite sent to {name}!',
+	'social.inviteFailed':
+		'The invite was not sent. Save your profile on the account page first, then try again.',
 	'social.privacy.title': 'Privacy Settings',
 	'social.privacy.search': 'Show me in handle search',
 	'social.privacy.follow': 'Allow others to follow me',

@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === 'dcdb30cd4624'"
+				".read": "auth != null && $v === 'a93b43b62df8'"
 			}
 		},
 		"rooms": {
@@ -688,7 +688,7 @@
 				"inbox": {
 					".read": "auth != null && $uid === auth.uid",
 					"$itemId": {
-						".write": "auth != null && (($uid === auth.uid && !newData.exists()) || (newData.exists() && newData.child('fromUid').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous'))",
+						".write": "auth != null && (($uid === auth.uid && !newData.exists()) || (!data.exists() && newData.exists() && newData.child('fromUid').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous'))",
 						".validate": "newData.hasChildren(['type', 'fromUid', 'fromName', 'at'])",
 						"type": {
 							".validate": "newData.val() === 'follower' || newData.val() === 'room_invite'"
@@ -697,7 +697,7 @@
 							".validate": "newData.val() === auth.uid"
 						},
 						"fromName": {
-							".validate": "newData.isString() && newData.val().length <= 48"
+							".validate": "newData.isString() && newData.val().length <= 48 && newData.val() === root.child('users').child(auth.uid).child('profile/name').val()"
 						},
 						"fromAvatar": {
 							".validate": "newData.isString() && newData.val().length <= 4096"

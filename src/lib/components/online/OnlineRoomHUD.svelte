@@ -604,6 +604,11 @@
 		}
 	}
 
+	async function inviteToRoom(uid: string, name: string) {
+		if (await sendRoomInvite(uid, roomCode)) toast.success(t('social.invitedToast', { name }));
+		else toast.error(t('social.inviteFailed'));
+	}
+
 	async function handlePickPaletteColor(colorId: number | null) {
 		if (!isLobby || !paletteTarget) return;
 		const target = paletteTarget;
@@ -849,13 +854,7 @@
 										<button
 											type="button"
 											onclick={async () => {
-												const ok = await sendRoomInvite(
-													friend.uid,
-													roomCode,
-													identity.value || myProfile?.name || 'Гравець',
-													identity.avatar
-												);
-												if (ok) toast.success(t('social.invitedToast', { name: friend.name }));
+												await inviteToRoom(friend.uid, friend.name);
 												inviteOpen = false;
 											}}
 											class="w-full flex items-center gap-2 p-1.5 rounded-lg hover:bg-slate-800 text-left text-xs text-slate-200 cursor-pointer"
@@ -1513,13 +1512,7 @@
 		onOpenDm={(peer) => (dmPeer = peer)}
 		onInviteRoom={async (uid) => {
 			const targetName = members.find((m) => m.uid === uid)?.name || t('online.defaultPlayerName');
-			const ok = await sendRoomInvite(
-				uid,
-				roomCode,
-				identity.value || myProfile?.name || t('online.defaultPlayerName'),
-				identity.avatar
-			);
-			if (ok) toast.success(t('social.invitedToast', { name: targetName }));
+			await inviteToRoom(uid, targetName);
 		}}
 	/>
 {/if}

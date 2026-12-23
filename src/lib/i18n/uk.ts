@@ -392,6 +392,8 @@ export const uk = {
 	'social.joinRoom': 'У кімнату {code}',
 	'social.inviteFriend': 'Запросити друга в кімнату',
 	'social.invitedToast': 'Запрошення надіслано {name}!',
+	'social.inviteFailed':
+		'Запрошення не надіслано. Спершу збережіть профіль на сторінці акаунта, потім спробуйте ще раз.',
 	'social.privacy.title': 'Налаштування приватності',
 	'social.privacy.search': 'Показувати мене в пошуку',
 	'social.privacy.follow': 'Дозволити підписуватися на мене',

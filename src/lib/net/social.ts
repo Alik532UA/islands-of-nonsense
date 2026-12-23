@@ -58,6 +58,7 @@ export interface PublicPlayerProfile {
 }
 
 export const SEARCH_LIMIT = 20;
+export const INBOX_LIMIT = 50;
 
 export function markMutualConnections(
 	following: readonly SocialUser[],
@@ -218,6 +219,18 @@ export async function loadSocialLists(): Promise<{
 	}
 }
 
+/** Inbox items carry the name from the sender's profile; the rules compare the two. */
+async function ownSignature(): Promise<{ fromName: string; fromAvatar?: string } | null> {
+	const { uid, db } = await connect();
+	const { get, ref } = await import('firebase/database');
+	const profile = (await get(ref(db, `users/${uid}/profile`))).val() as Partial<Profile> | null;
+	if (!profile?.name) return null;
+	return {
+		fromName: profile.name,
+		...(profile.avatar ? { fromAvatar: profile.avatar } : {})
+	};
+}
+
 export async function followUser(targetUid: string, myProfile: Profile | null): Promise<boolean> {
 	try {
 		const { auth, uid, db } = await connect();
@@ -230,14 +243,14 @@ export async function followUser(targetUid: string, myProfile: Profile | null): 
 			[`users/${uid}/following/${targetUid}`]: { at: stamp },
 			[`users/${targetUid}/followers/${uid}`]: { at: stamp }
 		};
-		if (myProfile) {
+		const signature = myProfile ? await ownSignature() : null;
+		if (signature) {
 			const inboxKey = push(ref(db, `users/${targetUid}/inbox`)).key;
 			if (inboxKey) {
 				updates[`users/${targetUid}/inbox/${inboxKey}`] = {
 					type: 'follower',
 					fromUid: uid,
-					fromName: myProfile.name.slice(0, 48),
-					...(myProfile.avatar ? { fromAvatar: myProfile.avatar } : {}),
+					...signature,
 					at: stamp
 				};
 			}
@@ -278,24 +291,21 @@ export async function removeFollowerUser(followerUid: string): Promise<boolean> 
 	}
 }
 
-export async function sendRoomInvite(
-	targetUid: string,
-	roomCode: string,
-	fromName: string,
-	fromAvatar?: string
-): Promise<boolean> {
+/** `false` also when the sender has no saved profile: there is no name to sign with. */
+export async function sendRoomInvite(targetUid: string, roomCode: string): Promise<boolean> {
 	try {
 		const { auth, uid, db } = await connect();
 		if ((auth.currentUser?.isAnonymous ?? true) || !targetUid || targetUid === uid) {
 			return false;
 		}
 		const { push, ref, serverTimestamp, set } = await import('firebase/database');
+		const signature = await ownSignature();
+		if (!signature) return false;
 		const itemRef = push(ref(db, `users/${targetUid}/inbox`));
 		await set(itemRef, {
 			type: 'room_invite',
 			fromUid: uid,
-			fromName: fromName.slice(0, 48),
-			...(fromAvatar ? { fromAvatar } : {}),
+			...signature,
 			roomCode: roomCode.toUpperCase(),
 			at: serverTimestamp()
 		});
@@ -308,8 +318,8 @@ export async function sendRoomInvite(
 export async function watchInbox(onItems: (items: InboxItem[]) => void): Promise<() => void> {
 	try {
 		const { uid, db } = await connect();
-		const { onValue, ref } = await import('firebase/database');
-		return onValue(ref(db, `users/${uid}/inbox`), (snap) => {
+		const { limitToLast, onValue, query, ref } = await import('firebase/database');
+		return onValue(query(ref(db, `users/${uid}/inbox`), limitToLast(INBOX_LIMIT)), (snap) => {
 			if (!snap.exists()) {
 				onItems([]);
 				return;
