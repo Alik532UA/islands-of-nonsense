@@ -945,7 +945,7 @@
 - **Коли (When)**: Правила RTDB валідують запис або викликається `buildErasePatch` для видалення профілю.
 - **Тоді (Then)**: Зайві або неавторизовані поля відхиляються на всіх 11 захищених вузлах, а видалення акаунта атомарно прибирає всі персональні записи.
 - **Реалізація**: `database.rules.json`, `src/lib/net/firebase.ts`, `src/lib/net/erase.ts`
-- **Верифікація**: `src/cloud-database.test.ts`, `src/lib/net/firebase.test.ts`, `src/lib/net/erase.test.ts`, `src/lib/net/signOut.test.ts`, `src/lib/net/database.rules.test.ts`
+- **Верифікація**: `src/cloud-database.test.ts`, `src/lib/net/firebase.test.ts`, `src/lib/net/erase.test.ts`, `src/lib/net/saveProfile.test.ts`, `src/lib/net/signOut.test.ts`, `src/lib/net/database.rules.test.ts`
 
 ### [AC-SEC-7] Персоналізація профілю (`@handle`, аватарки, країни) та Error Boundary (`+error` / `ErrorFallback`)
 

@@ -140,7 +140,7 @@ export async function readProfileOrNull(): Promise<Profile | null> {
 export async function saveProfile(profile: Profile): Promise<boolean> {
 	try {
 		const { uid, db } = await connect();
-		const { get, ref, update } = await import('firebase/database');
+		const { get, ref, set, update } = await import('firebase/database');
 		const prevHandleSnap = await get(ref(db, `users/${uid}/profile/handle`));
 		const prevHandle = prevHandleSnap.exists() ? String(prevHandleSnap.val()) : null;
 		const privacySnap = await get(ref(db, `users/${uid}/privacy/search`));
@@ -169,6 +169,9 @@ export async function saveProfile(profile: Profile): Promise<boolean> {
 			updates[`find/${prevHandle}`] = null;
 		}
 
+		// The search row is only accepted for a handle that already belongs to the player, so a
+		// new one is claimed first: in the same write the rules still see it as nobody's.
+		if (prevHandle !== profile.handle) await set(ref(db, `handles/${profile.handle}`), uid);
 		await update(ref(db), updates);
 		return true;
 	} catch (error) {

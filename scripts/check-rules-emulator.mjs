@@ -116,6 +116,7 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'dmPeers-owner-write', allow: true },
 	{ id: 'desyncLog-key-malformed-deny', allow: false },
 	{ id: 'find-delete-missing', allow: true },
+	{ id: 'profile-first-save', allow: true },
 	{ id: 'inbox-forged-name-deny', allow: false },
 	{ id: 'inbox-profile-name', allow: true },
 	{ id: 'inbox-overwrite-deny', allow: false }
@@ -952,6 +953,25 @@ async function runSuite() {
 	);
 	await record('inbox-overwrite-deny', false, () =>
 		rtdbRequest('PUT', inboxItem, invite('HostPlayer'))
+	);
+
+	// The client's two steps: the handle first, then the profile with its search row.
+	const outsiderUid = outsider.localId;
+	await rtdbRequest('PUT', '/handles/outsider_1', { auth: outsider.idToken, body: outsiderUid });
+	await record('profile-first-save', true, () =>
+		rtdbRequest('PATCH', '/', {
+			auth: outsider.idToken,
+			body: {
+				[`users/${outsiderUid}/profile`]: { name: 'Outsider', handle: 'outsider_1' },
+				'handles/outsider_1': outsiderUid,
+				'find/outsider_1': {
+					uid: outsiderUid,
+					name: 'Outsider',
+					handle: 'outsider_1',
+					search: true
+				}
+			}
+		})
 	);
 
 	const expected = EMULATOR_RULE_CASES.map((c) => c.id);

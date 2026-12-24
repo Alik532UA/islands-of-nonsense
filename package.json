@@ -1,6 +1,6 @@
 {
 	"name": "islands-of-nonsense",
-	"version": "0.1.374",
+	"version": "0.1.375",
 	"private": true,
 	"type": "module",
 	"engines": {
@@ -13,7 +13,7 @@
 	"scripts": {
 		"dev": "vite dev --port 5174 --strictPort",
 		"dev:live": "vite dev --mode live --port 5174 --strictPort",
-		"emulators": "npx --engine-strict=false firebase-tools emulators:start --config firebase.dev.json --project demo-islands-of-nonsense",
+		"emulators": "npx --engine-strict=false firebase-tools@15.37.0 emulators:start --config firebase.dev.json --project demo-islands-of-nonsense",
 		"build": "vite build",
 		"bump": "node scripts/bump-version.mjs",
 		"preview": "vite preview",
