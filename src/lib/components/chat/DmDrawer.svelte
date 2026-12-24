@@ -139,7 +139,7 @@
 			<button
 				type="button"
 				onclick={() => void sendEmote(em)}
-				class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] cursor-pointer"
+				class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] cursor-pointer"
 			>
 				{em}
 			</button>

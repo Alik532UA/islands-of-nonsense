@@ -59,7 +59,9 @@
 	{:else}
 		{#each visibleMessages as msg (msg.id)}
 			{#if msg.kind === 'system'}
-				<div class="text-[11px] italic text-sky-300/90">{msg.text}</div>
+				<div class="text-[11px] italic text-sky-300/90">
+					{t('chat.systemJoined', { name: msg.senderName })}
+				</div>
 			{:else}
 				{@const canAct = Boolean(localUid && msg.senderUid !== localUid)}
 				<div class="flex items-start justify-between gap-1 break-words group">
@@ -137,7 +139,7 @@
 		<button
 			type="button"
 			onclick={() => void onSendEmote(em)}
-			class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] cursor-pointer"
+			class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] cursor-pointer"
 		>
 			{em}
 		</button>

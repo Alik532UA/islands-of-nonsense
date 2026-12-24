@@ -363,6 +363,7 @@ export const uk = {
 	'chat.cooldown': 'Зачекайте мить перед наступним повідомленням',
 	'chat.dmTitle': 'Особистий чат з {name}',
 	'chat.dmSubtitle': 'Приватна переписка',
+	'chat.guest': 'гість',
 	'chat.systemJoined': '{name} приєднався до кімнати',
 	'social.linkTitle': 'Соціальний профіль недоступний в анонімному режимі',
 	'social.linkDesc':

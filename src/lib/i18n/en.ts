@@ -363,6 +363,7 @@ export const en = {
 	'chat.cooldown': 'Wait a moment before sending again',
 	'chat.dmTitle': 'Direct chat with {name}',
 	'chat.dmSubtitle': 'Private conversation',
+	'chat.guest': 'guest',
 	'chat.systemJoined': '{name} joined the room',
 	'social.linkTitle': 'Social features require a linked account',
 	'social.linkDesc':

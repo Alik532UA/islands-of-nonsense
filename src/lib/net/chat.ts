@@ -13,6 +13,8 @@ export interface ChatEntry {
 	emote?: string;
 	text: string;
 	at: number;
+	/** The author has no saved profile: nothing stands behind the name. */
+	guest?: boolean;
 }
 
 export const QUICK_EMOTES = ['🔥', '⚔️', '🛡️', '👑', '😂', '😮', 'GG', 'GL HF'] as const;
@@ -61,14 +63,53 @@ export async function sendGlobalChatMessage(
 	}
 }
 
+type Signature = Pick<ChatEntry, 'senderName' | 'senderAvatar'>;
+
+/**
+ * The name in a message is whatever its author typed. An account is shown by its profile
+ * instead, so nobody can sign as somebody else.
+ */
+function signWithProfiles(
+	readProfile: (uid: string) => Promise<Signature | null>
+): (list: ChatEntry[]) => Promise<ChatEntry[]> {
+	const known = new Map<string, Promise<Signature | null>>();
+	return (list) =>
+		Promise.all(
+			list.map(async (entry) => {
+				let found = known.get(entry.senderUid);
+				if (!found) {
+					found = readProfile(entry.senderUid);
+					known.set(entry.senderUid, found);
+				}
+				try {
+					const profile = await found;
+					return profile ? { ...entry, ...profile } : { ...entry, guest: true };
+				} catch {
+					// Unknown is not a guest: keep the message as it is and ask again next time.
+					known.delete(entry.senderUid);
+					return entry;
+				}
+			})
+		);
+}
+
 export async function subscribeGlobalChat(
 	onMessages: (messages: ChatEntry[]) => void
 ): Promise<() => void> {
 	try {
 		const { db } = await connect();
-		const { limitToLast, onValue, query, ref } = await import('firebase/database');
+		const { get, limitToLast, onValue, query, ref } = await import('firebase/database');
+		const sign = signWithProfiles(async (uid) => {
+			const profile = (await get(ref(db, `users/${uid}/profile`))).val() as {
+				name: string;
+				avatar?: string;
+			} | null;
+			return profile && { senderName: profile.name, senderAvatar: profile.avatar };
+		});
 		const q = query(ref(db, 'globalChat'), limitToLast(40));
+		let latest = 0;
 		return onValue(q, (snap) => {
+			const turn = ++latest;
 			if (!snap.exists()) {
 				onMessages([]);
 				return;
@@ -80,7 +121,9 @@ export async function subscribeGlobalChat(
 				list.push({ id: child.key, ...val });
 			});
 			list.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
-			onMessages(list);
+			void sign(list).then((signed) => {
+				if (turn === latest) onMessages(signed);
+			});
 		});
 	} catch {
 		return () => {};

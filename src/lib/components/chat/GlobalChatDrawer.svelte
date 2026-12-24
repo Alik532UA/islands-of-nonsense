@@ -155,6 +155,11 @@
 									{:else}
 										<span class="font-bold text-amber-300 truncate">{msg.senderName}</span>
 									{/if}
+									{#if msg.guest}
+										<span class="text-[10px] text-slate-400" data-testid="global-chat-guest">
+											{t('chat.guest')}
+										</span>
+									{/if}
 									<span class="text-[10px] text-slate-500">{formatChatTime(msg.at)}</span>
 								</div>
 								{#if msg.kind === 'emote'}
@@ -225,7 +230,7 @@
 					<button
 						type="button"
 						onclick={() => void sendEmote(em)}
-						class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs cursor-pointer transition"
+						class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs cursor-pointer transition"
 					>
 						{em}
 					</button>

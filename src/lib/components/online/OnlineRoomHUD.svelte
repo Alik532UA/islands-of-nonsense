@@ -163,12 +163,18 @@
 	);
 	let humanClaimedColorIds = $derived(getHumanClaimedColorIds(members));
 	let resolvedAvatars = $derived(resolveRoomMemberAvatars(members));
+	/** The seat list knows who wrote it; the name inside a message is whatever its author typed. */
+	function chatName(message: Pick<OnlineChatMessage, 'senderUid' | 'senderName'>): string {
+		return members.find((m) => m.uid === message.senderUid)?.name ?? message.senderName;
+	}
 	let visibleMessages = $derived(
-		messages.filter((m) => {
-			if (chatModeration.isMuted(m.senderUid)) return false;
-			if (isPlaying && !isLocalSpectator && m.channel === 'spectator') return false;
-			return true;
-		})
+		messages
+			.filter((m) => {
+				if (chatModeration.isMuted(m.senderUid)) return false;
+				if (isPlaying && !isLocalSpectator && m.channel === 'spectator') return false;
+				return true;
+			})
+			.map((m) => ({ ...m, senderName: chatName(m) }))
 	);
 	let unreadChatCount = $derived(
 		chatOpen ? 0 : Math.max(0, visibleMessages.length - seenChatCount)
@@ -324,7 +330,7 @@
 						(!isPlaying || isLocalSpectator || val.channel !== 'spectator')
 					) {
 						floatingEmote = {
-							senderName: val.senderName,
+							senderName: chatName(val),
 							emote: val.emote ?? val.text
 						};
 						if (emoteTimer) clearTimeout(emoteTimer);
