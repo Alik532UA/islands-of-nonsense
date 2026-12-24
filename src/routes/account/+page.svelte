@@ -297,7 +297,7 @@
 		</div>
 
 		<!-- Tabs -->
-		<div class="flex items-center gap-2 border-b border-slate-800 pb-3 mb-6">
+		<div class="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3 mb-6">
 			{#each [{ id: 'profile', icon: 'circleUser', badge: 0, badgeCls: '', badgeTestId: '' }, { id: 'stats', icon: 'barChart', badge: 0, badgeCls: '', badgeTestId: '' }, { id: 'rewards', icon: 'award', badge: rewardsStore.unseenCount, badgeCls: 'bg-emerald-500 text-slate-950', badgeTestId: '' }, { id: 'friends', icon: 'users', badge: inboxCount, badgeCls: 'bg-amber-500 text-slate-950', badgeTestId: 'friends-inbox-badge' }, { id: 'leaders', icon: 'trophy', badge: 0, badgeCls: '', badgeTestId: '' }] as const as item (item.id)}
 				<button
 					type="button"

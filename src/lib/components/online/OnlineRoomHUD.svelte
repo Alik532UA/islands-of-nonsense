@@ -1168,13 +1168,13 @@
 											showDefault
 										/>
 
-										<div class="flex items-center gap-1.5 min-w-0 flex-1">
+										<div class="flex max-sm:flex-wrap items-center gap-1.5 min-w-0 flex-1">
 											<button
 												type="button"
 												onclick={() => {
 													if (occupant.uid !== localUid) inspectMemberUid = occupant.uid;
 												}}
-												class="font-bold text-slate-100 truncate text-left {occupant.uid !==
+												class="font-bold text-slate-100 truncate max-w-full text-left {occupant.uid !==
 												localUid
 													? 'hover:text-amber-300 cursor-pointer'
 													: 'cursor-default'}"
