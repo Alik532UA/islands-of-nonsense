@@ -1,5 +1,6 @@
 import { connect } from './firebase';
 import { isDenied } from './denied';
+import { inMessageTurn } from './messagePace';
 import { logService } from '$lib/services/logService.svelte';
 
 export type ChatKind = 'text' | 'emote' | 'system';
@@ -42,7 +43,7 @@ export async function sendGlobalChatMessage(
 		if (!msgKey) return false;
 
 		const stamp = serverTimestamp();
-		await update(ref(db), {
+		const patch = {
 			[`globalChat/${msgKey}`]: {
 				senderUid: uid,
 				senderName: senderName.slice(0, 48),
@@ -53,7 +54,8 @@ export async function sendGlobalChatMessage(
 				at: stamp
 			},
 			[`chatCooldowns/${uid}`]: stamp
-		});
+		};
+		await inMessageTurn(() => update(ref(db), patch));
 		return true;
 	} catch (error) {
 		if (!isDenied(error)) {
@@ -143,18 +145,24 @@ export async function sendDmMessage(
 		const { uid, db } = await connect();
 		if (peerUid === uid) return false;
 		const threadId = dmThreadId(uid, peerUid);
-		const { push, ref, serverTimestamp, set } = await import('firebase/database');
+		const { push, ref, serverTimestamp, set, update } = await import('firebase/database');
 		// Threads cannot be listed, so account deletion finds them here. Not awaited: rules
 		// that do not know this node yet refuse it, and the message must still go.
 		void set(ref(db, `users/${uid}/dmPeers/${peerUid}`), true).catch(() => {});
-		const msgRef = push(ref(db, `dm/${threadId}/messages`));
-		await set(msgRef, {
-			senderUid: uid,
-			senderName: senderName.slice(0, 48),
-			...(senderAvatar ? { senderAvatar } : {}),
-			text: cleanText,
-			at: serverTimestamp()
-		});
+		const msgKey = push(ref(db, `dm/${threadId}/messages`)).key;
+		if (!msgKey) return false;
+		const stamp = serverTimestamp();
+		const patch = {
+			[`dm/${threadId}/messages/${msgKey}`]: {
+				senderUid: uid,
+				senderName: senderName.slice(0, 48),
+				...(senderAvatar ? { senderAvatar } : {}),
+				text: cleanText,
+				at: stamp
+			},
+			[`chatCooldowns/${uid}`]: stamp
+		};
+		await inMessageTurn(() => update(ref(db), patch));
 		return true;
 	} catch (error) {
 		logService.warn('chat', 'DM write failed', { reason: String(error) });

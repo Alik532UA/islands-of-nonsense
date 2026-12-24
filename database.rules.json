@@ -2,7 +2,7 @@
 	"rules": {
 		"__rulesVersion": {
 			"$v": {
-				".read": "auth != null && $v === 'ce248f901e20'"
+				".read": "auth != null && $v === 'f4e819218512'"
 			}
 		},
 		"rooms": {
@@ -688,7 +688,7 @@
 				"inbox": {
 					".read": "auth != null && $uid === auth.uid",
 					"$itemId": {
-						".write": "auth != null && (($uid === auth.uid && !newData.exists()) || (!data.exists() && newData.exists() && newData.child('fromUid').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous'))",
+						".write": "auth != null && (($uid === auth.uid && !newData.exists()) || (!data.exists() && newData.exists() && newData.child('fromUid').val() === auth.uid && auth.token.firebase.sign_in_provider !== 'anonymous' && newData.parent().parent().parent().parent().child('chatCooldowns').child(auth.uid).val() === newData.child('at').val() && (!data.parent().parent().parent().parent().child('chatCooldowns').child(auth.uid).exists() || data.parent().parent().parent().parent().child('chatCooldowns').child(auth.uid).val() <= now - 800)))",
 						".validate": "newData.hasChildren(['type', 'fromUid', 'fromName', 'at'])",
 						"type": {
 							".validate": "newData.val() === 'follower' || newData.val() === 'room_invite'"
@@ -850,7 +850,7 @@
 				".read": "auth != null && ($threadId.beginsWith(auth.uid + '__') || $threadId.endsWith('__' + auth.uid))",
 				"messages": {
 					"$msgId": {
-						".write": "auth != null && ($threadId.beginsWith(auth.uid + '__') || $threadId.endsWith('__' + auth.uid)) && (newData.exists() ? !data.exists() && newData.child('senderUid').val() === auth.uid : data.child('senderUid').val() === auth.uid)",
+						".write": "auth != null && ($threadId.beginsWith(auth.uid + '__') || $threadId.endsWith('__' + auth.uid)) && (newData.exists() ? !data.exists() && newData.child('senderUid').val() === auth.uid && newData.parent().parent().parent().parent().child('chatCooldowns').child(auth.uid).val() === newData.child('at').val() && (!data.parent().parent().parent().parent().child('chatCooldowns').child(auth.uid).exists() || data.parent().parent().parent().parent().child('chatCooldowns').child(auth.uid).val() <= now - 800) : data.child('senderUid').val() === auth.uid)",
 						".validate": "newData.hasChildren(['senderUid', 'text', 'at'])",
 						"senderUid": {
 							".validate": "newData.val() === auth.uid"

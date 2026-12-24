@@ -1,5 +1,6 @@
 import { t } from '$lib/i18n';
 import { connect } from './firebase';
+import { inMessageTurn } from './messagePace';
 import { readRewards } from './rewards';
 import { logService } from '$lib/services/logService.svelte';
 import type { Profile } from './account';
@@ -254,6 +255,9 @@ export async function followUser(targetUid: string, myProfile: Profile | null): 
 					...signature,
 					at: stamp
 				};
+				updates[`chatCooldowns/${uid}`] = stamp;
+				await inMessageTurn(() => update(ref(db), updates));
+				return true;
 			}
 		}
 		await update(ref(db), updates);
@@ -299,17 +303,23 @@ export async function sendRoomInvite(targetUid: string, roomCode: string): Promi
 		if ((auth.currentUser?.isAnonymous ?? true) || !targetUid || targetUid === uid) {
 			return false;
 		}
-		const { push, ref, serverTimestamp, set } = await import('firebase/database');
+		const { push, ref, serverTimestamp, update } = await import('firebase/database');
 		const signature = await ownSignature();
 		if (!signature) return false;
-		const itemRef = push(ref(db, `users/${targetUid}/inbox`));
-		await set(itemRef, {
-			type: 'room_invite',
-			fromUid: uid,
-			...signature,
-			roomCode: roomCode.toUpperCase(),
-			at: serverTimestamp()
-		});
+		const inboxKey = push(ref(db, `users/${targetUid}/inbox`)).key;
+		if (!inboxKey) return false;
+		const stamp = serverTimestamp();
+		const patch = {
+			[`users/${targetUid}/inbox/${inboxKey}`]: {
+				type: 'room_invite',
+				fromUid: uid,
+				...signature,
+				roomCode: roomCode.toUpperCase(),
+				at: stamp
+			},
+			[`chatCooldowns/${uid}`]: stamp
+		};
+		await inMessageTurn(() => update(ref(db), patch));
 		return true;
 	} catch {
 		return false;

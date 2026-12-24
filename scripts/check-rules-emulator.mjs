@@ -109,6 +109,9 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'desyncLogs-root-read-deny', allow: false },
 	{ id: 'desyncLogs-owner-write-read', allow: true },
 	{ id: 'desyncLogs-other-read-deny', allow: false },
+	{ id: 'dm-no-stamp-deny', allow: false },
+	{ id: 'dm-send', allow: true },
+	{ id: 'dm-spam-deny', allow: false },
 	{ id: 'dm-delete-other-deny', allow: false },
 	{ id: 'dm-delete-own', allow: true },
 	{ id: 'globalChat-own-read', allow: true },
@@ -117,9 +120,12 @@ export const EMULATOR_RULE_CASES = [
 	{ id: 'desyncLog-key-malformed-deny', allow: false },
 	{ id: 'find-delete-missing', allow: true },
 	{ id: 'profile-first-save', allow: true },
+	{ id: 'inbox-no-stamp-deny', allow: false },
 	{ id: 'inbox-forged-name-deny', allow: false },
 	{ id: 'inbox-profile-name', allow: true },
-	{ id: 'inbox-overwrite-deny', allow: false }
+	{ id: 'inbox-spam-deny', allow: false },
+	{ id: 'inbox-overwrite-deny', allow: false },
+	{ id: 'inbox-owner-delete', allow: true }
 ];
 
 function authBaseUrl() {
@@ -900,9 +906,21 @@ async function runSuite() {
 	);
 
 	// 10. what account deletion needs: own messages and the lists that lead to them
+	const now = { '.sv': 'timestamp' };
+	const paced = (path, body) =>
+		rtdbRequest('PATCH', '/', {
+			auth: host.idToken,
+			body: { [path.slice(1)]: body, [`chatCooldowns/${hostUid}`]: now }
+		});
+	const nextTurn = () => new Promise((done) => setTimeout(done, 1000));
 	const thread = `/dm/${[hostUid, outsider.localId].sort().join('__')}/messages/m1`;
 	const message = { senderUid: hostUid, text: 'hi', at: { '.sv': 'timestamp' } };
-	await rtdbRequest('PUT', thread, { auth: host.idToken, body: message });
+	await record('dm-no-stamp-deny', false, () =>
+		rtdbRequest('PUT', thread, { auth: host.idToken, body: message })
+	);
+	await nextTurn();
+	await record('dm-send', true, () => paced(thread, message));
+	await record('dm-spam-deny', false, () => paced(thread.replace(/m1$/, 'm2'), message));
 	await record('dm-delete-other-deny', false, () =>
 		rtdbRequest('PUT', thread, { auth: outsider.idToken, body: null })
 	);
@@ -935,24 +953,26 @@ async function runSuite() {
 	);
 
 	const invite = (fromName) => ({
-		auth: host.idToken,
-		body: {
-			type: 'room_invite',
-			fromUid: hostUid,
-			fromName,
-			roomCode: 'AB12CD',
-			at: { '.sv': 'timestamp' }
-		}
+		type: 'room_invite',
+		fromUid: hostUid,
+		fromName,
+		roomCode: 'AB12CD',
+		at: now
 	});
 	const inboxItem = `/users/${outsider.localId}/inbox/i1`;
-	await record('inbox-forged-name-deny', false, () =>
-		rtdbRequest('PUT', inboxItem, invite('Admin'))
+	await nextTurn();
+	await record('inbox-no-stamp-deny', false, () =>
+		rtdbRequest('PUT', inboxItem, { auth: host.idToken, body: invite('HostPlayer') })
 	);
-	await record('inbox-profile-name', true, () =>
-		rtdbRequest('PUT', inboxItem, invite('HostPlayer'))
+	await record('inbox-forged-name-deny', false, () => paced(inboxItem, invite('Admin')));
+	await record('inbox-profile-name', true, () => paced(inboxItem, invite('HostPlayer')));
+	await record('inbox-spam-deny', false, () =>
+		paced(inboxItem.replace(/i1$/, 'i2'), invite('HostPlayer'))
 	);
-	await record('inbox-overwrite-deny', false, () =>
-		rtdbRequest('PUT', inboxItem, invite('HostPlayer'))
+	await nextTurn();
+	await record('inbox-overwrite-deny', false, () => paced(inboxItem, invite('HostPlayer')));
+	await record('inbox-owner-delete', true, () =>
+		rtdbRequest('PUT', inboxItem, { auth: outsider.idToken, body: null })
 	);
 
 	// The client's two steps: the handle first, then the profile with its search row.
