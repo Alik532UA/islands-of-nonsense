@@ -15,11 +15,11 @@ import { accountErrorText } from '$lib/net/accountError';
 import { deleteAccount as eraseAndDeleteAccount } from '$lib/net/erase';
 import { readPlay, mergePlay, writePlay, EMPTY_PLAY, type PlayData } from '$lib/net/play';
 import {
+	boardAllowed,
 	leadersByUids,
 	mergeLeaderRows,
 	publishLeader,
 	topLeaders,
-	withdrawLeader,
 	type Leader
 } from '$lib/net/leaders';
 import {
@@ -30,6 +30,7 @@ import {
 	getLocalPlayData,
 	saveLocalPlayData
 } from '$lib/services/matchProgress.svelte';
+import { savePrivacy } from '$lib/net/social';
 import { rewardsStore } from '$lib/services/rewardsService.svelte';
 import { logService } from '$lib/services/logService.svelte';
 
@@ -42,6 +43,8 @@ export class AccountController {
 	public profileUnread = $state(false);
 	public playData = $state<PlayData>(EMPTY_PLAY);
 	public leaders = $state<Leader[]>([]);
+	/** The player asked not to appear on the leaderboard. */
+	public boardHidden = $state(false);
 	public busy = $state(false);
 	public error = $state<string | null>(null);
 
@@ -90,6 +93,7 @@ export class AccountController {
 				void writePlay(merged);
 			}
 			await rewardsStore.syncWithCloud();
+			await this.readBoardSetting();
 		} catch (err) {
 			logService.warn('account', 'Account controller load failed', { err: String(err) });
 			this.error = accountErrorText(err);
@@ -112,10 +116,22 @@ export class AccountController {
 		} catch (err) {
 			logService.warn('account', 'Load leaders failed', { err: String(err) });
 		}
+		await this.readBoardSetting();
+	}
+
+	private async readBoardSetting() {
+		if (this.state !== 'linked') return;
+		try {
+			this.boardHidden = !(await boardAllowed());
+		} catch (err) {
+			logService.warn('account', 'leaderboard setting not read', { reason: String(err) });
+		}
 	}
 
 	async publishToLeaderboard(): Promise<boolean> {
 		if (this.state !== 'linked' || !this.profile || this.playData.score <= 0) return false;
+		// Pressing the button is the consent that hiding took away.
+		if (!(await savePrivacy('board', true))) return false;
 		const ok = await publishLeader(
 			this.profile,
 			this.playData.score,
@@ -127,9 +143,11 @@ export class AccountController {
 		return ok;
 	}
 
-	async withdrawFromLeaderboard(): Promise<void> {
-		await withdrawLeader();
-		await this.loadLeaders();
+	/** Turns the setting off too: without that the next match would publish the row again. */
+	async hideFromLeaderboard(): Promise<boolean> {
+		const ok = await savePrivacy('board', false);
+		if (ok) await this.loadLeaders();
+		return ok;
 	}
 
 	async link(email: string, pass: string): Promise<boolean> {

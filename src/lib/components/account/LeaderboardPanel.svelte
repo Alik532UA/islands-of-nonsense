@@ -19,6 +19,7 @@
 
 	interface Props {
 		leaders: Leader[];
+		hidden: boolean;
 		myUid: string | null;
 		accountState: AccountState;
 		profile: Profile | null;
@@ -29,11 +30,12 @@
 		onOpenDm?: (peer: { uid: string; name: string; avatar?: string }) => void;
 		onRefresh: () => Promise<void> | void;
 		onPublish: () => Promise<boolean> | void;
-		onWithdraw: () => Promise<void> | void;
+		onHide: () => Promise<boolean>;
 	}
 
 	let {
 		leaders,
+		hidden,
 		myUid,
 		accountState,
 		profile,
@@ -44,7 +46,7 @@
 		onOpenDm,
 		onRefresh,
 		onPublish,
-		onWithdraw
+		onHide
 	}: Props = $props();
 
 	let scope = $state<'global' | 'friends' | 'country'>('global');
@@ -73,6 +75,10 @@
 		if ((await onPublish()) === false) toast.error(t('account.leaders.publishFailed'));
 	}
 
+	async function hideMine() {
+		if (!(await onHide())) toast.error(t('social.privacy.saveFailed'));
+	}
+
 	async function runAction(fn: () => Promise<unknown> | unknown) {
 		if (busy) return;
 		busy = true;
@@ -96,6 +102,10 @@
 			</div>
 			{#if accountState === 'anonymous'}
 				<div class="text-xs text-slate-300 mt-0.5">{t('account.leaders.linkRequired')}</div>
+			{:else if hidden}
+				<div class="text-xs text-slate-300 mt-0.5" data-testid="leaderboard-hidden">
+					{t('account.leaders.hidden')}
+				</div>
 			{:else if myRank !== null}
 				<div class="text-sm font-black text-amber-300 mt-0.5">
 					#{myRank} · {myScore}
@@ -126,11 +136,12 @@
 					<UiIcon name="upload" class="w-3.5 h-3.5" />
 					<span>{isListed ? t('account.leaders.syncMine') : t('account.leaders.publishMine')}</span>
 				</button>
-				{#if isListed}
+				{#if !hidden}
 					<button
 						type="button"
 						disabled={busy}
-						onclick={() => void runAction(onWithdraw)}
+						onclick={() => void runAction(hideMine)}
+						data-testid="leaderboard-hide-btn"
 						class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
 					>
 						<UiIcon name="eyeOff" class="w-3.5 h-3.5" />

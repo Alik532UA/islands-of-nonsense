@@ -305,8 +305,9 @@ export const en = {
 	'account.leaders.playToJoin': 'Play a match to earn leaderboard points',
 	'account.leaders.syncMine': 'Sync My Entry',
 	'account.leaders.publishMine': 'Publish',
-	'account.leaders.publishFailed':
-		'Your entry was not published. Check that “Show me on leaderboard” is on in Friends → Privacy Settings.',
+	'account.leaders.publishFailed': 'Your entry was not published. Please try again.',
+	'account.leaders.hidden':
+		'You are not on the leaderboard, and new matches will not change that. “Publish” brings you back.',
 	'account.leaders.hideMine': 'Hide Me',
 	'account.leaders.refresh': 'Refresh Board',
 	'account.leaders.scopeGlobal': 'Global',

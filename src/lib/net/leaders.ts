@@ -83,16 +83,6 @@ export async function publishLeader(
 	}
 }
 
-export async function withdrawLeader(): Promise<void> {
-	try {
-		const { uid, db } = await connect();
-		const { ref, remove } = await import('firebase/database');
-		await remove(ref(db, `leaders/${uid}`));
-	} catch (error) {
-		logService.warn('network', 'leader row not withdrawn', { reason: String(error) });
-	}
-}
-
 export async function topLeaders(): Promise<Leader[]> {
 	try {
 		const { db } = await connect();

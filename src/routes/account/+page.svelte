@@ -884,6 +884,7 @@
 		{#if activeTab === 'leaders'}
 			<LeaderboardPanel
 				leaders={controller.leaders}
+				hidden={controller.boardHidden}
 				myUid={controller.uid}
 				accountState={controller.state}
 				profile={controller.profile}
@@ -894,7 +895,7 @@
 				onOpenDm={(peer) => (dmPeer = peer)}
 				onRefresh={() => controller.loadLeaders(friendUids)}
 				onPublish={() => controller.publishToLeaderboard()}
-				onWithdraw={() => controller.withdrawFromLeaderboard()}
+				onHide={() => controller.hideFromLeaderboard()}
 			/>
 		{/if}
 	</div>
