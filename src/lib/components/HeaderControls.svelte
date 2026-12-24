@@ -51,7 +51,7 @@
 		aria-label={t('settings.btn')}
 		data-testid="header-settings-btn"
 	>
-		<UiIcon name="sliders" class="w-4 h-4 text-amber-300 hover:rotate-45 transition-transform" />
+		<UiIcon name="sliders" class="w-4 h-4 text-amber-500 hover:rotate-45 transition-transform" />
 	</button>
 
 	<!-- Account link -->
@@ -82,7 +82,7 @@
 			{#if fullscreen.active}
 				<UiIcon name="minimize2" class="w-4 h-4 text-sky-400" />
 			{:else}
-				<UiIcon name="maximize2" class="w-4 h-4 text-slate-300" />
+				<UiIcon name="maximize2" class="w-4 h-4" />
 			{/if}
 		</button>
 	{/if}

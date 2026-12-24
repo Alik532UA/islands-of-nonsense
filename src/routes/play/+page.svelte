@@ -845,7 +845,7 @@
 					</div>
 					<div class="min-w-0">
 						<div class="flex items-center gap-2 flex-wrap">
-							<span class="text-xs font-black uppercase tracking-wider text-amber-300">
+							<span class="text-xs font-black uppercase tracking-wider text-[var(--color-heading)]">
 								{t('daily.badge')} · {dailySpec.dateKey}
 							</span>
 							<span
@@ -861,10 +861,10 @@
 								</span>
 							{/if}
 						</div>
-						<div class="text-xs text-slate-300 truncate mt-0.5">
-							<span class="font-bold text-sky-300">{dailySpec.westRace}</span>
-							<span class="text-slate-400 mx-1">vs</span>
-							<span class="font-bold text-rose-300">{dailySpec.eastRace}</span>
+						<div class="text-xs truncate mt-0.5">
+							<span class="font-bold text-[var(--color-info)]">{dailySpec.westRace}</span>
+							<span class="text-[var(--color-text-muted)] mx-1">vs</span>
+							<span class="font-bold text-[var(--color-danger)]">{dailySpec.eastRace}</span>
 						</div>
 					</div>
 				</div>
@@ -931,10 +931,10 @@
 						<UiIcon name="swords" class="w-5 h-5 text-sky-300" />
 					</div>
 					<div class="min-w-0">
-						<div class="text-xs font-black uppercase tracking-wider text-sky-300">
+						<div class="text-xs font-black uppercase tracking-wider text-[var(--color-heading)]">
 							{t('ltd.title')}
 						</div>
-						<div class="text-[11px] text-slate-300 truncate mt-0.5">
+						<div class="text-[11px] text-[var(--color-text-muted)] truncate mt-0.5">
 							{t('ltd.subtitle')}
 						</div>
 					</div>

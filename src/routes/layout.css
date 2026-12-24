@@ -399,6 +399,12 @@ html[data-custom-cursor] canvas {
 	min-width: 0;
 }
 
+/* The light themes have a light header: the usual amber title fades into it. */
+[data-theme='light-gray'] .game-header__title > *,
+[data-theme='green'] .game-header__title > * {
+	color: #92400e;
+}
+
 /* Seven buttons leave a phone no room for a title: keep it for screen readers only. */
 @media (max-width: 639px) {
 	.game-header__title {
