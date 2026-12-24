@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	import { t } from '$lib/i18n';
+	import { showcaseText } from '$lib/i18n/showcaseTexts';
 
 	export interface ShowcaseMinimapRow {
 		race: string;
@@ -330,7 +331,7 @@
 					ctx.fillStyle = 'rgba(253, 230, 138, 0.92)';
 					ctx.font = 'bold 8px system-ui, sans-serif';
 					ctx.textBaseline = 'middle';
-					ctx.fillText(row.race, rx + 3, ry + rh / 2);
+					ctx.fillText(showcaseText(row.race), rx + 3, ry + rh / 2);
 				}
 			}
 

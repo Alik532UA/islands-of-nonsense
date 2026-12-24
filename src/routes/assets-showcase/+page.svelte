@@ -49,6 +49,7 @@
 	import UnitSilhouette from '$lib/components/ui/UnitSilhouette.svelte';
 	import GameSelect, { type GameSelectOption } from '$lib/components/ui/GameSelect.svelte';
 	import ShowcaseMinimap from '$lib/components/ShowcaseMinimap.svelte';
+	import { showcaseText as st } from '$lib/i18n/showcaseTexts';
 
 	type ShowcaseCategory = 'all' | 'workers' | 'buildings' | 'units';
 	type ShowcaseViewMode = 'map' | 'menu';
@@ -92,17 +93,22 @@
 	const selectedPlayerColor = $derived(
 		ALL_PLAYER_COLORS.find((c) => c.id === selectedColorId) ?? ALL_PLAYER_COLORS[8]
 	);
-	const raceSelectOptions: GameSelectOption[] = [
-		{ value: 'all', label: 'Усі 12 рас' },
-		...PLAYABLE_RACES.map((r) => ({ value: r, label: r }))
-	];
-	const colorSelectOptions: GameSelectOption[] = ALL_PLAYER_COLORS.map((c) => ({
-		value: String(c.id),
-		label: c.nameUk,
-		colorHex: c.hex
-	}));
+	const raceSelectOptions = $derived<GameSelectOption[]>([
+		{ value: 'all', label: st('Усі 12 рас') },
+		...PLAYABLE_RACES.map((r) => ({ value: r, label: st(r) }))
+	]);
+	const colorSelectOptions = $derived<GameSelectOption[]>(
+		ALL_PLAYER_COLORS.map((c) => ({
+			value: String(c.id),
+			label: st(c.nameUk),
+			colorHex: c.hex
+		}))
+	);
 	let animateUnits = $state(true);
 	let castleHpByDefId = $state<Record<string, number>>({});
+	function stageName(idx: number): string {
+		return idx === 0 ? 'Цілий' : `Пошкодження ${idx}/7`;
+	}
 	function getCastleHpPct(defId: string): number {
 		return castleHpByDefId[defId] ?? 100;
 	}
@@ -212,6 +218,7 @@
 		return placedItemsSnapshot.filter(
 			(item) =>
 				item.title.toLowerCase().includes(q) ||
+				st(item.title).toLowerCase().includes(q) ||
 				item.defId.toLowerCase().includes(q) ||
 				item.subtitle.toLowerCase().includes(q) ||
 				item.race.toLowerCase().includes(q)
@@ -857,7 +864,7 @@
 	function addMapLabel(text: string, x: number, y: number, color: number, size = 15) {
 		if (!labelsLayer) return;
 		const t = new Text({
-			text,
+			text: st(text),
 			style: {
 				fontSize: size,
 				fontWeight: '700',
@@ -880,7 +887,7 @@
 	) {
 		if (!labelsLayer) return;
 		const t = new Text({
-			text,
+			text: st(text),
 			style: {
 				fontSize,
 				fontWeight: '600',
@@ -998,7 +1005,7 @@
 					extraX,
 					extraW
 				} = rows[rIdx];
-				addMapLabel(race.toUpperCase(), 92, rowY - 52, 0xfcd34d);
+				addMapLabel(st(race).toUpperCase(), 92, rowY - 52, 0xfcd34d);
 
 				// Container 1: Castle + Worker
 				terrainG
@@ -1386,7 +1393,7 @@
 						y: cy,
 						radius: 120,
 						title: `Західний замок · Стадія #${idx}`,
-						subtitle: `HD WebP спрайт (${idx === 0 ? 'Цілий' : `Пошкодження ${idx}/7`})`,
+						subtitle: `HD WebP спрайт (${stageName(idx)})`,
 						race: 'Захід',
 						defId: `west_castle_${idx}`
 					});
@@ -1402,7 +1409,7 @@
 						y: cy,
 						radius: 95,
 						title: `Східний замок · Стадія #${idx}`,
-						subtitle: `HD WebP спрайт (${idx === 0 ? 'Цілий' : `Пошкодження ${idx}/7`})`,
+						subtitle: `HD WebP спрайт (${stageName(idx)})`,
 						race: 'Схід',
 						defId: `east_castle_${idx}`
 					});
@@ -2047,6 +2054,7 @@
 		const match = placedItems.find(
 			(item) =>
 				item.title.toLowerCase().includes(q) ||
+				st(item.title).toLowerCase().includes(q) ||
 				item.defId.toLowerCase().includes(q) ||
 				item.subtitle.toLowerCase().includes(q) ||
 				item.race.toLowerCase().includes(q)
@@ -2175,7 +2183,7 @@
 </script>
 
 <svelte:head>
-	<title>Тестова карта асетів — Castle Fight Web</title>
+	<title>{st('Тестова карта асетів — Castle Fight Web')}</title>
 </svelte:head>
 
 <div
@@ -2201,16 +2209,17 @@
 				data-testid="assets-showcase-back-link"
 			>
 				<UiIcon name="arrowLeft" class="w-3.5 h-3.5" />
-				<span>На головну</span>
+				<span>{st('На головну')}</span>
 			</a>
 			{#if viewMode === 'menu'}
 				<div>
 					<h1 class="text-sm sm:text-base font-black text-amber-300 uppercase tracking-wide">
-						Тестова карта всіх асетів
+						{st('Тестова карта всіх асетів')}
 					</h1>
 					<p class="text-[11px] text-slate-400">
-						12 рас · {filteredRaces.length} робітників · {filteredBuildings.length} будівель · {allUnitEntries.length}
-						унікальних юнітів · 16 спрайтів замків
+						{st(
+							`12 рас · ${filteredRaces.length} робітників · ${filteredBuildings.length} будівель · ${allUnitEntries.length} унікальних юнітів · 16 спрайтів замків`
+						)}
 					</p>
 				</div>
 			{/if}
@@ -2229,7 +2238,7 @@
 						: 'bg-[#121722] text-cyan-200 hover:bg-slate-800'}"
 					data-testid="assets-showcase-tab-25d"
 				>
-					Pixi бойові моделі
+					{st('Pixi бойові моделі')}
 				</button>
 				<button
 					type="button"
@@ -2242,7 +2251,7 @@
 						: 'bg-[#121722] text-cyan-200 hover:bg-slate-800'}"
 					data-testid="assets-showcase-tab-hd"
 				>
-					HD замки
+					{st('HD замки')}
 				</button>
 				<button
 					type="button"
@@ -2255,7 +2264,7 @@
 						: 'bg-[#121722] text-cyan-200 hover:bg-slate-800'}"
 					data-testid="assets-showcase-tab-silhouettes"
 				>
-					Нові силуети UI
+					{st('Нові силуети UI')}
 				</button>
 			</div>
 
@@ -2274,7 +2283,7 @@
 						: 'bg-[#121722] text-amber-200 hover:bg-slate-800'}"
 					data-testid="assets-showcase-mode-map"
 				>
-					Велика карта
+					{st('Велика карта')}
 				</button>
 				<button
 					type="button"
@@ -2284,7 +2293,7 @@
 						: 'bg-[#121722] text-amber-200 hover:bg-slate-800'}"
 					data-testid="assets-showcase-mode-menu"
 				>
-					Меню
+					{st('Меню')}
 				</button>
 			</div>
 		</div>
@@ -2322,7 +2331,7 @@
 							searchPopupOpen = false;
 						}
 					}}
-					placeholder="Пошук за назвою або ID..."
+					placeholder={st('Пошук за назвою або ID...')}
 					class="px-2.5 py-1 rounded-lg bg-[#0c1017] border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-amber-400 w-36 sm:w-44"
 					data-testid="assets-showcase-search"
 				/>
@@ -2334,8 +2343,8 @@
 							searchPopupOpen = false;
 						}}
 						class="px-1.5 py-1 rounded-lg bg-[#181d28] hover:bg-[#242c3d] border border-[#3b3226] text-slate-300 hover:text-white text-xs font-bold cursor-pointer transition"
-						title="Очистити пошук"
-						aria-label="Очистити пошук"
+						title={st('Очистити пошук')}
+						aria-label={st('Очистити пошук')}
 					>
 						×
 					</button>
@@ -2349,9 +2358,9 @@
 							focusFirstSearchResult();
 						}}
 						class="px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold cursor-pointer transition"
-						title="Перейти до першого результату (Enter)"
+						title={st('Перейти до першого результату (Enter)')}
 					>
-						Знайти ({searchMatches.length})
+						{st('Знайти')} ({searchMatches.length})
 					</button>
 				{/if}
 
@@ -2365,19 +2374,19 @@
 							<div
 								class="flex items-center justify-between px-3 py-2 border-b border-slate-800 bg-[#0e121b] text-[11px] font-bold uppercase tracking-wider text-amber-300"
 							>
-								<span>Знайдені поінти ({searchMatches.length})</span>
+								<span>{st('Знайдені поінти')} ({searchMatches.length})</span>
 								<button
 									type="button"
 									onclick={() => (searchPopupOpen = false)}
 									class="text-slate-400 hover:text-white cursor-pointer px-1 text-sm leading-none"
-									title="Згорнути сітку"
+									title={st('Згорнути сітку')}
 								>
 									×
 								</button>
 							</div>
 							{#if searchMatches.length === 0}
 								<div class="px-3 py-4 text-xs text-slate-400 text-center">
-									Нічого не знайдено за запитом «{searchQuery.trim()}»
+									{st('Нічого не знайдено за запитом')} «{searchQuery.trim()}»
 								</div>
 							{:else}
 								<div class="overflow-y-auto p-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -2400,7 +2409,7 @@
 												{#if thumbUrl}
 													<img
 														src={thumbUrl}
-														alt={item.title}
+														alt={st(item.title)}
 														class="max-w-full max-h-full object-contain drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)]"
 													/>
 												{:else}
@@ -2410,20 +2419,21 @@
 													class="absolute top-1 right-1 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-950/85 text-amber-300 border border-slate-700/80"
 												>
 													{item.kind === 'unit'
-														? 'Юніт'
+														? st('Юніт')
 														: item.kind === 'building'
-															? 'Будівля'
+															? st('Будівля')
 															: item.kind === 'worker'
-																? 'Робітник'
-																: 'Декор'}
+																? st('Робітник')
+																: st('Декор')}
 												</span>
 											</div>
 											<div class="min-w-0">
 												<div class="text-xs font-bold leading-tight line-clamp-2">
-													{item.title}
+													{st(item.title)}
 												</div>
 												<div class="text-[10px] text-slate-400 truncate mt-0.5">
-													{item.race} · <span class="font-mono text-cyan-300">{item.defId}</span>
+													{st(item.race)} ·
+													<span class="font-mono text-cyan-300">{item.defId}</span>
 												</div>
 											</div>
 										</button>
@@ -2438,14 +2448,14 @@
 			<GameSelect
 				bind:value={selectedRace}
 				options={raceSelectOptions}
-				ariaLabel="Фільтр за расою"
+				ariaLabel={st('Фільтр за расою')}
 				testId="assets-showcase-race-select"
 				minMenuWidth={168}
 			/>
 
 			{#if viewMode === 'menu' && graphicsTab === '2.5d'}
 				<div class="flex rounded-lg border border-slate-700 overflow-hidden text-xs font-bold">
-					{#each [['all', 'Усі'], ['workers', 'Робітники'], ['buildings', 'Будівлі'], ['units', 'Юніти']] as [catId, catLabel]}
+					{#each [['all', st('Усі')], ['workers', st('Робітники')], ['buildings', st('Будівлі')], ['units', st('Юніти')]] as [catId, catLabel]}
 						<button
 							type="button"
 							onclick={() => (category = catId as ShowcaseCategory)}
@@ -2466,10 +2476,10 @@
 				'west'
 					? 'bg-blue-950/80 border-blue-500/70 text-blue-200'
 					: 'bg-rose-950/80 border-rose-500/70 text-rose-200'}"
-				title="Напрямок погляду юнітів (Захід / Схід)"
+				title={st('Напрямок погляду юнітів (Захід / Схід)')}
 				data-testid="assets-showcase-facing-btn"
 			>
-				{previewTeam === 'west' ? 'Захід' : 'Схід'}
+				{previewTeam === 'west' ? st('Захід') : st('Схід')}
 			</button>
 
 			<!-- Окреме меню зміни кольору (за замовчуванням — Сірий) -->
@@ -2477,7 +2487,7 @@
 				value={String(selectedColorId)}
 				options={colorSelectOptions}
 				onchange={(val) => (selectedColorId = Number(val))}
-				ariaLabel="Колір юнітів та будівель"
+				ariaLabel={st('Колір юнітів та будівель')}
 				testId="assets-showcase-color-btn"
 				align="right"
 				minMenuWidth={176}
@@ -2490,7 +2500,7 @@
 					? 'bg-emerald-950/80 border-emerald-500/70 text-emerald-200'
 					: 'bg-slate-900 border-slate-700 text-slate-400'}"
 			>
-				{animateUnits ? 'Анімація' : 'Пауза'}
+				{animateUnits ? st('Анімація') : st('Пауза')}
 			</button>
 
 			<button
@@ -2503,9 +2513,9 @@
 				class="px-2.5 py-1 rounded-lg border text-xs font-bold cursor-pointer transition {autoPlayVoices
 					? 'bg-sky-950/80 border-sky-500/70 text-sky-200'
 					: 'bg-slate-900 border-slate-700 text-slate-400'}"
-				title="Автоматично програвати всі репліки підряд при виборі юніта чи робітника"
+				title={st('Автоматично програвати всі репліки підряд при виборі юніта чи робітника')}
 			>
-				{autoPlayVoices ? '🔊 Репліки: Авто' : '🔇 Репліки: Вимк'}
+				{autoPlayVoices ? st('🔊 Репліки: Авто') : st('🔇 Репліки: Вимк')}
 			</button>
 
 			<a
@@ -2513,7 +2523,7 @@
 				data-testid="assets-showcase-audio-link"
 				class="px-2.5 py-1 rounded-lg border border-amber-500/60 bg-amber-950/50 hover:bg-amber-900/60 text-xs font-bold text-amber-200 transition"
 			>
-				🎵 Звуки
+				{st('🎵 Звуки')}
 			</a>
 		</div>
 	</header>
@@ -2522,14 +2532,14 @@
 	{#if viewMode === 'menu' && graphicsTab === 'hd-webp'}
 		<section class="p-4 border-b border-slate-800/80 bg-[#0d121d]">
 			<h2 class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
-				Замки (HD WebP · 8 стадій руйнування для Заходу та Сходу)
+				{st('Замки (HD WebP · 8 стадій руйнування для Заходу та Сходу)')}
 			</h2>
 			<div class="grid grid-cols-4 sm:grid-cols-8 gap-2">
 				{#each WEST_CASTLE_STAGE_URLS as url, idx}
 					<div
 						class="bg-[#131926] border border-blue-500/30 rounded-lg p-1.5 flex flex-col items-center"
 					>
-						<img src={url} alt="Захід стадія {idx}" class="w-16 h-14 object-contain" />
+						<img src={url} alt={st(`Захід стадія ${idx}`)} class="w-16 h-14 object-contain" />
 						<span class="text-[10px] text-blue-300 font-mono mt-1">West #{idx}</span>
 					</div>
 				{/each}
@@ -2537,7 +2547,7 @@
 					<div
 						class="bg-[#131926] border border-rose-500/30 rounded-lg p-1.5 flex flex-col items-center"
 					>
-						<img src={url} alt="Схід стадія {idx}" class="w-16 h-14 object-contain" />
+						<img src={url} alt={st(`Схід стадія ${idx}`)} class="w-16 h-14 object-contain" />
 						<span class="text-[10px] text-rose-300 font-mono mt-1">East #{idx}</span>
 					</div>
 				{/each}
@@ -2587,7 +2597,7 @@
 					<div
 						class="p-4 m-4 rounded-lg bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs"
 					>
-						Помилка ініціалізації рендерера: {renderError}
+						{st('Помилка ініціалізації рендерера')}: {renderError}
 					</div>
 				{/if}
 				<canvas
@@ -2625,7 +2635,7 @@
 									onpointerdown={(e) => e.stopPropagation()}
 									oninput={(e) =>
 										setCastleHpPct(c.defId, Number((e.currentTarget as HTMLInputElement).value))}
-									aria-label="HP для {c.title}"
+									aria-label="{st('HP для')} {st(c.title)}"
 									data-testid="castle-hp-slider-{c.defId}"
 									class="w-24 accent-amber-400 cursor-pointer h-3"
 								/>
@@ -2636,7 +2646,7 @@
 											? 'text-amber-300'
 											: 'text-rose-400'}"
 								>
-									{hp}%·С{stage}
+									{hp}% · {stage}/7
 								</span>
 							</div>
 						{/each}
@@ -2655,7 +2665,7 @@
 								camZoom = Math.max(0.08, +(camZoom - step).toFixed(2));
 							}}
 							class="px-2 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-amber-500/70 text-slate-200 font-bold cursor-pointer transition"
-							title="Віддалити"
+							title={st('Віддалити')}
 						>
 							-
 						</button>
@@ -2663,7 +2673,7 @@
 							type="button"
 							onclick={() => (camZoom = 1)}
 							class="font-mono text-[11px] text-amber-200 hover:text-amber-100 cursor-pointer px-1.5 py-0.5 rounded-md hover:bg-[#242c3d] transition"
-							title="Скинути масштаб до 100% (1:1)"
+							title={st('Скинути масштаб до 100% (1:1)')}
 						>
 							{Math.round(camZoom * 100)}%
 						</button>
@@ -2674,7 +2684,7 @@
 								camZoom = Math.min(2.2, +(camZoom + step).toFixed(2));
 							}}
 							class="px-2 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-amber-500/70 text-slate-200 font-bold cursor-pointer transition"
-							title="Наблизити"
+							title={st('Наблизити')}
 						>
 							+
 						</button>
@@ -2683,15 +2693,15 @@
 							onclick={fitWholeMap}
 							class="px-2.5 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-amber-500/70 text-amber-300 font-bold cursor-pointer transition"
 						>
-							Вся карта
+							{st('Вся карта')}
 						</button>
 						<button
 							type="button"
 							onclick={() => focusWorldPoint(680, 460, 0.9)}
 							class="px-2.5 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-emerald-500/60 text-emerald-300 font-semibold cursor-pointer transition"
-							title="Перейти до рас, будівель та їхніх покращень (Основний острів)"
+							title={st('Перейти до рас, будівель та їхніх покращень (Основний острів)')}
 						>
-							Раси й апгрейди
+							{st('Раси й апгрейди')}
 						</button>
 						<button
 							type="button"
@@ -2704,14 +2714,14 @@
 								}
 							}}
 							class="px-2.5 py-0.5 rounded-md border border-[#3b3226] bg-[#181d28] hover:bg-[#242c3d] hover:border-cyan-500/60 text-cyan-300 font-semibold cursor-pointer transition"
-							title="Перейти до замків та декорацій (Нижній острів)"
+							title={st('Перейти до замків та декорацій (Нижній острів)')}
 						>
-							Замки й декор
+							{st('Замки й декор')}
 						</button>
 						<span
 							class="hidden md:inline text-[11px] text-slate-400 border-l border-[#3b3226] pl-2"
 						>
-							Миша / WASD — рух · Колесо — зум · Клік — деталі
+							{st('Миша / WASD — рух · Колесо — зум · Клік — деталі')}
 						</span>
 					</div>
 
@@ -2746,13 +2756,13 @@
 					<div
 						class="flex items-center justify-between text-xs font-bold uppercase tracking-wider text-amber-300 border-b border-slate-800 pb-1.5"
 					>
-						<span>Інспектор асету</span>
+						<span>{st('Інспектор асету')}</span>
 						{#if viewMode === 'map' && selectedItem}
 							<button
 								type="button"
 								onclick={() => (selectedItem = null)}
 								class="text-slate-400 hover:text-white cursor-pointer px-1"
-								title="Закрити"
+								title={st('Закрити')}
 							>
 								×
 							</button>
@@ -2760,8 +2770,8 @@
 					</div>
 					{#if selectedItem}
 						<div>
-							<div class="text-base font-black text-amber-200">{selectedItem.title}</div>
-							<div class="text-xs text-slate-400">{selectedItem.subtitle}</div>
+							<div class="text-base font-black text-amber-200">{st(selectedItem.title)}</div>
+							<div class="text-xs text-slate-400">{st(selectedItem.subtitle)}</div>
 							<div class="flex items-center justify-between gap-2 mt-1.5">
 								<span class="text-[11px] font-mono text-cyan-300 truncate">
 									ID: {selectedItem.defId}
@@ -2770,16 +2780,20 @@
 									type="button"
 									onclick={() => selectedItem && void copyAssetInfo(selectedItem)}
 									class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[10px] font-bold text-slate-200 cursor-pointer shrink-0 transition"
-									title="Скопіювати ID та назву в буфер обміну"
+									title={st('Скопіювати ID та назву в буфер обміну')}
 								>
 									{copiedLabel === `${selectedItem.defId} — ${selectedItem.title}`
-										? 'Скопійовано ✓'
-										: 'Копіювати'}
+										? st('Скопійовано ✓')
+										: st('Копіювати')}
 								</button>
 							</div>
-							<div class="text-[11px] text-emerald-300 mt-1">Раса: {selectedItem.race}</div>
+							<div class="text-[11px] text-emerald-300 mt-1">
+								{st('Раса')}: {st(selectedItem.race)}
+							</div>
 							{#if selectedItem.stats}
-								<div class="text-[11px] font-mono text-slate-300 mt-1">{selectedItem.stats}</div>
+								<div class="text-[11px] font-mono text-slate-300 mt-1">
+									{st(selectedItem.stats)}
+								</div>
 							{/if}
 						</div>
 						{#if selectedItem.kind === 'unit' || selectedItem.kind === 'worker'}
@@ -2790,7 +2804,7 @@
 								data-testid="assets-showcase-voice-panel"
 							>
 								<div class="flex items-center justify-between gap-2">
-									<span class="font-bold text-sky-300">Репліки ({voiceCount})</span>
+									<span class="font-bold text-sky-300">{st('Репліки')} ({voiceCount})</span>
 									<button
 										type="button"
 										onclick={() => {
@@ -2805,7 +2819,7 @@
 											? 'bg-rose-950 hover:bg-rose-900 border border-rose-500/60 text-rose-200'
 											: 'bg-sky-600 hover:bg-sky-500 text-white'}"
 									>
-										{isPlayingVoiceSequence ? 'Зупинити' : 'Слухати всі підряд'}
+										{isPlayingVoiceSequence ? st('Зупинити') : st('Слухати всі підряд')}
 									</button>
 								</div>
 								<div class="flex flex-wrap gap-1.5">
@@ -2829,22 +2843,30 @@
 								class="bg-[#0c1017] rounded-lg border border-slate-800 p-2.5 text-[11px] space-y-1 font-mono"
 							>
 								<div>
-									Архетип: <span class="text-amber-300">{selectedItem.unitSpec.archetype}</span>
-								</div>
-								<div>Зброя: <span class="text-cyan-300">{selectedItem.unitSpec.weapon}</span></div>
-								<div>
-									Шолом: <span class="text-emerald-300">{selectedItem.unitSpec.headgear}</span>
+									{st('Архетип')}:
+									<span class="text-amber-300">{selectedItem.unitSpec.archetype}</span>
 								</div>
 								<div>
-									Спина: <span class="text-purple-300">{selectedItem.unitSpec.backgear}</span>
+									{st('Зброя')}: <span class="text-cyan-300">{selectedItem.unitSpec.weapon}</span>
 								</div>
-								<div>Щит: <span class="text-sky-300">{selectedItem.unitSpec.shield}</span></div>
+								<div>
+									{st('Шолом')}:
+									<span class="text-emerald-300">{selectedItem.unitSpec.headgear}</span>
+								</div>
+								<div>
+									{st('Спина')}:
+									<span class="text-purple-300">{selectedItem.unitSpec.backgear}</span>
+								</div>
+								<div>
+									{st('Щит')}: <span class="text-sky-300">{selectedItem.unitSpec.shield}</span>
+								</div>
 							</div>
 						{/if}
 					{:else}
 						<p class="text-xs text-slate-400 leading-relaxed">
-							Натисніть на будь-якого робітника, будівлю чи юніта на карті ліворуч, щоб переглянути
-							його унікальні параметри моделі та характеристики.
+							{st(
+								'Натисніть на будь-якого робітника, будівлю чи юніта на карті ліворуч, щоб переглянути його унікальні параметри моделі та характеристики.'
+							)}
 						</p>
 					{/if}
 				</aside>

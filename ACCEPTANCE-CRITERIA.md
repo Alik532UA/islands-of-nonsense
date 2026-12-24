@@ -841,7 +841,7 @@
 - **Коли (When)**: Перемикає `UA/EN` через `settings.setLocale` або кнопку перемикача мови в `TopBar` чи меню паузи.
 - **Тоді (Then)**: Словники `t(...)` та `settings.locale` оновлюють тексти HUD і модалок наживо без втрати поточного стану гри.
 - **Реалізація**: `src/lib/i18n/index.ts`, `src/lib/components/TopBar.svelte`, `src/lib/components/PauseMenuModal.svelte`
-- **Верифікація**: `src/lib/i18n/i18n.test.ts`, `src/lib/i18n/hardcoded.test.ts`, `src/lib/i18n/battleTexts.test.ts`, `src/lib/net/accountError.test.ts`, `src/lib/components/pauseMenu.test.ts`, `tests/game.spec.ts`
+- **Верифікація**: `src/lib/i18n/i18n.test.ts`, `src/lib/i18n/hardcoded.test.ts`, `src/lib/i18n/battleTexts.test.ts`, `src/lib/i18n/showcaseTexts.test.ts`, `src/lib/net/accountError.test.ts`, `src/lib/components/pauseMenu.test.ts`, `tests/game.spec.ts`
 
 ### [AC-UI-5] Адаптивність модальних вікон, A11y Announcer та WCAG 2.2 AA аудит
 

@@ -17,6 +17,7 @@
 		UNIT_VOICE_VARIANTS
 	} from '$lib/services/audio';
 	import { settings } from '$lib/services/settings.svelte';
+	import { showcaseText as st } from '$lib/i18n/showcaseTexts';
 
 	interface SfxEntry {
 		id: string;
@@ -266,6 +267,7 @@
 					.filter(
 						(u) =>
 							u.name.toLowerCase().includes(unitSearch.trim().toLowerCase()) ||
+							st(`${u.name} · ${u.race}`).toLowerCase().includes(unitSearch.trim().toLowerCase()) ||
 							u.id.toLowerCase().includes(unitSearch.trim().toLowerCase()) ||
 							u.race.toLowerCase().includes(unitSearch.trim().toLowerCase())
 					)
@@ -332,7 +334,7 @@
 </script>
 
 <svelte:head>
-	<title>Вітрина звуків (4 шаблони) — Castle Fight</title>
+	<title>{st('Вітрина звуків (4 шаблони) — Castle Fight')}</title>
 </svelte:head>
 
 <div class="min-h-screen bg-[#0b0e16] text-slate-100 flex flex-col">
@@ -345,20 +347,20 @@
 				href={resolve('/')}
 				class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 transition"
 			>
-				← Меню
+				{st('← Меню')}
 			</a>
 			<a
 				href={resolve('/assets-showcase')}
 				class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold text-amber-300 transition"
 				data-testid="audio-showcase-assets-link"
 			>
-				Вітрина асетів
+				{st('Вітрина асетів')}
 			</a>
 			<div>
 				<h1 class="text-sm sm:text-base font-black text-amber-300 tracking-wide">
-					Вітрина звуків та озвучки (4 шаблони)
+					{st('Вітрина звуків та озвучки (4 шаблони)')}
 				</h1>
-				<p class="text-[11px] text-slate-400">{lastPlayedLabel}</p>
+				<p class="text-[11px] text-slate-400">{st(lastPlayedLabel)}</p>
 			</div>
 		</div>
 
@@ -386,7 +388,7 @@
 				class="flex items-center gap-3 bg-[#121722] border border-slate-700 rounded-lg px-2.5 py-1 text-[11px]"
 			>
 				<label class="flex items-center gap-1.5">
-					<span class="text-slate-400">Ефекти</span>
+					<span class="text-slate-400">{st('Ефекти')}</span>
 					<input
 						type="range"
 						min="0"
@@ -399,7 +401,7 @@
 					<span class="font-mono text-amber-300 w-8">{Math.round(settings.volume * 100)}%</span>
 				</label>
 				<label class="flex items-center gap-1.5">
-					<span class="text-slate-400">Озвучка</span>
+					<span class="text-slate-400">{st('Озвучка')}</span>
 					<input
 						type="range"
 						min="0"
@@ -427,14 +429,14 @@
 						: 'border-slate-800 bg-[#121722] hover:border-slate-600'}"
 				>
 					<div class="flex items-center justify-between gap-2">
-						<span class="text-xs font-black text-white">{PACK_META[pack].label}</span>
+						<span class="text-xs font-black text-white">{st(PACK_META[pack].label)}</span>
 						{#if activePack === pack}
 							<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950">
-								Активний
+								{st('Активний')}
 							</span>
 						{/if}
 					</div>
-					<p class="text-[11px] text-slate-400 mt-1">{PACK_META[pack].desc}</p>
+					<p class="text-[11px] text-slate-400 mt-1">{st(PACK_META[pack].desc)}</p>
 				</button>
 			{/each}
 		</section>
@@ -445,7 +447,7 @@
 				<h2
 					class="text-xs font-black uppercase tracking-wider text-amber-300 border-b border-slate-800 pb-1"
 				>
-					{cat.label}
+					{st(cat.label)}
 				</h2>
 				<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
 					{#each SFX_LIST.filter((s) => s.category === cat.id) as entry}
@@ -455,14 +457,14 @@
 						>
 							<div class="flex items-start justify-between gap-2">
 								<div>
-									<div class="text-sm font-bold text-slate-100">{entry.title}</div>
-									<div class="text-[11px] text-slate-400">{entry.description}</div>
+									<div class="text-sm font-bold text-slate-100">{st(entry.title)}</div>
+									<div class="text-[11px] text-slate-400">{st(entry.description)}</div>
 								</div>
 								<button
 									type="button"
 									onclick={() => playWithPack(entry, activePack)}
 									class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black shrink-0 cursor-pointer flex items-center gap-1"
-									title="Відтворити в активному шаблоні"
+									title={st('Відтворити в активному шаблоні')}
 								>
 									<UiIcon name="play" class="w-3.5 h-3.5" />
 									<span>Play</span>
@@ -479,7 +481,7 @@
 										class="px-1.5 py-1 rounded text-[10px] font-bold border transition cursor-pointer truncate {PACK_META[
 											pack
 										].badgeClass} hover:brightness-125"
-										title="Відтворити у шаблоні {PACK_META[pack].label}"
+										title="{st('Відтворити у шаблоні')} {st(PACK_META[pack].label)}"
 									>
 										{PACK_META[pack].short}
 									</button>
@@ -494,7 +496,9 @@
 		<!-- Music Tracks -->
 		<section class="space-y-2.5">
 			<div class="flex items-center justify-between border-b border-slate-800 pb-1">
-				<h2 class="text-xs font-black uppercase tracking-wider text-emerald-300">Фонова музика</h2>
+				<h2 class="text-xs font-black uppercase tracking-wider text-emerald-300">
+					{st('Фонова музика')}
+				</h2>
 				<button
 					type="button"
 					onclick={() => settings.setMusicEnabled(!settings.musicEnabled)}
@@ -502,7 +506,7 @@
 						? 'bg-emerald-950/70 border-emerald-500/60 text-emerald-300'
 						: 'bg-slate-900 border-slate-700 text-slate-400'}"
 				>
-					{settings.musicEnabled ? 'Музика: Увімкнена' : 'Музика: Вимкнена'}
+					{settings.musicEnabled ? st('Музика: Увімкнена') : st('Музика: Вимкнена')}
 				</button>
 			</div>
 			<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -519,8 +523,8 @@
 							? 'border-emerald-400 bg-emerald-950/30'
 							: 'border-slate-800 bg-[#121722] hover:border-slate-600'}"
 					>
-						<div class="text-sm font-bold text-slate-100">{track.title}</div>
-						<div class="text-[11px] text-slate-400 mt-0.5">{track.desc}</div>
+						<div class="text-sm font-bold text-slate-100">{st(track.title)}</div>
+						<div class="text-[11px] text-slate-400 mt-0.5">{st(track.desc)}</div>
 					</button>
 				{/each}
 			</div>
@@ -530,17 +534,17 @@
 		<section class="space-y-3">
 			<div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-1">
 				<h2 class="text-xs font-black uppercase tracking-wider text-sky-300">
-					Репліки робітників (12 рас × 5) та юнітів (× 3)
+					{st('Репліки робітників (12 рас × 5) та юнітів (× 3)')}
 				</h2>
 				{#if playingVoiceInfo}
 					<div class="flex items-center gap-2">
-						<span class="text-xs text-sky-300 font-semibold">{playingVoiceInfo}</span>
+						<span class="text-xs text-sky-300 font-semibold">{st(playingVoiceInfo)}</span>
 						<button
 							type="button"
 							onclick={stopVoices}
 							class="px-2.5 py-1 rounded bg-rose-950 border border-rose-500/60 text-rose-200 text-xs font-bold cursor-pointer"
 						>
-							Зупинити
+							{st('Зупинити')}
 						</button>
 					</div>
 				{/if}
@@ -550,13 +554,13 @@
 				<!-- Worker Voices -->
 				<div class="p-3.5 rounded-xl bg-[#121722] border border-slate-800 space-y-3">
 					<div class="flex items-center justify-between">
-						<span class="text-xs font-bold text-slate-200">Робітники (оберіть расу)</span>
+						<span class="text-xs font-bold text-slate-200">{st('Робітники (оберіть расу)')}</span>
 						<button
 							type="button"
 							onclick={() => playWorkerRaceAll(selectedVoiceRace)}
 							class="px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer"
 						>
-							Слухати всі 5 ({selectedVoiceRace})
+							{st('Слухати всі 5')} ({st(selectedVoiceRace)})
 						</button>
 					</div>
 					<div class="flex flex-wrap gap-1.5">
@@ -572,7 +576,7 @@
 									? 'bg-sky-500 text-slate-950 border-sky-400'
 									: 'bg-slate-900 border-slate-700 text-slate-300 hover:bg-slate-800'}"
 							>
-								{race}
+								{st(race)}
 							</button>
 						{/each}
 					</div>
@@ -597,11 +601,13 @@
 				<!-- Unit Voices -->
 				<div class="p-3.5 rounded-xl bg-[#121722] border border-slate-800 space-y-3">
 					<div class="flex items-center justify-between gap-2">
-						<span class="text-xs font-bold text-slate-200">Юніти (пошук по назві / ID / расі)</span>
+						<span class="text-xs font-bold text-slate-200">
+							{st('Юніти (пошук по назві / ID / расі)')}
+						</span>
 						<input
 							type="text"
 							bind:value={unitSearch}
-							placeholder="Пошук юніта..."
+							placeholder={st('Пошук юніта...')}
 							class="px-2.5 py-1 rounded-lg bg-[#0b0e16] border border-slate-700 text-xs text-slate-100 w-44"
 						/>
 					</div>
@@ -611,8 +617,8 @@
 								class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg bg-[#0c1018] border border-slate-800 text-xs"
 							>
 								<div class="truncate">
-									<div class="font-bold text-slate-200 truncate">{u.name}</div>
-									<div class="text-[10px] text-slate-500">{u.race} · {u.id}</div>
+									<div class="font-bold text-slate-200 truncate">{st(u.name)}</div>
+									<div class="text-[10px] text-slate-500">{st(u.race)} · {u.id}</div>
 								</div>
 								<button
 									type="button"

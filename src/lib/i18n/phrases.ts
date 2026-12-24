@@ -1,5 +1,3 @@
-import { getLocale } from './index';
-
 const CYRILLIC = /[А-Яа-яІіЇїЄєҐґ]/;
 
 /**
@@ -13,8 +11,4 @@ export function translatePhrase(dictionary: Record<string, string>, text: string
 	if (found === undefined) return null;
 	let next = 0;
 	return found.replace(/#/g, () => numbers[next++] ?? '');
-}
-
-export function phraseTranslator(dictionary: Record<string, string>): (text: string) => string {
-	return (text) => (getLocale() === 'en' ? (translatePhrase(dictionary, text) ?? text) : text);
 }
