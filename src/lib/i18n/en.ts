@@ -1286,5 +1286,51 @@ export const en = {
 	'online.error.spectate': 'Could not join as a spectator',
 	'online.error.notFound': 'Room {code} was not found or is already closed',
 	'online.error.full': 'Room {code} is already full',
-	'common.skipToContent': 'Skip to content'
+	'common.skipToContent': 'Skip to content',
+
+	// Guide, portraits and the showcase minimap
+	'portrait.ownCastle': 'Your Castle',
+	'portrait.enemyCastle': 'Enemy Castle',
+	'portrait.squad': 'Squad',
+	'portrait.boss': 'Boss',
+	'portrait.nothing': 'Select',
+	'guide.title': 'Game Guide',
+	'guide.close': 'Close the guide',
+	'guide.subtitle': 'Castle Fight rules, economy, armor matrix and controls',
+	'guide.economy': 'Economy and match rules',
+	'guide.income': 'Periodic income:',
+	'guide.incomeText':
+		'gold arrives every 5+ seconds (the interval grows each minute); the amount depends on the value of your buildings, the Forge and Treasure Chests.',
+	'guide.bounty': 'Kill bounty:',
+	'guide.bountyText':
+		'you get gold for every enemy unit killed. Killing enemies near the castle with the Rescue Strike (E) brings 2× gold.',
+	'guide.commanders': 'Commanders (C):',
+	'guide.commandersText':
+		'build a Commander Hall (250g + 250w) to pick a commander for free. Changing it later costs 250g + 250w or is free every 5 minutes. A random commander doubles its bonus (×2).',
+	'guide.lumber': 'Lumber and bridges:',
+	'guide.lumberText':
+		'a finished building returns 100% of its price as lumber. A broken bridge can be rebuilt for 50w.',
+	'guide.food': 'Legendary buildings and Food:',
+	'guide.foodText': 'they need a Food limit; raise it with Golden Cheese from the Shop (B).',
+	'guide.matrix': 'Effectiveness matrix: attack and armor types',
+	'guide.hotkeys': 'Control hotkeys',
+	'guide.space': 'Space',
+	'guide.key.build': 'Worker building grid',
+	'guide.key.commander': 'Commander window (needs a Commander Hall)',
+	'guide.key.forge': 'War Forge (needs a Forge; Attack, Armor, Economy)',
+	'guide.key.shop': 'Shop (needs a Shop; Golden Cheese, Scrolls)',
+	'guide.key.ability': 'Race ability / Repair a building or the castle',
+	'guide.key.rescue': 'Rescue Strike near the castle (2× gold)',
+	'guide.key.worker': 'Select the worker (2×: move the camera to it)',
+	'guide.key.pause': 'Pause / Resume the game',
+	'guide.key.help': 'Game guide / Hotkeys',
+	'guide.key.esc': 'Cancel the selection or open the match menu',
+	'showcaseMap.show': 'Show the minimap',
+	'showcaseMap.map': 'Map',
+	'showcaseMap.canvas': 'Showcase showcaseMap. Click or drag to move the camera',
+	'showcaseMap.terrain': 'Toggle terrain detail',
+	'showcaseMap.fit': 'Whole map',
+	'showcaseMap.moveHint': 'Move the minimap (double-click resets it)',
+	'showcaseMap.move': 'Move the minimap',
+	'showcaseMap.hide': 'Hide the minimap'
 } as const;

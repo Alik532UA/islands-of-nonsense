@@ -19,13 +19,12 @@ const NOT_CHECKED = [
 	/^lib\/components\/(CombatMatrixTooltip|CommandCard|EntityInspectDetails|PauseMenuModal|RadialMenu|SettingsModal)\.svelte$/,
 	/^routes\/\+layout\.svelte$/,
 	// Race and unit names used as keys, patterns or a word filter
-	/^lib\/components\/(ArenaQuickDocks|BattleArena|MatchConfigModal|ui\/UnitSilhouette)\.svelte$/,
+	/^lib\/components\/(ArenaQuickDocks|BattleArena|EntityPortrait|MatchConfigModal|ui\/UnitSilhouette)\.svelte$/,
 	/^lib\/services\/(audio|chatModeration\.svelte|settings\.svelte)\.ts$/,
 	/^lib\/ltd\/ui\/LtdArenaView\.svelte$/,
-	// Game content, translated by entityNames.ts or not translated yet
+	// Game content, translated on screen by entityNames.ts and battleTexts.ts
 	/^lib\/(engine|renderer)\//,
 	/^lib\/ltd\/(data|engine|renderer)\//,
-	/^lib\/components\/(EntityPortrait|GuideModal|ShowcaseMinimap)\.svelte$/,
 	/^routes\/(assets|audio)-showcase\//
 ];
 

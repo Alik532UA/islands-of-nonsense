@@ -5,6 +5,7 @@
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	import Avatar from '$lib/components/ui/Avatar.svelte';
 	import { t } from '$lib/i18n';
+	import { localizeRaceName } from '$lib/i18n/entityNames';
 	import { settings } from '$lib/services/settings.svelte';
 	import { storage } from '$lib/services/storage';
 	import { getDailyChallengeSpec } from '$lib/config/dailyChallenge';
@@ -253,6 +254,11 @@
 		launchMatch(buildQuickMatchConfig('vsBot', currentQuickState()), 'vsBot');
 	}
 
+	function raceLabel(id: string) {
+		if (id === 'in_game') return t('match.inGame');
+		return id === 'random' ? t('match.random') : localizeRaceName(id, settings.locale);
+	}
+
 	function startSandboxQuick() {
 		launchMatch(buildQuickMatchConfig('sandbox', currentQuickState()), 'sandbox');
 	}
@@ -438,13 +444,13 @@
 						)}
 						{@render cycleRow(
 							t('play.label.yourRace'),
-							PLAYER_RACES[vsBotWestRaceIndex].label,
+							raceLabel(PLAYER_RACES[vsBotWestRaceIndex].id),
 							() => (vsBotWestRaceIndex = cycle(PLAYER_RACES, vsBotWestRaceIndex, -1)),
 							() => (vsBotWestRaceIndex = cycle(PLAYER_RACES, vsBotWestRaceIndex, 1))
 						)}
 						{@render cycleRow(
 							t('play.label.botRace'),
-							BOT_RACES[vsBotEastRaceIndex].label,
+							raceLabel(BOT_RACES[vsBotEastRaceIndex].id),
 							() => (vsBotEastRaceIndex = cycle(BOT_RACES, vsBotEastRaceIndex, -1)),
 							() => (vsBotEastRaceIndex = cycle(BOT_RACES, vsBotEastRaceIndex, 1))
 						)}
@@ -586,13 +592,13 @@
 						)}
 						{@render cycleRow(
 							t('play.label.yourRace'),
-							PLAYER_RACES[sandboxWestRaceIndex].label,
+							raceLabel(PLAYER_RACES[sandboxWestRaceIndex].id),
 							() => (sandboxWestRaceIndex = cycle(PLAYER_RACES, sandboxWestRaceIndex, -1)),
 							() => (sandboxWestRaceIndex = cycle(PLAYER_RACES, sandboxWestRaceIndex, 1))
 						)}
 						{@render cycleRow(
 							t('play.label.botRace'),
-							BOT_RACES[sandboxEastRaceIndex].label,
+							raceLabel(BOT_RACES[sandboxEastRaceIndex].id),
 							() => (sandboxEastRaceIndex = cycle(BOT_RACES, sandboxEastRaceIndex, -1)),
 							() => (sandboxEastRaceIndex = cycle(BOT_RACES, sandboxEastRaceIndex, 1))
 						)}
@@ -708,13 +714,13 @@
 						)}
 						{@render cycleRow(
 							t('play.label.westRace'),
-							BOT_RACES[botVsBotWestRaceIndex].label,
+							raceLabel(BOT_RACES[botVsBotWestRaceIndex].id),
 							() => (botVsBotWestRaceIndex = cycle(BOT_RACES, botVsBotWestRaceIndex, -1)),
 							() => (botVsBotWestRaceIndex = cycle(BOT_RACES, botVsBotWestRaceIndex, 1))
 						)}
 						{@render cycleRow(
 							t('play.label.eastRace'),
-							BOT_RACES[botVsBotEastRaceIndex].label,
+							raceLabel(BOT_RACES[botVsBotEastRaceIndex].id),
 							() => (botVsBotEastRaceIndex = cycle(BOT_RACES, botVsBotEastRaceIndex, -1)),
 							() => (botVsBotEastRaceIndex = cycle(BOT_RACES, botVsBotEastRaceIndex, 1))
 						)}
@@ -862,9 +868,13 @@
 							{/if}
 						</div>
 						<div class="text-xs truncate mt-0.5">
-							<span class="font-bold text-[var(--color-info)]">{dailySpec.westRace}</span>
+							<span class="font-bold text-[var(--color-info)]">
+								{localizeRaceName(dailySpec.westRace, settings.locale)}
+							</span>
 							<span class="text-[var(--color-text-muted)] mx-1">vs</span>
-							<span class="font-bold text-[var(--color-danger)]">{dailySpec.eastRace}</span>
+							<span class="font-bold text-[var(--color-danger)]">
+								{localizeRaceName(dailySpec.eastRace, settings.locale)}
+							</span>
 						</div>
 					</div>
 				</div>
@@ -908,7 +918,9 @@
 									<Avatar avatar={row.avatar ?? 'castle:amber'} size={20} showDefault />
 									<span class="font-bold text-slate-200 truncate">{row.name}</span>
 									{#if row.race}
-										<span class="text-[10px] text-slate-400">({row.race})</span>
+										<span class="text-[10px] text-slate-400">
+											({localizeRaceName(row.race, settings.locale)})
+										</span>
 									{/if}
 								</div>
 								<span class="font-mono font-black text-emerald-300">{row.score}</span>

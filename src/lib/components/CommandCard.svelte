@@ -972,9 +972,10 @@
 							: isAffordable
 								? 'bg-[#1b2230] hover:bg-[#28354d] border-[#544738] hover:border-[#8c7456]'
 								: 'bg-[#12161f] border-[#2d3748] opacity-50 grayscale cursor-not-allowed'}"
-					aria-label="{bld.name} ({effectiveGoldCost}g{bldLumber > 0
-						? `, ${bldLumber}w`
-						: ''}) {hotkey}"
+					aria-label="{localizeEntityName(
+						bld.name,
+						settings.locale
+					)} ({effectiveGoldCost}g{bldLumber > 0 ? `, ${bldLumber}w` : ''}) {hotkey}"
 				>
 					<!-- Archetype icon in top-left corner -->
 					<div

@@ -5,6 +5,7 @@
 	import { formatRaceName, getUnit, isLegendaryBuilding } from '../engine/gameData';
 	import { getRaceAbility } from '../engine/raceAbilities';
 	import { t } from '$lib/i18n';
+	import { localizeEntityName, localizeRaceName } from '$lib/i18n/entityNames';
 	import { settings } from '../services/settings.svelte';
 	import { BATTLE_COMMAND_ROUTER_KEY, type BattleCommandRouter } from '$lib/net/onlineMatchSetup';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
@@ -280,7 +281,7 @@
 		const unitDef = b.unit ? (getUnit(b.unit) ?? null) : null;
 		return {
 			id: b.id,
-			name: b.name,
+			name: localizeEntityName(b.name, settings.locale),
 			subtitle: `${gCost}g${lCost > 0 ? ` ${lCost}w` : ''}`,
 			goldCost: gCost,
 			lumberCost: lCost,
@@ -569,7 +570,9 @@
 						<span
 							class="text-[11px] font-black text-amber-200 text-center leading-tight line-clamp-2 max-w-[138px]"
 						>
-							{hoveredItem.unitDef ? hoveredItem.unitDef.name : hoveredItem.name}
+							{hoveredItem.unitDef
+								? localizeEntityName(hoveredItem.unitDef.name, settings.locale)
+								: hoveredItem.name}
 						</span>
 						{#if hoveredItem.unitDef}
 							<span class="text-[10px] font-mono text-emerald-300 font-bold leading-none">
@@ -617,7 +620,7 @@
 						{/if}
 					</span>
 					<span class="text-[10.5px] font-semibold text-slate-300 truncate max-w-[126px]">
-						{formatRaceName(playerRace)}
+						{localizeRaceName(formatRaceName(playerRace), settings.locale)}
 					</span>
 					<div
 						class="flex items-center gap-2.5 px-2.5 py-1 rounded-[6px] bg-[#080b12]/80 border border-[#544738]/70 text-[10.5px] font-mono font-bold mt-1"
@@ -786,7 +789,7 @@
 					{#if hoveredItem.unitDef}
 						<span class="text-[11.5px] text-sky-300 font-semibold shrink-0 flex items-center gap-1">
 							<UiIcon name="swords" class="w-3.5 h-3.5 text-amber-300" />
-							{hoveredItem.unitDef.name}
+							{localizeEntityName(hoveredItem.unitDef.name, settings.locale)}
 						</span>
 					{/if}
 				</div>

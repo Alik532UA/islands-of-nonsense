@@ -24,6 +24,8 @@ import {
 	RESCUE_STRIKE_CAST_RANGE,
 	RESCUE_STRIKE_RADIUS
 } from '../engine/constants';
+import { getLocale } from '$lib/i18n';
+import { localizeBattleText } from '$lib/i18n/battleTexts';
 import { rc, rr, ci, el } from './gfx';
 
 export class OverlayRenderer {
@@ -395,13 +397,15 @@ export class OverlayRenderer {
 	}
 
 	public drawFloatingTexts(container: Container, texts: FloatingText[]): void {
+		const locale = getLocale();
 		let i = 0;
 		for (; i < texts.length; i++) {
 			const ft = texts[i];
+			const text = localizeBattleText(ft.text, locale);
 			let pixiText = this.textPool[i];
 			if (!pixiText) {
 				pixiText = new Text({
-					text: ft.text,
+					text,
 					style: {
 						fontFamily: 'system-ui, -apple-system, sans-serif',
 						fontSize: 13,
@@ -414,7 +418,7 @@ export class OverlayRenderer {
 				this.textPool.push(pixiText);
 				container.addChild(pixiText);
 			}
-			pixiText.text = ft.text;
+			pixiText.text = text;
 			pixiText.style.fill = ft.color;
 			pixiText.x = ft.x;
 			pixiText.y = ft.y;

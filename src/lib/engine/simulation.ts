@@ -1773,7 +1773,7 @@ export class Simulation {
 
 		this.units.push(unit);
 		this.activeBossInstanceId = unit.instanceId;
-		this.addFloatingText(`БОСС: ${bossDef.nameUk}!`, centerX, laneY - 40, '#f59e0b');
+		this.addFloatingText(`БОС: ${bossDef.nameUk}!`, centerX, laneY - 40, '#f59e0b');
 		this.onSoundEffect?.('bossSpawn');
 		this.onBossSpawn?.(unit);
 		this.notifyStateChanged();

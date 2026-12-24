@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
+	import { t } from '$lib/i18n';
 
 	export interface ShowcaseMinimapRow {
 		race: string;
@@ -426,14 +427,14 @@
 				setTimeout(() => renderMinimap(), 16);
 			}}
 			class="flex flex-col items-center gap-1.5 px-1.5 py-3 bg-[#131722]/95 hover:bg-[#1f2638] border-y-2 border-l-2 border-r-0 border-[#544738] rounded-l-lg text-amber-300 shadow-2xl transition cursor-pointer active:scale-95 backdrop-blur-md"
-			title="Показати мінікарту"
-			aria-label="Показати мінікарту"
+			title={t('showcaseMap.show')}
+			aria-label={t('showcaseMap.show')}
 			data-testid="showcase-minimap-expand-btn"
 		>
 			<UiIcon name="chevronLeft" class="w-4 h-4 text-amber-300" />
 			<UiIcon name="map" class="w-3.5 h-3.5 text-amber-400" />
 			<span class="text-[9.5px] font-bold uppercase tracking-wider [writing-mode:vertical-rl]">
-				Карта
+				{t('showcaseMap.map')}
 			</span>
 		</button>
 	{:else}
@@ -454,7 +455,7 @@
 					onpointerup={handlePointerUp}
 					onpointercancel={handlePointerUp}
 					class="cursor-crosshair block w-full h-full touch-none"
-					title="Мінікарта вітрини. Клікніть або ведіть, щоб перемістити камеру"
+					title={t('showcaseMap.canvas')}
 					data-testid="showcase-minimap-canvas"
 				></canvas>
 
@@ -466,8 +467,8 @@
 					class="absolute top-0 left-0 z-10 w-7 h-7 rounded-tl-[10px] rounded-br-md border-b border-r flex items-center justify-center transition cursor-pointer active:scale-95 shadow backdrop-blur-sm {simpleTerrainMode
 						? 'bg-[#3b82f6]/70 border-blue-400 text-blue-200'
 						: 'bg-[#1a1510]/85 hover:bg-[#2a241b] border-[#78654c] text-[#c5a880]'}"
-					title="Перемкнути детальність рельєфу"
-					aria-label="Перемкнути детальність рельєфу"
+					title={t('showcaseMap.terrain')}
+					aria-label={t('showcaseMap.terrain')}
 					data-testid="showcase-minimap-terrain-btn"
 				>
 					<UiIcon name="map" class="w-3.5 h-3.5" />
@@ -479,8 +480,8 @@
 					onclick={onFitWholeMap}
 					onpointerdown={(e) => e.stopPropagation()}
 					class="absolute bottom-0 left-0 z-10 w-7 h-7 rounded-bl-[10px] rounded-tr-md border-t border-r bg-[#1a1510]/85 hover:bg-[#2a241b] border-[#78654c] flex items-center justify-center text-amber-300 transition cursor-pointer active:scale-95 shadow backdrop-blur-sm"
-					title="Вся карта"
-					aria-label="Вся карта"
+					title={t('showcaseMap.fit')}
+					aria-label={t('showcaseMap.fit')}
 					data-testid="showcase-minimap-fit-btn"
 				>
 					<UiIcon name="maximize2" class="w-3.5 h-3.5" />
@@ -494,8 +495,8 @@
 					ondblclick={resetDragPosition}
 					onpointerdown={(e) => e.stopPropagation()}
 					class="absolute top-0 right-0 z-10 w-7 h-7 rounded-bl-md border-b border-l bg-[#1a1510]/85 hover:bg-[#2a241b] border-[#78654c] flex items-center justify-center text-[#d4af37] transition cursor-grab active:cursor-grabbing shadow backdrop-blur-sm"
-					title="Перемістити мінікарту (подвійний клік — скинути позицію)"
-					aria-label="Перемістити мінікарту"
+					title={t('showcaseMap.moveHint')}
+					aria-label={t('showcaseMap.move')}
 					data-testid="showcase-minimap-drag-btn"
 				>
 					<UiIcon name="move" class="w-3.5 h-3.5" />
@@ -507,8 +508,8 @@
 					onclick={() => (isCollapsed = true)}
 					onpointerdown={(e) => e.stopPropagation()}
 					class="absolute bottom-0 right-0 z-10 w-7 h-7 rounded-tl-md border-t border-l bg-[#1a1510]/85 hover:bg-[#2a241b] border-[#78654c] flex items-center justify-center text-[#d4af37] transition cursor-pointer active:scale-95 shadow backdrop-blur-sm"
-					title="Приховати мінікарту"
-					aria-label="Приховати мінікарту"
+					title={t('showcaseMap.hide')}
+					aria-label={t('showcaseMap.hide')}
 					data-testid="showcase-minimap-collapse-btn"
 				>
 					<UiIcon name="chevronRight" class="w-3.5 h-3.5" />

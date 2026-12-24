@@ -8,6 +8,8 @@
 	} from '$lib/renderer/castleAssets';
 	import { settings } from '$lib/services/settings.svelte';
 	import { UNITS_MAP } from '$lib/engine/gameData';
+	import { t } from '$lib/i18n';
+	import { localizeEntityName, localizeRaceName } from '$lib/i18n/entityNames';
 	import UnitSilhouette from '$lib/components/ui/UnitSilhouette.svelte';
 
 	let {
@@ -169,7 +171,7 @@
 				: EAST_CASTLE_STAGE_URLS[cStage]}
 		<img
 			src={castleUrl}
-			alt={isFriendly ? 'Ваш Замок' : 'Замок Ворога'}
+			alt={t(isFriendly ? 'portrait.ownCastle' : 'portrait.enemyCastle')}
 			class="w-full h-full object-contain drop-shadow portrait-float"
 		/>
 	{:else}
@@ -245,7 +247,9 @@
 			<path d="M27 61 C27 44 53 44 53 61 Z" fill="#2563eb" stroke="#0f172a" stroke-width="2" />
 			<polygon points="34,20 40,13 46,20" fill="#fbbf24" stroke="#0f172a" stroke-width="1.5" />
 		</svg>
-		<span class="text-[9px] font-bold uppercase text-amber-300 tracking-wider -mt-1">Загін</span>
+		<span class="text-[9px] font-bold uppercase text-amber-300 tracking-wider -mt-1">
+			{t('portrait.squad')}
+		</span>
 	</div>
 {:else if entityType === 'building' && placedBuilding}
 	{@const canonicalRace = resolveCanonicalWorkerRace(buildingRace)}
@@ -355,12 +359,15 @@
 			{/if}
 		</svg>
 		<span class="text-[9px] font-bold uppercase truncate max-w-[104px] text-amber-200 -mt-1">
-			{canonicalRace}
+			{localizeRaceName(canonicalRace, settings.locale)}
 		</span>
 		<div
 			class="pointer-events-none absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-50 whitespace-nowrap rounded-md border border-[#544738] bg-[#0f141f]/95 px-2.5 py-1 text-[11px] text-amber-100 shadow-2xl opacity-0 group-hover/tip:opacity-100 transition-opacity duration-150"
 		>
-			{placedBuilding.name} ({canonicalRace})
+			{localizeEntityName(placedBuilding.name, settings.locale)} ({localizeRaceName(
+				canonicalRace,
+				settings.locale
+			)})
 		</div>
 	</div>
 {:else if entityType === 'unit' && selectedUnit}
@@ -599,7 +606,7 @@
 			</svg>
 		{/if}
 		<span class="text-[8.5px] font-bold uppercase truncate max-w-[104px] text-slate-300 -mt-1">
-			{selectedUnit.team === 'neutral' ? 'Бос' : selectedUnit.attackType}
+			{selectedUnit.team === 'neutral' ? t('portrait.boss') : selectedUnit.attackType}
 		</span>
 	</div>
 {:else if entityType === 'none'}
@@ -612,7 +619,7 @@
 				stroke-width="2"
 			/>
 		</svg>
-		<span class="text-[9px] uppercase tracking-wide opacity-60">Вибір</span>
+		<span class="text-[9px] uppercase tracking-wide opacity-60">{t('portrait.nothing')}</span>
 	</div>
 {:else}
 	<!-- Unique 2.5D Race Worker Portrait matching WorkerModels.ts -->
@@ -834,7 +841,7 @@
 			class="text-[9.5px] font-black tracking-wide px-2 py-0.5 rounded-full -mt-1 border border-black/40 shadow"
 			style="background-color: {collarHex}; color: #fff;"
 		>
-			{canonicalRace}
+			{localizeRaceName(canonicalRace, settings.locale)}
 		</span>
 	</div>
 {/if}

@@ -2,7 +2,8 @@
 	import UiIcon from '$lib/components/ui/UiIcon.svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { t } from '$lib/i18n';
+	import { getLocale, t } from '$lib/i18n';
+	import { localizeRaceName } from '$lib/i18n/entityNames';
 	import {
 		GAME_ID,
 		GAME_ONLINE_ID,
@@ -21,6 +22,8 @@
 	}
 
 	let { playData }: Props = $props();
+
+	const raceName = (race: string) => localizeRaceName(formatRaceName(race), getLocale());
 
 	let replayJsonInput = $state('');
 	let replayStatus = $state<'idle' | 'valid' | 'invalid'>('idle');
@@ -196,9 +199,9 @@
 								</span>
 								{#if item.race}
 									<span class="font-bold text-slate-200 truncate">
-										{formatRaceName(item.race)}
+										{raceName(item.race)}
 										{#if item.enemyRace}
-											<span class="text-slate-500">vs</span> {formatRaceName(item.enemyRace)}
+											<span class="text-slate-500">vs</span> {raceName(item.enemyRace)}
 										{/if}
 									</span>
 								{/if}
@@ -295,7 +298,7 @@
 					>
 						<div class="min-w-0">
 							<div class="font-bold text-slate-200 truncate">
-								{formatRaceName(rep.westRace)} vs {formatRaceName(rep.eastRace)}
+								{raceName(rep.westRace)} vs {raceName(rep.eastRace)}
 							</div>
 							<div class="text-[10px] text-slate-400">
 								{rep.gameMode} · {t('replay.actionsCount', { count: rep.actionCount })} ·
